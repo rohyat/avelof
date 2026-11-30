@@ -4,6 +4,7 @@ import { providedDestinationPhotos as suppliedPhotos } from './previewPhotos.ts'
 import { kashmirPhotoGallery } from './kashmirPhotoGallery.ts'
 
 const deluxeServices = ['Daily breakfast and dinner', 'Same private vehicle throughout the trip', 'Private transfers and sightseeing', 'All toll taxes', 'Complimentary one-hour Shikara ride']
+const classicServices = [...deluxeServices, 'Centralized heating system', 'Union cabs in Tangmarg and Gulmarg']
 const premiumServices = [...deluxeServices, 'Centralized heating system', 'Union cabs in Tangmarg, Pahalgam and Gulmarg']
 
 const packageCatalog: TourPackage[] = [
@@ -96,19 +97,33 @@ const packageCatalog: TourPackage[] = [
   },
 ]
 
-const [comfortPackage, currentPremiumPackage, luxuryPackage] = packageCatalog
+const [currentComfortPackage, currentPremiumPackage, luxuryPackage] = packageCatalog
 const { badge: currentPremiumBadge, ...premiumBase } = currentPremiumPackage
+const comfortPackage: TourPackage = {
+  ...currentComfortPackage,
+  image: currentPremiumPackage.image,
+  gallery: [currentPremiumPackage.image, ...currentComfortPackage.gallery.slice(1)],
+  galleryAlts: [kashmirPhotoGallery.snowyPeaks.alt, ...currentComfortPackage.galleryAlts!.slice(1)],
+}
 const classicPackage: TourPackage = {
   ...premiumBase,
   id: 'classic',
   name: 'Classic',
   category: 'Classic',
+  image: suppliedPhotos.pahalgam,
+  gallery: [suppliedPhotos.pahalgam, ...premiumBase.gallery.slice(1)],
+  galleryAlts: [kashmirPhotoGallery.valleyRiver.alt, ...premiumBase.galleryAlts!.slice(1)],
   hotelStandard: '3-star hotels',
+  inclusions: ['5 nights accommodation', ...classicServices],
+  exclusions: ['Pahalgam union cab for Aru Valley, Betaab Valley and Chandanwari', 'Gondola tickets', 'Optional activities', 'Flights and travel insurance', 'Lunches'],
   stays: currentPremiumPackage.stays.map((stay) => ({ ...stay, hotel: 'Stay at a Classic hotel' })),
 }
 const premiumPackage: TourPackage = {
   ...premiumBase,
   badge: currentPremiumBadge,
+  image: currentComfortPackage.image,
+  gallery: [currentComfortPackage.image, ...premiumBase.gallery.slice(1)],
+  galleryAlts: [kashmirPhotoGallery.houseboat.alt, ...premiumBase.galleryAlts!.slice(1)],
   price: 32000,
   originalPrice: 41558.44,
   hotelStandard: 'Premium 3-star hotels',

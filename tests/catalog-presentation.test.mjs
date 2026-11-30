@@ -8,15 +8,21 @@ import { providedDestinationPhotos } from '../src/data/previewPhotos.ts'
 
 const origin = process.env.AVELOF_HOTEL_TEST_URL || 'http://127.0.0.1:8792'
 
-test('Premium and Luxury swap covers with matching gallery descriptions', () => {
+test('Comfort, Classic and Premium use the requested covers with matching gallery descriptions', () => {
+  const comfort = tourPackages.find(({ id }) => id === 'deluxe')
+  const classic = tourPackages.find(({ id }) => id === 'classic')
   const premium = tourPackages.find(({ id }) => id === 'premium')
   const luxury = tourPackages.find(({ id }) => id === 'luxury')
-  assert.equal(premium.image, providedDestinationPhotos.sonamarg)
+  assert.equal(comfort.image, providedDestinationPhotos.sonamarg)
+  assert.equal(classic.image, providedDestinationPhotos.pahalgam)
+  assert.equal(premium.image, kashmirPhotoGallery.houseboat.image)
   assert.equal(luxury.image, kashmirPhotoGallery.snowLodge.image)
   assert.equal(premium.badge, 'Most selling package')
   assert.equal(luxury.badge, undefined)
-  for (const item of [premium, luxury]) assert.equal(item.gallery[0], item.image)
-  assert.equal(premium.galleryAlts[0], kashmirPhotoGallery.snowyPeaks.alt)
+  for (const item of [comfort, classic, premium, luxury]) assert.equal(item.gallery[0], item.image)
+  assert.equal(comfort.galleryAlts[0], kashmirPhotoGallery.snowyPeaks.alt)
+  assert.equal(classic.galleryAlts[0], kashmirPhotoGallery.valleyRiver.alt)
+  assert.equal(premium.galleryAlts[0], kashmirPhotoGallery.houseboat.alt)
   assert.equal(luxury.galleryAlts[0], kashmirPhotoGallery.snowLodge.alt)
 })
 

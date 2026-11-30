@@ -951,7 +951,7 @@ choices share experience icons. The public activities page does not display a
 sources accordion; availability and operator-verification notices remain visible.
 
 The custom trip planner offers a branded PDF download at the final review step,
-before contact details are submitted. Deluxe, Premium and Luxury package pages provide
+before contact details are submitted. Comfort, Classic, Premium and Luxury package pages provide
 ready-to-download itinerary PDFs generated from the current package catalog.
 The planner's outlined PDF reminder stays beside Back on all screen sizes.
 Premium includes a Sonamarg day trip on day two, returns from Pahalgam to
@@ -961,30 +961,31 @@ Luxury is an active seven-night/eight-day package covering Srinagar, a
 Doodhpathri day trip, Sonamarg, Gulmarg and Pahalgam. Nights are split across
 Srinagar (three hotel nights plus the final night on a luxury houseboat),
 Sonamarg (one), Gulmarg (one) and Pahalgam (one). No property names are specified
-until properties are added. Gondola tickets (subject to weather and official
-operation), daily breakfast and dinner, and union cabs in Tangmarg, Pahalgam and
-Gulmarg are included. Lunches, flights, travel insurance and optional activities
-other than Gondola are excluded. The regular package price is INR 38,500 per
-person before the current admin-configured hotel/package discount.
+until properties are added. Classic includes union cabs in Tangmarg and Gulmarg;
+its Pahalgam union cab and Gondola tickets are excluded. Premium includes union cabs
+in Tangmarg, Pahalgam and Gulmarg, while Gondola tickets remain excluded. Luxury
+includes those Premium services plus Gondola tickets, subject to weather and official
+operation. Lunches, flights, travel insurance and other optional activities are
+excluded. The Luxury rate is INR 42,500 per person at the current discount.
 The hotel discount and arrival-date seasonal increase do not apply to packages;
 night-based pricing rules continue to apply.
-All three packages include a complimentary one-hour Shikara ride.
+All four packages include a complimentary one-hour Shikara ride.
 Package cards and every package detail heading offer a Compare popup with the
 live discounted prices, duration, destinations, stay allocation, hotel category,
 transport, guide, inclusions and exclusions. Desktop keeps the side-by-side
 table, while mobiles and small tablets use expandable feature sections showing
-all three packages without horizontal scrolling. A prominent Compare button also
-appears above the package listing. Deluxe targets 2-star stays, Premium 3-star/3-star Premium, and Luxury
-4-star/5-star stays plus its final luxury houseboat night. These are requested
+all four packages without horizontal scrolling. A prominent Compare button also
+appears above the package listing. Comfort targets 2-star stays, Classic targets
+3-star Classic stays, Premium targets 3-star Premium stays, and Luxury includes
+4-star Classic, 4-star Premium and 5-star stays plus its final luxury houseboat night. These are requested
 stay standards, not verified property certifications. Luxury includes a
 dedicated tour guide throughout, separate from the driver. Hotel categories
 and guide details are also included in the package pages and PDFs.
-Service inclusions are cumulative: Premium inherits Deluxe's meals, same private
-vehicle, transfers/sightseeing, toll taxes and one-hour Shikara ride, and adds
-central heating and union cabs. Luxury inherits those Premium services and adds
-Gondola tickets, a dedicated guide and local trip assistance alongside its longer
-stay and final houseboat night. Accommodation durations and categories remain
-specific to each tier.
+Service inclusions are cumulative across the four tiers. Classic adds central
+heating and Tangmarg/Gulmarg union cabs to Comfort; Premium adds Pahalgam union cabs
+and upgraded hotel standards; Luxury adds Gondola tickets, a dedicated guide and
+local trip assistance alongside its longer stay and final houseboat night.
+Accommodation durations and categories remain specific to each tier.
 PDFs include the AVELOF brand promises, a day-by-day plan, all ten supplied
 Kashmir photos, inclusions and exclusions, linked contact details on each page,
 and a final thank-you page. Cover promise tiles use compact, centred icon/text
