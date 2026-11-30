@@ -1,10 +1,10 @@
 import type { Hotel, TourPackage } from '../types'
 
 const hotelCategories: Record<string, readonly string[]> = {
-  deluxe: ['Deluxe'],
-  classic: ['Premium'],
-  premium: ['Premium Plus'],
-  luxury: ['Diamond', 'Luxury'],
+  deluxe: ['Deluxe', 'Comfort - 2-star'],
+  classic: ['Premium', 'Classic - 3-star'],
+  premium: ['Premium Plus', 'Premium - 3-star'],
+  luxury: ['Luxury', 'Luxury - 5-star'],
 }
 const houseboatCategories: Record<string, readonly string[]> = {
   deluxe: ['Deluxe Houseboat'], classic: ['Premium Houseboat'], premium: ['Premium Houseboat'], luxury: ['Luxury Houseboat'],

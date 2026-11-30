@@ -37,16 +37,30 @@ export const hotelLocationCodes: Record<(typeof registrationLocations)[number], 
 export const hotelIdPattern = /^AVELOF_(?:HTL|HB)_[0-9]{5,10}[A-Z]{3}$/
 export const hotelLookupIdPattern = /^(?:AVELOF_(?:HTL|HB)_[0-9]{5,10}[A-Z]{3}|AVELOF_HTL_[A-F0-9]{32})$/
 export const stayIdPrefix = (propertyType: PropertyType) => propertyType === 'Houseboat' ? 'AVELOF_HB_' : 'AVELOF_HTL_'
-export const hotelCategories = ['Deluxe', 'Premium', 'Premium Plus', 'Diamond', 'Luxury'] as const
+export const hotelCategories = [
+  'Comfort - 2-star', 'Classic - 3-star', 'Premium - 3-star',
+  'Classic - 4-star', 'Premium - 4-star', 'Luxury - 5-star',
+] as const
+export const legacyHotelCategories = ['Deluxe', 'Premium', 'Premium Plus', 'Diamond', 'Luxury'] as const
 export const houseboatCategories = ['Standard Houseboat', 'Deluxe Houseboat', 'Premium Houseboat', 'Luxury Houseboat'] as const
-export const stayCategories = [...hotelCategories, ...houseboatCategories] as const
-export const categoriesFor = (propertyType: PropertyType): readonly string[] => propertyType === 'Houseboat' ? houseboatCategories : hotelCategories
+export const stayCategories = [...hotelCategories, ...legacyHotelCategories, ...houseboatCategories] as const
+export const categoriesFor = (propertyType: PropertyType, currentCategory?: string): readonly string[] => {
+  if (propertyType === 'Houseboat') return houseboatCategories
+  const legacyCategory = legacyHotelCategories.find((category) => category === currentCategory)
+  return legacyCategory ? [...hotelCategories, legacyCategory] : hotelCategories
+}
 export const hotelPriceRanges = Array.from({ length: 9 }, (_, index) => {
   const minimum = 1500 + index * 1000
   const maximum = minimum + 1000
   return { value: `${minimum}-${maximum}`, minimum, maximum, label: `₹${minimum.toLocaleString('en-IN')}–₹${maximum.toLocaleString('en-IN')}` }
 })
 export const hotelCategoryLabels = {
+  'Comfort - 2-star': 'Comfort - 2-star',
+  'Classic - 3-star': 'Classic - 3-star',
+  'Premium - 3-star': 'Premium - 3-star',
+  'Classic - 4-star': 'Classic - 4-star',
+  'Premium - 4-star': 'Premium - 4-star',
+  'Luxury - 5-star': 'Luxury - 5-star',
   Deluxe: 'Deluxe - 2-star',
   Premium: 'Premium - 3-star',
   'Premium Plus': 'Premium Plus - 3-star Plus',
@@ -60,6 +74,12 @@ export const hotelCategoryLabels = {
 export function hotelCategoryLabel(category: string) {
   const tier = stayCategories.find((value) => value === category)
   return tier ? hotelCategoryLabels[tier] : category
+}
+export function hotelCategoryOptionLabel(category: string, currentCategory?: string) {
+  const label = hotelCategoryLabel(category)
+  return category === currentCategory && legacyHotelCategories.some((value) => value === category)
+    ? `Current saved category: ${label}`
+    : label
 }
 export const registrationRoomTypes = ['Deluxe', 'Premium', 'Family', 'Suite', 'Dal view'] as const
 export const hotelRoomTypes = ['Standard', ...registrationRoomTypes] as const

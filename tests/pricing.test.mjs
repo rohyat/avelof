@@ -112,7 +112,7 @@ test('Compare buttons align at the far right on every package across desktop, ta
         await dialog.waitFor()
         assert.deepEqual(await dialog.locator('thead th').allTextContents(), ['Compare', 'ComfortView itinerary', 'ClassicView itinerary', 'PremiumView itinerary', 'LuxuryView itinerary'])
         if (width <= 860) await dialog.locator('.comparison-feature').filter({ has: page.locator('summary', { hasText: /^Tour guide$/ }) }).locator('summary').click()
-        for (const text of ['2-star hotels', '3-star hotels', 'Premium 3-star hotels', '4-star and 5-star hotels', 'separate from the driver', '₹42,500']) assert.ok((await dialog.innerText()).includes(text))
+        for (const text of ['2-star hotels', '3-star hotels', 'Premium 3-star hotels', 'Luxury 5-star hotels', 'separate from the driver', '₹42,500']) assert.ok((await dialog.innerText()).includes(text))
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
         assert.ok(await dialog.evaluate((element) => element.getBoundingClientRect().right <= innerWidth))
         await page.keyboard.press('Escape')

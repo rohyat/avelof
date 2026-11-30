@@ -21,7 +21,7 @@ import { onRequest as onHotelImageRequest } from './hotel-images/[id]/[index].ts
 import { customerHotelRate, hotelAccessCode, registrationPhotoBytes, validHotelJpeg } from '../_lib/hotelRegistration.ts'
 import { discountedHotelPackagePrice, discountedHotelRoomPrice, packagePriceForNights } from '../../src/services/pricing.ts'
 import { hotelDateValue, hotelRoomPriceForDate, hotelStayPrice } from '../../src/services/hotelPricing.ts'
-import { hotelCategories, hotelPhotoLimit, hotelUploadLimit } from '../../src/data/hotelRegistration.ts'
+import { hotelCategories, legacyHotelCategories, hotelPhotoLimit, hotelUploadLimit } from '../../src/data/hotelRegistration.ts'
 import { rentalCars, tourPackages } from '../../src/data/catalog.ts'
 import { queueOwnerPush } from '../_lib/pushNotifications.ts'
 import { adminCookie, correctAdminUsername, createAdminSession, customerAccessCode, hashText, isAdmin, phoneCandidates, verifyAdminPassword } from '../_lib/enquiryAccess.ts'
@@ -907,13 +907,13 @@ test('removed hotel GST controls cannot be set by owner or admin', async () => {
   } finally { DB.sqlite.close() }
 })
 
-test('all five hotel categories persist through registration, owner lookup and approved listings', async () => {
+test('new and legacy hotel categories persist through registration, owner lookup and approved listings', async () => {
   for (const exactLocation of ['', '   ', 'x'.repeat(121)]) {
     assert.equal(hotelSubmissionSchema.safeParse({ ...hotelPayload(), exactLocation }).success, false)
   }
   assert.equal(hotelSubmissionSchema.safeParse(hotelPayload()).success, true)
-  assert.deepEqual(hotelCategories, ['Deluxe', 'Premium', 'Premium Plus', 'Diamond', 'Luxury'])
-  for (const category of hotelCategories) {
+  assert.deepEqual(hotelCategories, ['Comfort - 2-star', 'Classic - 3-star', 'Premium - 3-star', 'Classic - 4-star', 'Premium - 4-star', 'Luxury - 5-star'])
+  for (const category of [...hotelCategories, ...legacyHotelCategories]) {
     const DB = database()
     const bucket = hotelBucket()
     try {

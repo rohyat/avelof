@@ -68,7 +68,7 @@ const packageCatalog: TourPackage[] = [
     gallery: [kashmirPhotoGallery.snowLodge.image, suppliedPhotos.doodhpathri, kashmirPhotoGallery.houseboat.image],
     galleryAlts: [kashmirPhotoGallery.snowLodge.alt, kashmirPhotoGallery.meadow.alt, kashmirPhotoGallery.houseboat.alt],
     category: 'Luxury', price: 42500, originalPrice: 55194.81,
-    hotelStandard: '4-star and 5-star hotels, plus a final luxury houseboat night',
+    hotelStandard: 'Luxury 5-star hotels, plus a final luxury houseboat night',
     tourGuide: 'Dedicated tour guide throughout the trip, separate from the driver.',
     duration: '7 nights · 8 days', description: 'An eight-day Kashmir escape with a Doodhpathri day trip, overnight visits to Sonamarg, Gulmarg and Pahalgam, luxury hotel stays and a final night on a luxury houseboat in Srinagar.',
     itinerary: [

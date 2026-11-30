@@ -39,6 +39,17 @@ test('featured stays never fall back below Premium and only fill available locat
   ]).map(({ id }) => id), ['a'])
 })
 
+test('new star categories rank above basic stays and keep their package-grade labels', () => {
+  const hotels = [
+    hotel('classic-3', 'Srinagar', 'Classic - 3-star', 1000),
+    hotel('premium-3', 'Pahalgam', 'Premium - 3-star', 2000),
+    hotel('classic-4', 'Gulmarg', 'Classic - 4-star', 3000),
+    hotel('premium-4', 'Sonamarg', 'Premium - 4-star', 4000),
+    hotel('luxury-5', 'Srinagar', 'Luxury - 5-star', 5000),
+  ]
+  assert.deepEqual(selectFeaturedHotels(hotels).map(({ id }) => id), ['luxury-5', 'premium-4', 'classic-4'])
+})
+
 test('Premium and Luxury houseboats meet the same minimum category requirement', () => {
   assert.deepEqual(selectFeaturedHotels([
     hotel('premium-boat', 'Srinagar', 'Premium Houseboat', 1500),

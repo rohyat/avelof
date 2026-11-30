@@ -154,12 +154,9 @@ test('hotel registration, private lookup and moderation integrate with public st
         assert.equal((await page.locator('.hotel-heading-summary .hotel-exact-location').textContent()).trim(), 'Tangmarg, Gulmarg')
       } finally { await page.close() }
     })
-    await context.test('five hotel tiers appear in registration, public badges, filters and details', async () => {
+    await context.test('new hotel categories appear in registration, public badges, filters and details', async () => {
       const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
-      const tiers = [
-        ['Deluxe', 'Deluxe - 2-star'], ['Premium', 'Premium - 3-star'],
-        ['Premium Plus', 'Premium Plus - 3-star Plus'], ['Diamond', 'Diamond - 4-star'], ['Luxury', 'Luxury - 5-star'],
-      ]
+      const tiers = ['Comfort - 2-star', 'Classic - 3-star', 'Premium - 3-star', 'Classic - 4-star', 'Premium - 4-star', 'Luxury - 5-star'].map((category) => [category, category])
       const hotels = tiers.map(([category], index) => ({
         ...publicHotel(), category, name: `${category} Test Stay`,
         id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
@@ -956,6 +953,9 @@ test('hotel registration, private lookup and moderation integrate with public st
         await page.getByLabel('Status access code').fill(accessCode)
         await page.getByRole('button', { name: 'Check status', exact: true }).click()
         await page.getByRole('button', { name: 'Edit hotel details' }).click()
+        const category = page.getByLabel('AVELOF category')
+        assert.equal(await category.inputValue(), 'Premium')
+        assert.equal(await category.locator('option[value="Premium"]').textContent(), 'Current saved category: Premium - 3-star')
         await page.getByAltText('Existing hotel photo 3').waitFor()
         assert.ok(previews.length > 0)
         for (const preview of previews) assert.deepEqual(preview, { kind: 'hotel', id, accessCode, version: 3 })
@@ -1031,6 +1031,9 @@ test('hotel registration, private lookup and moderation integrate with public st
         await page.getByLabel('Status access code').fill(accessCode)
         await page.getByRole('button', { name: 'Check status', exact: true }).click()
         await page.getByRole('button', { name: 'Edit hotel details' }).click()
+        const category = page.getByLabel('AVELOF category')
+        assert.equal(await category.inputValue(), 'Premium')
+        assert.equal(await category.locator('option[value="Premium"]').textContent(), 'Current saved category: Premium - 3-star')
         await page.getByAltText('Existing hotel photo 3').waitFor()
         assert.equal(await page.locator('.partner-photo-editor img').count(), 5)
         for (const width of [320, 390, 1440]) {

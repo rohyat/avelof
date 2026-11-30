@@ -2,11 +2,15 @@ import type { Hotel } from '../types'
 
 const categoryRanks: Record<string, number> = {
   Premium: 1,
+  'Premium - 3-star': 1,
   'Premium Houseboat': 1,
   'Premium Plus': 2,
+  'Classic - 4-star': 3,
   Diamond: 3,
-  Luxury: 4,
-  'Luxury Houseboat': 4,
+  'Premium - 4-star': 4,
+  Luxury: 5,
+  'Luxury - 5-star': 5,
+  'Luxury Houseboat': 5,
 }
 
 export function selectFeaturedHotels<T extends Pick<Hotel, 'id' | 'category' | 'location' | 'price'>>(hotels: readonly T[]): T[] {
