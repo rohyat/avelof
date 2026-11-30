@@ -38,7 +38,7 @@ import { ladakhPages } from './data/ladakh'
 const LoadingFallback = () => <div />  // Silent loading - no UI bloat
 
 export default function App() {
-  const maintenanceMode = true // Set to false to remove banner
+  const maintenanceMode = false // Set to false to remove banner
   
   return (
     <PricingProvider>
