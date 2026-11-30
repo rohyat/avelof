@@ -814,12 +814,14 @@ test('hotel prices add 50% then apply default 23% off, ignoring legacy GST witho
     const privateRow = DB.sqlite.prepare('SELECT price, details_json FROM hotel_registrations WHERE id = ?').get(input.id)
     assert.equal(privateRow.price, 2000)
     assert.equal(JSON.parse(privateRow.details_json).roomRates[1].price, 4000)
-    assert.equal(tourPackages.find(({ id }) => id === 'deluxe').price, 13500)
-    assert.equal(tourPackages.find(({ id }) => id === 'deluxe').originalPrice, 13999)
-    assert.equal(tourPackages.find(({ id }) => id === 'premium').price, 19500)
-    assert.equal(tourPackages.find(({ id }) => id === 'premium').originalPrice, 22500)
-    assert.equal(tourPackages.find(({ id }) => id === 'luxury').price, 38500)
-    assert.equal(tourPackages.find(({ id }) => id === 'luxury').originalPrice, undefined)
+    assert.equal(tourPackages.find(({ id }) => id === 'deluxe').price, 16400)
+    assert.equal(tourPackages.find(({ id }) => id === 'deluxe').originalPrice, 21298.70)
+    assert.equal(tourPackages.find(({ id }) => id === 'classic').price, 22500)
+    assert.equal(tourPackages.find(({ id }) => id === 'classic').originalPrice, 29220.78)
+    assert.equal(tourPackages.find(({ id }) => id === 'premium').price, 32000)
+    assert.equal(tourPackages.find(({ id }) => id === 'premium').originalPrice, 41558.44)
+    assert.equal(tourPackages.find(({ id }) => id === 'luxury').price, 42500)
+    assert.equal(tourPackages.find(({ id }) => id === 'luxury').originalPrice, 55194.81)
     for (const [price, expected] of [[2, 1.54], [146, 112.42], [3771, 2903.67], [1450000, 1116500]]) assert.equal(discountedHotelPackagePrice(price), expected)
     assert.deepEqual(rentalCars.map(({ price }) => price), [2000, 2500, 3500, 3500, 3800, 4000, 5000, 6000, 6500])
     DB.sqlite.exec('DROP TABLE pricing_settings')
@@ -1519,17 +1521,23 @@ test('storage failures never return a saved confirmation', async () => {
   assert.equal((await response.json()).saved, undefined)
 })
 
-test('Deluxe, Premium and custom references share a sequence without consuming numbers on retry', async () => {
+test('Comfort, Classic, Premium and legacy Deluxe references share a sequence without consuming numbers on retry', async () => {
   const DB = database()
   try {
-    const deluxe = payload()
-    deluxe.fields.packagePreference = 'Deluxe'
-    assert.equal((await (await send(DB, deluxe)).json()).reference, 'AVELOF_DLX_10001')
-    assert.equal((await (await send(DB, deluxe)).json()).reference, 'AVELOF_DLX_10001')
+    const comfort = payload()
+    comfort.fields.packagePreference = 'Comfort'
+    assert.equal((await (await send(DB, comfort)).json()).reference, 'AVELOF_DLX_10001')
+    assert.equal((await (await send(DB, comfort)).json()).reference, 'AVELOF_DLX_10001')
+    const legacyDeluxe = payload()
+    legacyDeluxe.fields.packagePreference = 'Deluxe'
+    assert.equal((await (await send(DB, legacyDeluxe)).json()).reference, 'AVELOF_DLX_10002')
+    const classic = payload()
+    classic.fields.packagePreference = 'Classic'
+    assert.equal((await (await send(DB, classic)).json()).reference, 'AVELOF_CLS_10003')
     const premium = payload()
     premium.fields.packagePreference = 'Premium'
-    assert.equal((await (await send(DB, premium)).json()).reference, 'AVELOF_PRM_10002')
-    assert.equal((await (await send(DB, payload())).json()).reference, 'AVELOF_CSTM_10003')
+    assert.equal((await (await send(DB, premium)).json()).reference, 'AVELOF_PRM_10004')
+    assert.equal((await (await send(DB, payload())).json()).reference, 'AVELOF_CSTM_10005')
   } finally { DB.sqlite.close() }
 })
 

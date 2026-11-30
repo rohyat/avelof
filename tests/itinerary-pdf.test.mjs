@@ -159,12 +159,12 @@ test('every PDF cover has compact tiles with centred icons/text and clear dates 
   }
 })
 
-test('Luxury costs 38500 and includes six hotel nights, a final houseboat night and the requested inclusions', () => {
+test('Luxury costs 42500 after discount and includes six hotel nights, a final houseboat night and the requested inclusions', () => {
   const luxury = tourPackages.find((item) => item.id === 'luxury')
   assert.ok(luxury)
   assert.ok(!luxury.underDevelopment)
-  assert.equal(luxury.originalPrice, undefined)
-  assert.equal(luxury.price, 38500)
+  assert.equal(luxury.originalPrice, 55194.81)
+  assert.equal(luxury.price, 42500)
   assert.equal(luxury.duration, '7 nights · 8 days')
   assert.deepEqual(luxury.itinerary.map((day) => day.title), [
     'Arrive in Srinagar', 'Doodhpathri day trip', 'Srinagar to Sonamarg', 'Sonamarg to Srinagar',
@@ -240,13 +240,17 @@ test('planner and ready-made packages download branded PDFs at the intended step
   await page.route('**/api/pricing', (route) => route.fulfill({ json: { discountPercent: 23, version: 1 } }))
   await page.route('**/api/hotels*', (route) => route.fulfill({ json: { hotels: [], total: 0, page: 1, pageSize: 25 } }))
   try {
-    for (const packageName of ['Deluxe', 'Premium', 'Luxury']) {
-      await page.goto(`${origin}/tour-packages/${packageName.toLowerCase()}`)
+    for (const [packageName, packageId] of [['Comfort', 'deluxe'], ['Classic', 'classic'], ['Premium', 'premium'], ['Luxury', 'luxury']]) {
+      await page.goto(`${origin}/tour-packages/${packageId}`)
       const packageDownload = page.getByRole('button', { name: `Download ${packageName} package PDF`, exact: true })
       if (packageName === 'Luxury') {
-        assert.equal(await page.locator('.detail-aside > strong').innerText(), '₹29,645')
-        assert.equal(await page.locator('.detail-aside .regular-price s').innerText(), '₹38,500')
+        assert.equal(await page.locator('.detail-aside > strong').innerText(), '₹42,500')
+        assert.equal(await page.locator('.detail-aside .regular-price s').innerText(), '₹55,194.81')
         assert.equal(await page.locator('.detail-aside .discount-label').innerText(), '23% off')
+      }
+      if (packageName === 'Premium') {
+        assert.equal(await page.locator('.detail-aside > strong').innerText(), '₹32,000')
+        assert.equal(await page.locator('.detail-aside .regular-price s').innerText(), '₹41,558.44')
       }
       const displayedPhotos = await page.locator('.detail-gallery img').evaluateAll((images) => images.map((image) => ({
         src: new URL(image.src).pathname,
@@ -292,7 +296,7 @@ test('planner and ready-made packages download branded PDFs at the intended step
         assert.ok(packagePdf.toString('latin1').includes('Daily breakfast and dinner'))
         assert.ok(packagePdf.toString('latin1').includes('Union cabs in Tangmarg'))
         assert.ok(packagePdf.toString('latin1').includes('Complimentary one-hour Shikara ride'))
-        assert.ok(packagePdf.toString('latin1').includes('38,500'))
+        assert.ok(packagePdf.toString('latin1').includes('55,194.81'))
       }
       assert.ok((packagePdf.toString('latin1').match(/\/Subtype\s*\/Image/g) ?? []).length >= kashmirPhotosForPdf.length)
     }

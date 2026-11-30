@@ -8,7 +8,7 @@ export const reviewSubmissionSchema = z.object({
   id: z.uuidv4(),
   reviewerName: z.string().trim().max(80).default(''),
   bookingId: z.string().trim().max(80).default(''),
-  experience: z.enum(['General experience', 'Deluxe', 'Premium', 'Luxury', 'Custom package', 'Hotel stay', 'Cab rental', 'Driver experience']),
+  experience: z.enum(['General experience', 'Comfort', 'Classic', 'Deluxe', 'Premium', 'Luxury', 'Custom package', 'Hotel stay', 'Cab rental', 'Driver experience']),
   driverId: z.union([driverReviewIdSchema, z.literal('')]).default(''),
   hotelId: z.union([hotelReviewIdSchema, z.literal('')]).default(''),
   rating: z.number().int().min(1).max(5),

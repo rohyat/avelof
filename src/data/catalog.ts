@@ -6,27 +6,27 @@ import { kashmirPhotoGallery } from './kashmirPhotoGallery.ts'
 const deluxeServices = ['Daily breakfast and dinner', 'Same private vehicle throughout the trip', 'Private transfers and sightseeing', 'All toll taxes', 'Complimentary one-hour Shikara ride']
 const premiumServices = [...deluxeServices, 'Centralized heating system', 'Union cabs in Tangmarg, Pahalgam and Gulmarg']
 
-export const tourPackages: TourPackage[] = [
+const packageCatalog: TourPackage[] = [
   {
-    id: 'deluxe', kind: 'package', name: 'Deluxe', location: 'Srinagar · Gulmarg · Pahalgam',
+    id: 'deluxe', kind: 'package', name: 'Comfort', location: 'Srinagar · Gulmarg · Pahalgam',
     image: kashmirPhotoGallery.houseboat.image,
     gallery: [kashmirPhotoGallery.houseboat.image, kashmirPhotoGallery.valleyRiver.image, kashmirPhotoGallery.roomOne.image],
     galleryAlts: [kashmirPhotoGallery.houseboat.alt, kashmirPhotoGallery.valleyRiver.alt, kashmirPhotoGallery.roomOne.alt],
-    category: 'Deluxe', price: 13500, originalPrice: 13999,
+    category: 'Comfort', price: 16400, originalPrice: 21298.70,
     hotelStandard: '2-star hotels',
     tourGuide: 'Dedicated tour guide not included; local driver provided.',
     duration: '4 nights · 5 days', description: 'A five-day Kashmir escape with stays in Srinagar and Pahalgam, plus a Gulmarg day trip.',
     itinerary: [
       { day: 'Day 01', title: 'Arrive in Srinagar', detail: 'Meet your local driver, check in at your Srinagar hotel and enjoy a relaxed first evening.', stayLink: { text: 'check in at your Srinagar hotel', stayIndex: 0 } },
       { day: 'Day 02', title: 'Gulmarg day trip', detail: 'Travel from Srinagar to Gulmarg to explore the meadows, then return to your Srinagar hotel for the night.', stayLink: { text: 'return to your Srinagar hotel for the night', stayIndex: 0 } },
-      { day: 'Day 03', title: 'Srinagar to Pahalgam', detail: 'Continue to Pahalgam and check in at a Deluxe package hotel for a night beside the valley.', stayLink: { text: 'check in at a Deluxe package hotel', stayIndex: 1 } },
+      { day: 'Day 03', title: 'Srinagar to Pahalgam', detail: 'Continue to Pahalgam and check in at a Comfort package hotel for a night beside the valley.', stayLink: { text: 'check in at a Comfort package hotel', stayIndex: 1 } },
       { day: 'Day 04', title: 'Pahalgam to Srinagar', detail: 'Enjoy the Pahalgam scenery before returning to Srinagar for the final night.', stayLink: { text: 'returning to Srinagar for the final night', stayIndex: 0 } },
       { day: 'Day 05', title: 'Departure', detail: 'Transfer to Srinagar airport for your onward journey.' },
     ],
     stay: 'Three nights in Srinagar and one night in Pahalgam. No overnight stay in Gulmarg.',
     stays: [
-      { location: 'Srinagar', nights: 3, hotel: 'Stay at a Deluxe hotel' },
-      { location: 'Pahalgam', nights: 1, hotel: 'Stay at a Deluxe hotel' },
+      { location: 'Srinagar', nights: 3, hotel: 'Stay at a Comfort hotel' },
+      { location: 'Pahalgam', nights: 1, hotel: 'Stay at a Comfort hotel' },
     ],
     transport: 'Private air-conditioned vehicle with a local driver throughout.',
     experiences: ['Srinagar city and lake time', 'Gulmarg day trip', 'Pahalgam valley visit'],
@@ -39,8 +39,8 @@ export const tourPackages: TourPackage[] = [
     gallery: [suppliedPhotos.sonamarg, kashmirPhotoGallery.snowLodge.image, kashmirPhotoGallery.roomTwo.image],
     galleryAlts: [kashmirPhotoGallery.snowyPeaks.alt, kashmirPhotoGallery.snowLodge.alt, kashmirPhotoGallery.roomTwo.alt],
     badge: 'Most selling package',
-    category: 'Premium', price: 19500, originalPrice: 22500,
-    hotelStandard: '3-star and 3-star Premium hotels',
+    category: 'Premium', price: 22500, originalPrice: 29220.78,
+    hotelStandard: '3-star hotels',
     tourGuide: 'Dedicated tour guide not included; local driver provided.',
     duration: '5 nights · 6 days', description: 'A six-day Kashmir escape with a Sonamarg day trip and stays in Srinagar, Gulmarg and Pahalgam, returning to Srinagar for the final night.',
     itinerary: [
@@ -67,7 +67,7 @@ export const tourPackages: TourPackage[] = [
     image: kashmirPhotoGallery.snowLodge.image,
     gallery: [kashmirPhotoGallery.snowLodge.image, suppliedPhotos.doodhpathri, kashmirPhotoGallery.houseboat.image],
     galleryAlts: [kashmirPhotoGallery.snowLodge.alt, kashmirPhotoGallery.meadow.alt, kashmirPhotoGallery.houseboat.alt],
-    category: 'Luxury', price: 38500,
+    category: 'Luxury', price: 42500, originalPrice: 55194.81,
     hotelStandard: '4-star and 5-star hotels, plus a final luxury houseboat night',
     tourGuide: 'Dedicated tour guide throughout the trip, separate from the driver.',
     duration: '7 nights · 8 days', description: 'An eight-day Kashmir escape with a Doodhpathri day trip, overnight visits to Sonamarg, Gulmarg and Pahalgam, luxury hotel stays and a final night on a luxury houseboat in Srinagar.',
@@ -95,6 +95,27 @@ export const tourPackages: TourPackage[] = [
     exclusions: ['Flights and travel insurance', 'Optional activities other than the included Gondola ride', 'Lunches'],
   },
 ]
+
+const [comfortPackage, currentPremiumPackage, luxuryPackage] = packageCatalog
+const { badge: currentPremiumBadge, ...premiumBase } = currentPremiumPackage
+const classicPackage: TourPackage = {
+  ...premiumBase,
+  id: 'classic',
+  name: 'Classic',
+  category: 'Classic',
+  hotelStandard: '3-star hotels',
+  stays: currentPremiumPackage.stays.map((stay) => ({ ...stay, hotel: 'Stay at a Classic hotel' })),
+}
+const premiumPackage: TourPackage = {
+  ...premiumBase,
+  badge: currentPremiumBadge,
+  price: 32000,
+  originalPrice: 41558.44,
+  hotelStandard: 'Premium 3-star hotels',
+  stays: currentPremiumPackage.stays.map((stay) => ({ ...stay, hotel: 'Stay at a Premium hotel' })),
+}
+
+export const tourPackages: TourPackage[] = [comfortPackage, classicPackage, premiumPackage, luxuryPackage]
 
 export const rentalCars: RentalCar[] = [
   { id: 'swift-dzire', name: 'Comfort Sedan', category: 'Sedan', seats: 4, price: 2000 },

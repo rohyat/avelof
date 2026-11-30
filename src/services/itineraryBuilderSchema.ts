@@ -14,7 +14,7 @@ export const itineraryRoomTypes = ['Double', 'Triple', 'Family'] as const
 export type ItineraryRoomType = typeof itineraryRoomTypes[number]
 const itineraryDraftObjectSchema = z.object({
   guestName: z.string().trim().min(1, 'Enter the guest name first.').max(60).regex(/^[\x20-\x7e]+$/, 'Use English letters for the guest name so it displays correctly in the PDF.'),
-  title: shortText.max(80), tier: z.enum(['deluxe', 'premium', 'luxury']),
+  title: shortText.max(80), tier: z.enum(['deluxe', 'classic', 'premium', 'luxury']),
   travellers: z.number().int().min(1).max(100), roomsPerNight: z.number().int().min(1).max(100).nullable(),
   roomTypes: z.array(z.enum(itineraryRoomTypes)).max(100),
   roomExtraBeds: z.array(z.boolean()).max(100), pricePerPerson: z.number().min(0).max(10000000),

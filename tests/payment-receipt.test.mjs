@@ -23,7 +23,7 @@ test('same saved discount applies to every available package without stacking or
     }
   }
   assert.equal(JSON.stringify(tourPackages), before)
-  assert.equal(applyPackageDiscount(tourPackages, 23).find(item => item.id === 'deluxe').price, 10779.23)
+  assert.deepEqual(applyPackageDiscount(tourPackages, 23).map(item => item.price), [16400, 22500, 32000, 42500])
 })
 test('receipt validates money, dates, guest details and overpayments', () => {
   assert.ok(paymentReceiptSchema.safeParse(receipt).success)

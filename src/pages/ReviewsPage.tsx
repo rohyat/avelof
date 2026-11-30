@@ -14,7 +14,7 @@ import { loadAdminDrivers } from '../services/driverService'
 import { HotelError, loadAdminHotels } from '../services/hotelService'
 import type { AdminReview, ReviewStatus } from '../services/reviewSchema'
 
-const experienceOptions = ['General experience', 'Deluxe', 'Premium', 'Luxury', 'Custom package', 'Hotel stay', 'Cab rental']
+const experienceOptions = ['General experience', 'Comfort', 'Classic', 'Premium', 'Luxury', 'Custom package', 'Hotel stay', 'Cab rental']
 const moderationLabels = { pending: 'Awaiting approval', published: 'Published', rejected: 'Hidden' }
 
 function reviewMonthLabel(value: string) {

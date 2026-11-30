@@ -45,7 +45,7 @@ export async function saveEnquiry(payload: BookingPayload, request: PreparedRequ
     throw new Error('Your enquiry could not be saved. Please try again or contact us on WhatsApp.')
   }
   const result: unknown = await response.json()
-  if (!result || typeof result !== 'object' || !('reference' in result) || typeof result.reference !== 'string' || !/^AVELOF_(DLX|PRM|CSTM|HTL|CAB|INQ)_[1-9]\d{4,}$/.test(result.reference) || !('requestReference' in result) || result.requestReference !== request.reference || !('saved' in result) || result.saved !== true) {
+  if (!result || typeof result !== 'object' || !('reference' in result) || typeof result.reference !== 'string' || !/^AVELOF_(DLX|CLS|PRM|CSTM|HTL|CAB|INQ)_[1-9]\d{4,}$/.test(result.reference) || !('requestReference' in result) || result.requestReference !== request.reference || !('saved' in result) || result.saved !== true) {
     throw new Error('We could not confirm your enquiry was saved. Please try again.')
   }
   return prepareRequest(payload, result.reference)

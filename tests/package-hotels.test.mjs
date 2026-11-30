@@ -6,7 +6,7 @@ import { hotelsForPackageStay, packageWithHotelOptions } from '../src/services/p
 import { tourPackagePdfData } from '../src/services/itineraryPdf.ts'
 
 const origin = process.env.AVELOF_HOTEL_TEST_URL || 'http://127.0.0.1:8792'
-const stay = { location: 'Srinagar', nights: 3, hotel: 'Stay at a Deluxe hotel' }
+const stay = { location: 'Srinagar', nights: 3, hotel: 'Stay at a Comfort hotel' }
 const hotel = (id, name, category, price, location = 'Srinagar', propertyType = 'Hotel', extra = {}) => ({
   id, registeredHotelId: `AVELOF_HTL_${id}`, name, category, price, location, propertyType, facilities: [], ...extra,
 })
@@ -22,13 +22,14 @@ test('package options match category, destination, type and lowest price with st
     { ...hotel('11', 'Not registered', 'Deluxe', 1), registeredHotelId: undefined },
   ]
   assert.deepEqual(hotelsForPackageStay(hotels, 'deluxe', stay).map(({ name }) => name), ['Alpha', 'Beta', 'Third'])
-  assert.deepEqual(hotelsForPackageStay(hotels, 'premium', stay).map(({ name }) => name), ['Premium', 'Premium Plus'])
+  assert.deepEqual(hotelsForPackageStay(hotels, 'classic', stay).map(({ name }) => name), ['Premium'])
+  assert.deepEqual(hotelsForPackageStay(hotels, 'premium', stay).map(({ name }) => name), ['Premium Plus'])
   assert.deepEqual(hotelsForPackageStay(hotels, 'luxury', stay).map(({ name }) => name), ['Diamond', 'Luxury'])
   assert.deepEqual(hotelsForPackageStay(hotels, 'luxury', { ...stay, propertyType: 'Houseboat' }).map(({ name }) => name), ['Luxury boat'])
   assert.deepEqual(hotelsForPackageStay(hotels, 'deluxe', { ...stay, location: 'Gulmarg' }), [])
   const resolved = packageWithHotelOptions(tourPackages[0], hotels)
   assert.ok(tourPackagePdfData(resolved).overview.some((line) => /Alpha, Beta, Third.*subject to availability/.test(line)))
-  assert.equal(tourPackages[0].stays[0].hotel, 'Stay at a Deluxe hotel')
+  assert.equal(tourPackages[0].stays[0].hotel, 'Stay at a Comfort hotel')
 })
 
 test('package options rank by smoothed reviews, value and amenities, never showing more than three', () => {
@@ -96,7 +97,7 @@ test('package detail and comparison load approved options across pages, link to 
     assert.deepEqual(await srinagar.locator('.package-stay-option-name').allTextContents(), ['Deluxe Cheapest', 'Deluxe Second', 'Deluxe Third'])
     assert.deepEqual(await srinagar.locator('.package-stay-option-category').allTextContents(), ['Deluxe', 'Deluxe', 'Deluxe'])
     assert.match(await srinagar.innerText(), /subject to availability and confirmation/i)
-    assert.match(await page.locator('.package-stay-grid').innerText(), /Stay at a Deluxe hotel/)
+    assert.match(await page.locator('.package-stay-grid').innerText(), /Stay at a Comfort hotel/)
     assert.equal(await srinagar.getByRole('link', { name: 'Deluxe Cheapest' }).getAttribute('href'), `/hotels/${properties[25].id}`)
     await srinagar.getByRole('link', { name: 'Deluxe Cheapest' }).click()
     await page.getByRole('heading', { name: 'Deluxe Cheapest', exact: true, level: 1 }).waitFor()
@@ -119,7 +120,7 @@ test('package detail and comparison load approved options across pages, link to 
     await page.getByRole('button', { name: 'Retry loading hotels' }).click()
     await page.getByRole('link', { name: 'Deluxe Cheapest Deluxe', exact: true }).waitFor()
     await page.locator('.package-journey').evaluate(() => scrollTo(0, document.body.scrollHeight))
-    await page.getByRole('link', { name: /^check in at a Deluxe package hotel – view Pahalgam stay options$/ }).click()
+    await page.getByRole('link', { name: /^check in at a Comfort package hotel – view Pahalgam stay options$/ }).click()
     await page.waitForFunction(() => document.activeElement?.id === 'package-stay-1')
     await page.waitForFunction(() => { const box = document.getElementById('package-stay-1').getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight })
     assert.equal(new URL(page.url()).hash, '')

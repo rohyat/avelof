@@ -495,6 +495,7 @@ h1 em, h2 em { color: inherit; font-weight: 500; }
 .filters-bar input:focus, .filters-bar select:focus { border-color: var(--copper); }
 
 .catalog-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 21px; }
+.home-package-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .catalog-card { min-width: 0; display: flex; flex-direction: column; background: #fff; border: 1px solid rgba(37,60,48,.08); transition: transform .25s ease, box-shadow .25s ease; }
 .catalog-card:is(.vehicle-card, .package-card, .hotel-card) { min-height: 464px; }
 .catalog-card:hover { transform: translateY(-4px); box-shadow: 0 15px 32px rgba(34,52,43,.1); }
@@ -1567,6 +1568,7 @@ dialog.registration-success, dialog.registration-progress { position: fixed; ins
   .home-shortcut-link { min-height: 82px; }
   .section { padding-block: 78px; }
   .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-package-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .split-promo { gap: 7%; }
   .promo-photo { height: 390px; }
   .stay-content { gap: 7%; }
@@ -1619,6 +1621,7 @@ dialog.registration-success, dialog.registration-progress { position: fixed; ins
   .section-heading h2 { font-size: 36px; }
   .section-heading > div > p:last-child { margin-top: 11px; font-size: 11px; }
   .catalog-grid { grid-template-columns: 1fr; gap: 14px; }
+  .home-package-grid { grid-template-columns: 1fr; }
   .catalog-image { height: 225px; }
   .catalog-content { padding: 16px; }
   .card-copy { min-height: 0; }

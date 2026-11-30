@@ -12,7 +12,7 @@ import { rentalCars, tourPackages } from '../../src/data/catalog.ts'
 import type { BookingKind } from '../../src/types.ts'
 import { matchingTotpCounter, validTotpSecret } from '../_lib/adminTotp.ts'
 
-const referencePattern = /^AVELOF_(DLX|PRM|CSTM|HTL|CAB|INQ)_[1-9]\d{4,}$/
+const referencePattern = /^AVELOF_(DLX|CLS|PRM|CSTM|HTL|CAB|INQ)_[1-9]\d{4,}$/
 const bookingStatus = z.enum(['received', 'booked', 'running', 'completed'])
 const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('booking-summary'), reference: z.string().regex(referencePattern) }).strict(),
@@ -93,7 +93,7 @@ async function publicSummary(row: EnquiryRow, database: D1Database) {
       }
     }
   }
-  if (typeof source.packagePreference === 'string' && (tourPackages.some((item) => item.name === source.packagePreference) || ['Custom package', 'Stay or car only', ...localTripPreferences].includes(source.packagePreference))) selected.packagePreference = source.packagePreference
+  if (typeof source.packagePreference === 'string' && (tourPackages.some((item) => item.name === source.packagePreference) || ['Deluxe', 'Custom package', 'Stay or car only', ...localTripPreferences].includes(source.packagePreference))) selected.packagePreference = source.packagePreference
   if (source.region === 'Ladakh') {
     const choices: readonly string[] = [...Object.values(ladakhEnquiryPreferences), ...ladakhPackages.map(({ name }) => name)]
     if (typeof source.packagePreference === 'string' && choices.includes(source.packagePreference)) selected.packagePreference = source.packagePreference

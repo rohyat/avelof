@@ -85,9 +85,10 @@ Kashmir package stays show up to three approved properties per overnight locatio
 ranked by a combined score: 45% guest reviews (average rating smoothed towards 3.5
 with three virtual reviews, so one review cannot dominate and unreviewed hotels stay
 neutral), 35% value (cheapest matching rate scores highest) and 20% amenity count.
-Ties fall back to lowest rate, then name. Deluxe uses Deluxe hotels, Premium uses
-Premium and Premium Plus, and Luxury uses Diamond and Luxury hotels; the Luxury
-houseboat night uses Luxury Houseboats. These are possible stays, not confirmed
+Ties fall back to lowest rate, then name. Comfort uses the existing Deluxe hotel
+category, Classic uses the existing Premium category, Premium uses Premium Plus,
+and Luxury uses Diamond and Luxury hotels; the Luxury houseboat night uses Luxury
+Houseboats. These are possible stays, not confirmed
 allocations, and are subject to availability. Empty locations retain a generic
 stay description. The comparison and package PDF use the same options when loaded.
 Each overnight itinerary day has a `stayLink` phrase that scrolls to and highlights
@@ -130,10 +131,11 @@ rupee symbol. Hotel/package listing cards, the front-page offer heading and
 standard hotel/package enquiry forms say All taxes and charges included.
 The same statement is saved in enquiry details; no separate GST is added.
 Selected meals are added separately without markup or discount.
-Package regular prices per person are Deluxe INR 13,999, Premium INR 22,500,
-and Luxury INR 38,500. With a 23% saved discount, they become INR 10,779.23,
-INR 17,325 and INR 29,645 respectively. Home/cards, details, banners, enquiries
-and package PDFs all use the current discounted prices. In `/admin/panel`,
+Package regular prices per person are Comfort INR 21,298.70, Classic INR 29,220.78,
+Premium INR 41,558.44 and Luxury INR 55,194.81. With a 23% saved discount, they
+become INR 16,400, INR 22,500, INR 32,000 and INR 42,500 respectively. Home/cards,
+details, banners, enquiries and package PDFs all use the current discounted prices.
+In `/admin/panel`,
 signed-in admins can change **Hotel and package discount** from 0 to 100%, with up to two decimal places.
 The same saved percentage applies to package regular prices (`originalPrice`, or
 `price` when no regular price is specified), without stacking the previous
@@ -626,7 +628,7 @@ All existing fields and itinerary PDF content/design remain unchanged.
 
 Open **Itineraries** in the owner panel (`/admin/panel/itineraries`) after signing
 in. Build a fresh itinerary or open a locally saved template, then enter the guest name.
-Choose Deluxe, Premium or Luxury, then edit the
+Choose Comfort, Classic, Premium or Luxury, then edit the
 package name, 2-15 days, guests, date, per-person price, transport, meals, payment
 split, sightseeing, photos, inclusions, exclusions and travel tips. The total
 and nights recalculate automatically. Numeric fields can be cleared while editing;

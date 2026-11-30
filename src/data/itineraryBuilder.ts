@@ -193,8 +193,9 @@ export function selectedStayHotels(draft: ItineraryDraft, hotels: Hotel[], locat
 }
 export function stayDisplayName(draft: ItineraryDraft, location: string, propertyType: 'Hotel' | 'Houseboat' = 'Hotel') {
   const naming = draft.hotelNames[stayChoiceKey(location, propertyType)]
+  const tierNames: Record<ItineraryDraft['tier'], string> = { deluxe: 'Comfort', classic: 'Classic', premium: 'Premium', luxury: 'Luxury' }
   return naming && !naming.useCategory && naming.name.trim() ? naming.name.trim()
-    : `${draft.tier[0].toUpperCase()}${draft.tier.slice(1)} ${propertyType.toLowerCase()}`
+    : `${tierNames[draft.tier]} ${propertyType.toLowerCase()}`
 }
 export function destinationImages(name: string) {
   const place = destinationByName(name)

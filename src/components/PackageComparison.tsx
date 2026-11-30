@@ -46,7 +46,7 @@ export default function PackageComparison({ className = '' }: { className?: stri
     <button ref={trigger} type="button" className={`button button-outline package-compare-button ${className}`} disabled={packages.length < 2} aria-haspopup="dialog" onClick={() => setOpen(true)}><ArrowLeftRight size={16} aria-hidden="true" />Compare</button>
     {open && <dialog ref={dialog} className="package-comparison" aria-label="Compare Kashmir packages" aria-describedby="package-comparison-description" onCancel={() => setOpen(false)} onClose={() => setOpen(false)} onClick={(event) => { if (event.target === event.currentTarget) { const bounds = event.currentTarget.getBoundingClientRect(); if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) setOpen(false) } }}>
       <header className="comparison-heading"><h2>Compare packages</h2><button type="button" className="icon-button" aria-label="Close package comparison" autoFocus onClick={() => setOpen(false)}><X size={22} /></button></header>
-      <p id="package-comparison-description">Compare all three packages. Prices depend on travel dates and availability; your enquiry is not a confirmed booking.</p>
+      <p id="package-comparison-description">Compare all {packages.length} packages. Prices depend on travel dates and availability; your enquiry is not a confirmed booking.</p>
       {registered.loading && <p role="status">Loading possible stays...</p>}
       {registered.error && <p role="alert" className="enquiry-error">{registered.error} <button className="text-link" onClick={registered.reload}>Retry loading hotels</button></p>}
       <div className="comparison-mobile">

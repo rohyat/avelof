@@ -168,7 +168,7 @@ export default function ItineraryBuilderPage() {
               <label>Package tier<select value={draft.tier} onChange={event => {
                 const tier = event.target.value as ItineraryDraft['tier']
                 edit({ ...draft, tier, hotelChoices: {}, hotelPhotos: {} })
-              }}><option value="deluxe">Deluxe</option><option value="premium">Premium</option><option value="luxury">Luxury</option></select></label>
+              }}><option value="deluxe">Comfort</option><option value="classic">Classic</option><option value="premium">Premium</option><option value="luxury">Luxury</option></select></label>
               <label>Package title<input maxLength={80} value={draft.title} onChange={event => edit({ ...draft, title: event.target.value })} /></label>
               <label>Number of days<input type="number" min={2} max={15} value={dayCountInput} onBlur={() => { if (dayCountInput.trim() && Number.isFinite(Number(dayCountInput))) setDayCountInput(String(Number(dayCountInput))) }} onChange={event => { setDayCountInput(event.target.value); const count = Number(event.target.value); if (Number.isInteger(count) && count >= 2 && count <= 15) edit(resizeItinerary(draft, count)) }} /></label>
               <label>Number of guests<input type="number" min={1} max={100} value={numberInputs.travellers} onBlur={() => normalizeNumber('travellers')} onChange={event => changeNumber('travellers', event.target.value)} /></label>

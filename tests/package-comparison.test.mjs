@@ -7,8 +7,8 @@ import { tourPackagePdfData } from '../src/services/itineraryPdf.ts'
 const origin = process.env.AVELOF_HOTEL_TEST_URL || 'http://127.0.0.1:8792'
 
 test('higher package tiers include every lower-tier service while retaining their own accommodation', () => {
-  const [deluxe, premium, luxury] = tourPackages
-  for (const [lower, higher] of [[deluxe, premium], [premium, luxury]]) {
+  const [comfort, classic, premium, luxury] = tourPackages
+  for (const [lower, higher] of [[comfort, classic], [premium, luxury]]) {
     for (const service of lower.inclusions.slice(1)) {
       assert.ok(higher.inclusions.includes(service), `${higher.name} includes ${lower.name} service: ${service}`)
       assert.ok(!higher.exclusions.includes(service))
@@ -16,14 +16,22 @@ test('higher package tiers include every lower-tier service while retaining thei
     assert.ok(higher.inclusions.length > lower.inclusions.length)
   }
   for (const item of tourPackages) assert.ok(item.inclusions.includes('All toll taxes'))
-  assert.equal(deluxe.duration, '4 nights · 5 days')
+  assert.deepEqual(classic.inclusions, premium.inclusions)
+  assert.deepEqual(classic.exclusions, premium.exclusions)
+  assert.deepEqual(classic.itinerary, premium.itinerary)
+  assert.equal(classic.price, 22500)
+  assert.equal(classic.originalPrice, 29220.78)
+  assert.equal(premium.price, 32000)
+  assert.equal(premium.originalPrice, 41558.44)
+  assert.equal(comfort.duration, '4 nights · 5 days')
+  assert.equal(classic.duration, '5 nights · 6 days')
   assert.equal(premium.duration, '5 nights · 6 days')
   assert.equal(luxury.duration, '7 nights · 8 days')
 })
 
 test('package hotel standards and dedicated Luxury guide flow into PDFs', () => {
   assert.deepEqual(tourPackages.map((item) => item.hotelStandard), [
-    '2-star hotels', '3-star and 3-star Premium hotels',
+    '2-star hotels', '3-star hotels', 'Premium 3-star hotels',
     '4-star and 5-star hotels, plus a final luxury houseboat night',
   ])
   for (const item of tourPackages) {
@@ -44,12 +52,12 @@ test('comparison shows live catalog details, supports keyboard closure and links
       await page.goto(`${origin}${path}`)
       const buttons = page.getByRole('button', { name: 'Compare', exact: true })
       await buttons.first().waitFor()
-      assert.equal(await buttons.count(), path === '/' ? 3 : 4)
+      assert.equal(await buttons.count(), path === '/' ? 4 : 5)
       if (path === '/tour-packages') assert.equal(await page.locator('.package-comparison-intro').getByRole('button', { name: 'Compare', exact: true }).count(), 1)
       await buttons.first().click()
       const dialog = page.getByRole('dialog', { name: 'Compare Kashmir packages' })
       await dialog.waitFor()
-      assert.deepEqual(await dialog.locator(':scope > p').allTextContents(), ['Compare all three packages. Prices depend on travel dates and availability; your enquiry is not a confirmed booking.'])
+      assert.deepEqual(await dialog.locator(':scope > p').allTextContents(), ['Compare all 4 packages. Prices depend on travel dates and availability; your enquiry is not a confirmed booking.'])
       assert.equal(await page.evaluate(() => document.body.style.overflow), 'hidden')
       const rows = dialog.locator('tbody tr')
       assert.deepEqual(await rows.locator('th').allTextContents(), ['Days & nights', 'Price per person', 'Places', 'Hotel category', 'Overnight stays', 'Transport', 'Tour guide', 'Inclusions', 'Exclusions'])
@@ -94,7 +102,7 @@ test('mobile and small tablets compare all tiers by feature without sideways scr
         assert.equal(await features.count(), 9)
         const inclusions = features.filter({ has: page.locator('summary', { hasText: /^Inclusions$/ }) })
         await inclusions.locator('summary').click()
-        assert.deepEqual(await inclusions.locator('dt').allTextContents(), ['Deluxe', 'Premium', 'Luxury'])
+        assert.deepEqual(await inclusions.locator('dt').allTextContents(), ['Comfort', 'Classic', 'Premium', 'Luxury'])
         for (const [index, item] of tourPackages.entries()) {
           assert.deepEqual(await inclusions.locator('dd').nth(index).locator('li').allTextContents(), item.inclusions)
         }

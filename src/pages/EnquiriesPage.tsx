@@ -12,7 +12,7 @@ import AdminPricing from '../components/AdminPricing'
 import type { BookingStatus, BookingSummary, EnquirySummary } from '../types'
 
 const typeLabels = { package: 'Tour package', hotel: 'Hotel', car: 'Cab', contact: 'General' }
-const packageLabels: Record<string, string> = { DLX: 'Deluxe package', PRM: 'Premium package', CSTM: 'Customized package' }
+const packageLabels: Record<string, string> = { DLX: 'Comfort package', CLS: 'Classic package', PRM: 'Premium package', CSTM: 'Customized package' }
 const statusLabels = { received: 'Booked (request)', booked: 'Confirmed', running: 'Running', completed: 'Completed' }
 const statusSteps: BookingStatus[] = ['received', 'booked', 'running', 'completed']
 const statusMessages = {

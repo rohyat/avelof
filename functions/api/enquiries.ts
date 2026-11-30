@@ -95,7 +95,7 @@ export const onRequest: PagesFunction<Env> = async ({ request, env, waitUntil })
     const { reference, kind, fields } = parsed.data
     const fieldsJson = JSON.stringify(Object.fromEntries(Object.entries(fields).sort(([first], [second]) => first.localeCompare(second))))
     const payloadHash = await digest(`${kind}\n${fieldsJson}`)
-    const prefix = kind === 'hotel' ? 'HTL' : kind === 'car' ? 'CAB' : kind === 'contact' ? 'INQ' : fields.packagePreference === 'Deluxe' ? 'DLX' : fields.packagePreference === 'Premium' ? 'PRM' : 'CSTM'
+    const prefix = kind === 'hotel' ? 'HTL' : kind === 'car' ? 'CAB' : kind === 'contact' ? 'INQ' : ['Comfort', 'Deluxe'].includes(fields.packagePreference ?? '') ? 'DLX' : fields.packagePreference === 'Classic' ? 'CLS' : fields.packagePreference === 'Premium' ? 'PRM' : 'CSTM'
     const existing = await env.DB.prepare('SELECT payload_hash FROM enquiries WHERE reference = ?').bind(reference).first<{ payload_hash: string }>()
     if (existing) {
       return existing.payload_hash === payloadHash
