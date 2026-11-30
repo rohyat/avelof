@@ -24,7 +24,7 @@ test('package options match category, destination, type and lowest price with st
   assert.deepEqual(hotelsForPackageStay(hotels, 'deluxe', stay).map(({ name }) => name), ['Alpha', 'Beta', 'Third'])
   assert.deepEqual(hotelsForPackageStay(hotels, 'classic', stay).map(({ name }) => name), ['Premium'])
   assert.deepEqual(hotelsForPackageStay(hotels, 'premium', stay).map(({ name }) => name), ['Premium Plus'])
-  assert.deepEqual(hotelsForPackageStay(hotels, 'luxury', stay).map(({ name }) => name), ['Luxury'])
+  assert.deepEqual(hotelsForPackageStay(hotels, 'luxury', stay).map(({ name }) => name), ['Diamond', 'Luxury'])
   assert.deepEqual(hotelsForPackageStay(hotels, 'luxury', { ...stay, propertyType: 'Houseboat' }).map(({ name }) => name), ['Luxury boat'])
   assert.deepEqual(hotelsForPackageStay(hotels, 'deluxe', { ...stay, location: 'Gulmarg' }), [])
   const resolved = packageWithHotelOptions(tourPackages[0], hotels)
@@ -32,7 +32,7 @@ test('package options match category, destination, type and lowest price with st
   assert.equal(tourPackages[0].stays[0].hotel, 'Stay at a Comfort hotel')
 })
 
-test('new 2, 3 and 5-star hotel categories match their packages while 4-star categories await a tier', () => {
+test('new 2, 3, 4 and 5-star hotel categories match the intended package tiers', () => {
   const hotels = [
     hotel('comfort', 'Comfort', 'Comfort - 2-star', 2000),
     hotel('classic', 'Classic', 'Classic - 3-star', 2500),
@@ -44,8 +44,9 @@ test('new 2, 3 and 5-star hotel categories match their packages while 4-star cat
   assert.deepEqual(hotelsForPackageStay(hotels, 'deluxe', stay).map(({ name }) => name), ['Comfort'])
   assert.deepEqual(hotelsForPackageStay(hotels, 'classic', stay).map(({ name }) => name), ['Classic'])
   assert.deepEqual(hotelsForPackageStay(hotels, 'premium', stay).map(({ name }) => name), ['Premium'])
-  assert.deepEqual(hotelsForPackageStay(hotels, 'luxury', stay).map(({ name }) => name), ['Luxury'])
+  assert.deepEqual(hotelsForPackageStay(hotels, 'luxury', stay).map(({ name }) => name), ['Classic four star', 'Premium four star', 'Luxury'])
   for (const packageId of ['deluxe', 'classic', 'premium', 'luxury']) {
+    if (packageId === 'luxury') continue
     assert.equal(hotelsForPackageStay(hotels, packageId, stay).some(({ category }) => category === 'Classic - 4-star' || category === 'Premium - 4-star'), false)
   }
 })

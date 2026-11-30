@@ -16,7 +16,7 @@ test('homepage trust messages keep rotating during hover and touch, with reduced
     await page.goto(origin)
     const points = page.locator('.home-hero').getByRole('list', { name: 'Our commitment to you' })
     const copy = await points.locator('li').allTextContents()
-    assert.deepEqual(copy, ['All-inclusive prices, with no hidden charges', '24/7 customer support, always with you', 'Your safety and care, our priority', 'Tour packages: 10% advance, 90% after the trip.'])
+    assert.deepEqual(copy, ['All-inclusive prices, with no hidden charges', '24/7 customer support, always with you', 'Your safety and care, our priority', 'Tour packages: 20% advance, 80% after the trip.'])
     assert.ok(copy.slice(0, 3).every((text) => text.split(/\s+/).length === 6))
     assert.equal(await points.locator('li').evaluateAll((items) => items.every((item) => {
       const style = getComputedStyle(item)

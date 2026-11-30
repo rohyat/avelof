@@ -32,7 +32,7 @@ test('higher package tiers include every lower-tier service while retaining thei
 test('package hotel standards and dedicated Luxury guide flow into PDFs', () => {
   assert.deepEqual(tourPackages.map((item) => item.hotelStandard), [
     '2-star hotels', '3-star hotels', 'Premium 3-star hotels',
-    'Luxury 5-star hotels, plus a final luxury houseboat night',
+    '4-star Classic, 4-star Premium and Luxury 5-star hotels, plus a final luxury houseboat night',
   ])
   for (const item of tourPackages) {
     const data = tourPackagePdfData(item)

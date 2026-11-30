@@ -11,7 +11,7 @@ npm run dev
 
 Create a production build with `npm run build`. Run the configured linter with `npm run lint`.
 
-The shared tour-package promise is 10% at booking and 90% after the trip.
+The shared tour-package promise is 20% at booking and 80% after the trip.
 It appears in the website's reassurance messages and itinerary PDFs; submitting
 an enquiry does not itself take payment or confirm a booking.
 
@@ -86,13 +86,13 @@ ranked by a combined score: 45% guest reviews (average rating smoothed towards 3
 with three virtual reviews, so one review cannot dominate and unreviewed hotels stay
 neutral), 35% value (cheapest matching rate scores highest) and 20% amenity count.
 Ties fall back to lowest rate, then name. Comfort, Classic, Premium and Luxury
-match 2-star Comfort, 3-star Classic, 3-star Premium and 5-star Luxury categories,
-respectively; Luxury also has a final Luxury Houseboat night. Legacy Deluxe, Premium,
-Premium Plus and Luxury values remain accepted and retain their package matches
-until listings are reclassified. Legacy Diamond remains accepted but is not matched
-to a package. The new 4-star Classic and Premium categories are available for hotel
-records but are not assigned to a package until that tier is defined. These are
-possible stays, not confirmed allocations, and are subject to availability. Empty locations retain a generic
+match 2-star Comfort, 3-star Classic, 3-star Premium and 4-star Classic, 4-star
+Premium and 5-star Luxury categories respectively; Luxury also has a final Luxury
+Houseboat night. Legacy Deluxe, Premium,
+Premium Plus, Diamond and Luxury values remain accepted and retain their prior
+package mapping: Deluxe to Comfort, Premium to Classic, Premium Plus to Premium,
+and Diamond or Luxury to Luxury until listings are reclassified. These are possible
+stays, not confirmed allocations, and are subject to availability. Empty locations retain a generic
 stay description. The comparison and package PDF use the same options when loaded.
 Each overnight itinerary day has a `stayLink` phrase that scrolls to and highlights
 that night's stay card on the same page.
