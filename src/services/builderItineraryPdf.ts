@@ -264,7 +264,6 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     y += height
   }
   y += 6
-  const roomLine = accommodationIncluded && data.roomsPerNight !== null ? `Rooms per night: ${roomArrangement}` : ''
   
   // Calculate activity pricing
   const activityTotal = totalActivityPrice(data)
@@ -273,14 +272,12 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   
   // Calculate base price (without activities)
   let basePriceTotal = 0
-  let priceAdultDisplay = data.pricePerAdult || 0
   let priceChildDisplay = data.pricePerChild || (data.pricePerAdult ? Math.round(data.pricePerAdult * 0.5) : 0)
   
   if (data.pricePerAdult) {
     basePriceTotal = (data.pricePerAdult * distribution.numAdults) + (priceChildDisplay * distribution.numChildren)
   } else if (data.pricePerPerson) {
     basePriceTotal = data.pricePerPerson * distribution.total
-    priceAdultDisplay = data.pricePerPerson
     priceChildDisplay = data.pricePerPerson
   }
   
@@ -290,8 +287,12 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   const withActivityPriceTotal = withActivityPricePerPerson * distribution.total
   const hasActivities = activityTotal > 0
   
-  // Determine pricing box height
-  const tileHeight = 50
+  // Get inclusions list
+  const { inclusions: baseInclusions } = itineraryPackageDetails(data)
+  const allInclusions = hasActivities ? [...baseInclusions, activitiesSummary] : baseInclusions
+  
+  // Determine pricing box height - keep tiles consistent size
+  const tileHeight = 55
   const totalTileHeight = tileHeight * (hasActivities ? 2 : 1) + 10 // 10mm spacing between tiles
   
   if (y + totalTileHeight > 266) {
@@ -299,60 +300,39 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     y = 65
   }
   
-  // Display pricing tiles - FULL WIDTH, STACKED VERTICALLY
-  
-  // Tile 1: WITHOUT ACTIVITIES (full width)
-  box(14, y, 182, tileHeight, deep, 2)
-  box(14, y, 182, 1.6, gold)
-  text('WITHOUT ACTIVITIES', 20, y + 8, { size: 9, bold: true, color: yellow })
-  
-  // Show price breakdown
-  let tileContent = y + 18
-  if (distribution.numAdults > 0) {
-    text(`Adults: ${distribution.numAdults} × ${money(priceAdultDisplay)} = ${money(priceAdultDisplay * distribution.numAdults)}`, 20, tileContent, { size: 8, bold: true, color: white, width: 170 })
-    tileContent += 6
+  // Helper function to draw a split tile with inclusions on left and price on right
+  const drawTile = (tileY: number, title: string, bgColor: number[], priceBoxColor: number[], totalPrice: number, isList: string[]) => {
+    const leftWidth = 110
+    
+    // Main tile background
+    box(14, tileY, 182, tileHeight, bgColor, 2)
+    box(14, tileY, 182, 1.6, gold)
+    text(title, 20, tileY + 7, { size: 9, bold: true, color: gold })
+    
+    // LEFT SIDE: Inclusions list
+    let inclY = tileY + 16
+    for (const inclusion of isList.slice(0, 6)) { // Show up to 6 items (truncated if more)
+      text(`✓ ${inclusion}`, 20, inclY, { size: 6.5, color: bgColor === yellow ? forest : white, width: leftWidth - 10 })
+      inclY += 4.5
+    }
+    if (isList.length > 6) {
+      text(`+ ${isList.length - 6} more`, 20, inclY, { size: 6, bold: true, color: bgColor === yellow ? forest : white })
+    }
+    
+    // RIGHT SIDE: Price box with contrasting color
+    box(130, tileY + 5, 60, tileHeight - 10, priceBoxColor, 1)
+    text(money(Math.round(totalPrice)), 136, tileY + 15, { size: 16, bold: true, color: bgColor === yellow ? deep : white, align: 'center' })
+    text('per person', 136, tileY + 28, { size: 6, color: bgColor === yellow ? deep : white, align: 'center' })
+    text(`for ${distribution.total} guests`, 136, tileY + 35, { size: 5, color: bgColor === yellow ? deep : white, align: 'center' })
   }
-  if (distribution.numChildren > 0) {
-    text(`Children: ${distribution.numChildren} × ${money(priceChildDisplay)} = ${money(priceChildDisplay * distribution.numChildren)}`, 20, tileContent, { size: 8, bold: true, color: white, width: 170 })
-    tileContent += 6
-  }
   
-  // Show total without activities
-  text(`TOTAL: ${money(basePriceTotal)} for ${distribution.total} ${distribution.total === 1 ? 'guest' : 'guests'}`, 20, tileContent, { size: 10, bold: true, color: yellow, width: 170 })
-  
-  if (roomLine) {
-    tileContent += 7
-    text(roomLine, 20, tileContent, { size: 8, bold: true, color: yellow, width: 170 })
-  }
-  
+  // Tile 1: WITHOUT ACTIVITIES (YELLOW bg, GREEN price box)
+  drawTile(y, 'WITHOUT ACTIVITIES', yellow, deep, basePricePerPerson, baseInclusions)
   y += tileHeight + 5
   
-  // Tile 2: WITH ACTIVITIES (if activities exist)
+  // Tile 2: WITH ACTIVITIES (DARK/GREEN bg, YELLOW price box)
   if (hasActivities) {
-    box(14, y, 182, tileHeight, yellow, 2)
-    box(14, y, 182, 1.6, gold)
-    text('WITH ACTIVITIES INCLUDED', 20, y + 8, { size: 9, bold: true, color: deep })
-    
-    // Show price breakdown with activities
-    let tileContent2 = y + 18
-    const adultCostWithActivity = priceAdultDisplay + activityDistribution.adultCostPerPerson
-    const childCostWithActivity = priceChildDisplay + activityDistribution.childCostPerPerson
-    
-    if (distribution.numAdults > 0) {
-      text(`Adults: ${distribution.numAdults} × ${money(Math.round(adultCostWithActivity))} = ${money(Math.round(adultCostWithActivity * distribution.numAdults))}`, 20, tileContent2, { size: 8, bold: true, color: deep, width: 170 })
-      tileContent2 += 6
-    }
-    if (distribution.numChildren > 0) {
-      text(`Children: ${distribution.numChildren} × ${money(Math.round(childCostWithActivity))} = ${money(Math.round(childCostWithActivity * distribution.numChildren))}`, 20, tileContent2, { size: 8, bold: true, color: deep, width: 170 })
-      tileContent2 += 6
-    }
-    
-    // Show total with activities
-    text(`TOTAL: ${money(Math.round(withActivityPriceTotal))} for ${distribution.total} ${distribution.total === 1 ? 'guest' : 'guests'}`, 20, tileContent2, { size: 10, bold: true, color: deep, width: 170 })
-    
-    tileContent2 += 7
-    text(`Includes: ${activitiesSummary}`, 20, tileContent2, { size: 7, color: deep, width: 170 })
-    
+    drawTile(y, 'WITH ACTIVITIES INCLUDED', deep, yellow, withActivityPricePerPerson, allInclusions)
     y += tileHeight + 5
   }
   
