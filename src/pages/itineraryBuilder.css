@@ -113,6 +113,22 @@
 .itinerary-quantity-control input { width: 70px; min-width: 50px; height: 36px; padding: 6px; }
 .itinerary-gondola-options { display: grid; gap: 10px; margin-top: 8px; padding: 10px; background: var(--glacier); border-radius: 8px; grid-column: 1 / -1; }
 .itinerary-gondola-options .itinerary-checkbox { margin: 0; min-height: 36px; }
+.itinerary-guest-distribution { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px; background: var(--glacier); border-radius: 8px; margin: 8px 0; }
+.itinerary-guest-distribution label { margin: 0; font-size: 12px; }
+.itinerary-guest-distribution input { margin-top: 4px; }
+.itinerary-pricing-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 12px; }
+.itinerary-price-tile { background: var(--glacier); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 8px; }
+.itinerary-price-tile h3 { margin: 0; font-size: 14px; color: var(--forest); font-weight: 600; }
+.itinerary-price-tile-active { background: var(--forest); color: var(--paper); border-color: var(--forest); }
+.itinerary-price-tile-active h3 { color: var(--ivory); }
+.itinerary-price-per-person { margin: 0; font-size: 20px; font-weight: 700; color: var(--forest); }
+.itinerary-price-tile-active .itinerary-price-per-person { color: var(--ivory); }
+.itinerary-price-total { margin: 0; font-size: 12px; color: var(--muted); font-weight: 500; }
+.itinerary-price-tile-active .itinerary-price-total { color: rgba(255, 255, 255, 0.85); }
+.itinerary-activities-included { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid rgba(0, 0, 0, 0.1); font-size: 11px; font-weight: 600; }
+.itinerary-price-tile-active .itinerary-activities-included { border-top-color: rgba(255, 255, 255, 0.2); color: var(--ivory); }
+@media (max-width: 600px) { .itinerary-pricing-tiles { grid-template-columns: minmax(0, 1fr); } .itinerary-guest-distribution { grid-template-columns: minmax(0, 1fr); } }
+
 .payment-export { display: grid; gap: 12px; }
 .payment-export .button { width: 100%; justify-content: center; }
 .payment-overview .payment-fine-print { border-top: 1px solid var(--line); padding-top: 16px; font-size: 11px; }

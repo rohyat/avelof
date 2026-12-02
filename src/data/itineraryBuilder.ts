@@ -89,6 +89,82 @@ export function formatActivityDisplay(item: ItineraryDraft['packageItems'][numbe
   
   return { label: item.label }
 }
+
+/**
+ * Calculate guest distribution: if numAdults/numChildren not set, all are adults
+ */
+export function getGuestDistribution(draft: ItineraryDraft) {
+  const numAdults = draft.numAdults ?? draft.travellers
+  const numChildren = draft.numChildren ?? 0
+  
+  return {
+    numAdults,
+    numChildren,
+    total: numAdults + numChildren,
+  }
+}
+
+/**
+ * Calculate per-person base pricing (without activities)
+ */
+export function getBasePerPersonPrice(draft: ItineraryDraft) {
+  const distribution = getGuestDistribution(draft)
+  
+  if (distribution.numChildren === 0 || !draft.pricePerAdult) {
+    // No children, use original pricePerPerson
+    return draft.pricePerPerson
+  }
+  
+  const adultPrice = draft.pricePerAdult ?? draft.pricePerPerson
+  const childPrice = draft.pricePerChild ?? (draft.pricePerAdult ? draft.pricePerAdult * 0.5 : draft.pricePerPerson)
+  
+  return {
+    adultPrice,
+    childPrice,
+    weightedAverage: (adultPrice * distribution.numAdults + childPrice * distribution.numChildren) / distribution.total,
+  }
+}
+
+/**
+ * Distribute activity cost between adults (75%) and children (25%)
+ */
+export function distributeActivityCost(totalActivityCost: number, draft: ItineraryDraft) {
+  const distribution = getGuestDistribution(draft)
+  
+  if (distribution.numChildren === 0) {
+    return {
+      adultActivityShare: totalActivityCost,
+      childActivityShare: 0,
+      adultCostPerPerson: distribution.numAdults > 0 ? totalActivityCost / distribution.numAdults : 0,
+      childCostPerPerson: 0,
+    }
+  }
+  
+  const adultActivityShare = totalActivityCost * 0.75
+  const childActivityShare = totalActivityCost * 0.25
+  
+  return {
+    adultActivityShare,
+    childActivityShare,
+    adultCostPerPerson: distribution.numAdults > 0 ? adultActivityShare / distribution.numAdults : 0,
+    childCostPerPerson: distribution.numChildren > 0 ? childActivityShare / distribution.numChildren : 0,
+  }
+}
+
+/**
+ * Get activities included summary (comma-separated names)
+ */
+export function getActivitiesSummary(draft: ItineraryDraft): string {
+  const activities = draft.packageItems
+    .filter(item => item.included && item.pricePerUnit)
+    .map(item => item.label)
+  
+  if (activities.length === 0) return 'None'
+  if (activities.length === 1) return activities[0]
+  
+  return activities.join(', ')
+}
+
 export function destinationByName(name: string) {
   return destinations.find(place => [place.id, place.name, ...place.aliases].some(value => value.toLowerCase() === name.toLowerCase()))
 }

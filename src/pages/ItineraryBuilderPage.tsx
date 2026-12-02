@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, Download, Plus, RefreshCw, Share2, Trash2 } from 'l
 import { z } from 'zod'
 import { destinations, rentalCars } from '../data/catalog'
 import { itineraryTerms } from '../data/itineraryTerms'
-import { changeArrivalPlan, changeItineraryMeals, createItineraryDraft, dayStart, destinationImages, eligibleStayHotels, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, stayDisplayName, synchronizeItinerary, updateDayPlan } from '../data/itineraryBuilder'
+import { changeArrivalPlan, changeItineraryMeals, createItineraryDraft, dayStart, destinationImages, eligibleStayHotels, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, stayDisplayName, synchronizeItinerary, updateDayPlan, totalActivityPrice, distributeActivityCost, getGuestDistribution, getActivitiesSummary } from '../data/itineraryBuilder'
 import { formatItineraryRouteLeg, itineraryRouteLegs } from '../data/itineraryRoutes'
 import { itineraryDraftSchema, itineraryRoomTypes } from '../services/itineraryBuilderSchema'
 import type { BuilderDay, ItineraryDraft, ItineraryRoomType } from '../services/itineraryBuilderSchema'
@@ -172,6 +172,12 @@ export default function ItineraryBuilderPage() {
               <label>Package title<input maxLength={80} value={draft.title} onChange={event => edit({ ...draft, title: event.target.value })} /></label>
               <label>Number of days<input type="number" min={2} max={15} value={dayCountInput} onBlur={() => { if (dayCountInput.trim() && Number.isFinite(Number(dayCountInput))) setDayCountInput(String(Number(dayCountInput))) }} onChange={event => { setDayCountInput(event.target.value); const count = Number(event.target.value); if (Number.isInteger(count) && count >= 2 && count <= 15) edit(resizeItinerary(draft, count)) }} /></label>
               <label>Number of guests<input type="number" min={1} max={100} value={numberInputs.travellers} onBlur={() => normalizeNumber('travellers')} onChange={event => changeNumber('travellers', event.target.value)} /></label>
+              <div className="itinerary-guest-distribution">
+                <label>Number of adults<input type="number" min={0} max={100} value={draft.numAdults ?? ''} onChange={event => edit({ ...draft, numAdults: event.target.value ? Number(event.target.value) : undefined })} placeholder="Leave empty for all guests as adults" /></label>
+                <label>Number of children (7-15 years)<input type="number" min={0} max={100} value={draft.numChildren ?? ''} onChange={event => edit({ ...draft, numChildren: event.target.value ? Number(event.target.value) : undefined })} placeholder="Optional: 0-15" /></label>
+              </div>
+              <label>Price per adult (INR)<input type="number" min={0} max={10000000} step="0.01" value={draft.pricePerAdult ?? ''} onChange={event => edit({ ...draft, pricePerAdult: event.target.value ? Number(event.target.value) : undefined })} placeholder="Leave empty to use price per person" /></label>
+              <label>Price per child 7-15 (INR)<input type="number" min={0} max={10000000} step="0.01" value={draft.pricePerChild ?? ''} onChange={event => edit({ ...draft, pricePerChild: event.target.value ? Number(event.target.value) : undefined })} placeholder="Leave empty for 50% of adult price" /></label>
               <label>Rooms per night<input type="number" min={1} max={100} step={1} value={numberInputs.roomsPerNight} onBlur={() => normalizeNumber('roomsPerNight')} onChange={event => changeNumber('roomsPerNight', event.target.value)} /></label>
               <p>One room count applies to every overnight stay. Required when accommodation is included.</p>
               <label>Price per person (INR)<input type="number" min={0} max={10000000} step="0.01" value={numberInputs.pricePerPerson} onBlur={() => normalizeNumber('pricePerPerson')} onChange={event => changeNumber('pricePerPerson', event.target.value)} /></label>
@@ -286,6 +292,30 @@ export default function ItineraryBuilderPage() {
             <h3>Terms and conditions</h3>
             <p>These terms are included in every itinerary PDF, even if all travel tips are removed.</p>
             {itineraryTerms.map(term => <div key={term.title}><strong>{term.title}</strong><p>{term.detail}</p></div>)}
+          </section>
+          <section className="itinerary-editor-section"><h2>Pricing breakdown</h2>
+            {(() => {
+              const activityTotal = totalActivityPrice(draft)
+              const distribution = getGuestDistribution(draft)
+              const activitiesSummary = getActivitiesSummary(draft)
+              const basePerPerson = draft.pricePerAdult ? (draft.pricePerAdult * distribution.numAdults + (draft.pricePerChild ?? draft.pricePerAdult * 0.5) * distribution.numChildren) / distribution.total : draft.pricePerPerson
+              const activityDistribution = distributeActivityCost(activityTotal, draft)
+              const withActivitiesPerPerson = basePerPerson + (activityDistribution.adultCostPerPerson + activityDistribution.childCostPerPerson) / 2
+              
+              return <div className="itinerary-pricing-tiles">
+                <div className="itinerary-price-tile">
+                  <h3>Without activities</h3>
+                  <p className="itinerary-price-per-person">INR {basePerPerson.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} per person</p>
+                  <p className="itinerary-price-total">Total: INR {(basePerPerson * distribution.total).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</p>
+                </div>
+                {activityTotal > 0 && <div className="itinerary-price-tile itinerary-price-tile-active">
+                  <h3>With activities</h3>
+                  <p className="itinerary-price-per-person">INR {withActivitiesPerPerson.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} per person</p>
+                  <p className="itinerary-price-total">Total: INR {((basePerPerson + activityDistribution.adultCostPerPerson) * distribution.numAdults + (basePerPerson + activityDistribution.childCostPerPerson) * distribution.numChildren).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</p>
+                  <p className="itinerary-activities-included">Activities: {activitiesSummary}</p>
+                </div>}
+              </div>
+            })()}
           </section>
         </fieldset>
         <aside className="itinerary-builder-preview" id="itinerary-preview" aria-label="PDF preview">
