@@ -262,8 +262,6 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     })
     y += height
   }
-  y += 6
-
   const pricing = getPackagePricing(data)
   const { distribution, activityTotal } = pricing
   const activities = getActivityLabels(data)
@@ -358,8 +356,8 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     }
     y += height + 4
   }
-  if (hasActivities) priceTile(true)
   priceTile(false)
+  if (hasActivities) priceTile(true)
   y += 3
   const practicalNotes = [
     { value: 'Want anything else included? Please let us know - we are open to adding it to your package.', bold: true, size: 10 },

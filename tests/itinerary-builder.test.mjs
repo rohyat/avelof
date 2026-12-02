@@ -44,6 +44,7 @@ test('pricing page lists activities without prices and shows accurate adult, chi
     const pages = pdf.internal.pages.slice(1).map(page => page.join('\n'))
     const pricing = pages.find(page => page.includes('Your payment breakdown.'))
     assert.ok(pricing)
+    assert.ok(pricing.indexOf('(WITHOUT ACTIVITIES)') < pricing.indexOf('(WITH ACTIVITIES)'), 'base package appears before the activities package')
     for (const value of ['Pahalgam union cabs', 'Qty 2', 'WITH ACTIVITIES', 'WITHOUT ACTIVITIES',
       'INR 4,469', 'INR 2,417', 'INR 43,000', 'INR 4,000', 'INR 2,000', 'INR 38,000']) {
       assert.ok(pricing.includes(value), value)
@@ -59,6 +60,12 @@ test('pricing page lists activities without prices and shows accurate adult, chi
     const adultPage = adultsOnly.internal.pages.slice(1).find(page => page.join('\n').includes('Your payment breakdown.')).join('\n')
     assert.ok(!adultPage.includes('per child'))
     assert.ok(adultPage.includes('INR 37,000'))
+    const noActivities = await buildEditableItineraryPdf({
+      ...draft, packageItems: draft.packageItems.map(item => ({ ...item, included: item.pricePerUnit ? false : item.included })),
+    }, [])
+    const noActivityPage = noActivities.internal.pages.slice(1).find(page => page.join('\n').includes('Your payment breakdown.')).join('\n')
+    assert.ok(noActivityPage.includes('(WITHOUT ACTIVITIES)'))
+    assert.ok(!noActivityPage.includes('(WITH ACTIVITIES)'))
     const changed = await buildEditableItineraryPdf({
       ...draft,
       packageItems: draft.packageItems.map(item =>
