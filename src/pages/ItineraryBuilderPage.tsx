@@ -259,6 +259,9 @@ export default function ItineraryBuilderPage() {
           </section>
           <section className="itinerary-editor-section"><h2>Inclusions & exclusions</h2>
             <p>Checked = included. Unchecked = excluded. Edit any item's wording or add your own.</p>
+            <div className="itinerary-activities-note">
+              <p><strong>Activities pricing:</strong> When you enable activities (union cabs, gondola phases), the quantities you specify are automatically calculated and added to the final price. The "Pricing breakdown" section below shows the cost with and without these activities.</p>
+            </div>
             <details className="itinerary-package-checklist">
               <summary>Choose package inclusions & exclusions ({packageDetails.inclusions.length} included / {packageDetails.exclusions.length} excluded)</summary>
               <div className="itinerary-package-items">{draft.packageItems.map((item, index) => <div key={item.id} className="itinerary-package-item">
@@ -267,7 +270,7 @@ export default function ItineraryBuilderPage() {
                 <input id={`package-item-${item.id}`} maxLength={160} value={item.label} onChange={event => edit({ ...draft, packageItems: draft.packageItems.map(value => value.id === item.id ? { ...value, label: event.target.value } : value) })} />
                 <span>{item.included ? 'Included' : 'Excluded'}</span>
                 {item.included && (item.id === 'pahalgam-union' || item.id === 'zojila-union') && <div className="itinerary-quantity-control">
-                  <label htmlFor={`qty-${item.id}`}>Quantity:</label>
+                  <label htmlFor={`qty-${item.id}`}>How many {item.id === 'pahalgam-union' ? 'cabs' : 'cabs'} needed:</label>
                   <input type="number" id={`qty-${item.id}`} min={1} max={100} value={item.quantity ?? 1} onChange={event => edit({ ...draft, packageItems: draft.packageItems.map(value => value.id === item.id ? { ...value, quantity: Number(event.target.value) || 1 } : value) })} />
                 </div>}
                 {item.included && item.id === 'gondola' && item.childOptions && <div className="itinerary-gondola-options">
@@ -293,6 +296,7 @@ export default function ItineraryBuilderPage() {
             {itineraryTerms.map(term => <div key={term.title}><strong>{term.title}</strong><p>{term.detail}</p></div>)}
           </section>
           <section className="itinerary-editor-section"><h2>Pricing breakdown</h2>
+            <p>Compare the base package price with the total price when activities (gondola, union cabs, etc.) are included. The left tile shows the core package; the right tile (if activities are selected) shows the total with activities added.</p>
             {(() => {
               const activityTotal = totalActivityPrice(draft)
               const distribution = getGuestDistribution(draft)
@@ -303,15 +307,15 @@ export default function ItineraryBuilderPage() {
               
               return <div className="itinerary-pricing-tiles">
                 <div className="itinerary-price-tile">
-                  <h3>Without activities</h3>
+                  <h3>Package price (without activities)</h3>
                   <p className="itinerary-price-per-person">INR {basePerPerson.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} per person</p>
                   <p className="itinerary-price-total">Total: INR {(basePerPerson * distribution.total).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</p>
                 </div>
                 {activityTotal > 0 && <div className="itinerary-price-tile itinerary-price-tile-active">
-                  <h3>With activities</h3>
+                  <h3>Total with activities included</h3>
                   <p className="itinerary-price-per-person">INR {withActivitiesPerPerson.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} per person</p>
                   <p className="itinerary-price-total">Total: INR {((basePerPerson + activityDistribution.adultCostPerPerson) * distribution.numAdults + (basePerPerson + activityDistribution.childCostPerPerson) * distribution.numChildren).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</p>
-                  <p className="itinerary-activities-included">Activities: {activitiesSummary}</p>
+                  <p className="itinerary-activities-included"><strong>Included activities:</strong> {activitiesSummary}</p>
                 </div>}
               </div>
             })()}

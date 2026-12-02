@@ -108,15 +108,17 @@
 .payment-progress progress { accent-color: var(--forest); height: 8px; width: 100%; }
 .payment-evidence-preview { display: grid; gap: 10px; font-size: 12px; color: var(--muted); }
 .payment-evidence-preview img { margin: 0; width: 100%; background: var(--glacier); }
-.itinerary-quantity-control { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 10px; background: var(--glacier); border-radius: 8px; grid-column: 1 / -1; }
-.itinerary-quantity-control label { margin: 0; font-size: 12px; font-weight: 600; }
-.itinerary-quantity-control input { width: 70px; min-width: 50px; height: 36px; padding: 6px; }
-.itinerary-gondola-options { display: grid; gap: 10px; margin-top: 8px; padding: 10px; background: var(--glacier); border-radius: 8px; grid-column: 1 / -1; }
+.itinerary-quantity-control { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 12px 14px; background: var(--glacier); border-radius: 8px; grid-column: 1 / -1; border: 1px solid var(--forest); }
+.itinerary-quantity-control label { margin: 0; font-size: 13px; font-weight: 600; color: var(--forest); }
+.itinerary-quantity-control input { width: 70px; min-width: 50px; height: 36px; padding: 6px; border: 1px solid var(--forest); border-radius: 4px; font-weight: 600; }
+.itinerary-gondola-options { display: grid; gap: 10px; margin-top: 8px; padding: 12px 14px; background: var(--glacier); border-radius: 8px; grid-column: 1 / -1; border: 1px solid var(--forest); }
 .itinerary-gondola-options .itinerary-checkbox { margin: 0; min-height: 36px; }
 .itinerary-guest-distribution { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px; background: var(--glacier); border-radius: 8px; margin: 8px 0; }
 .itinerary-guest-distribution label { margin: 0; font-size: 12px; }
 .itinerary-guest-distribution input { margin-top: 4px; }
-.itinerary-pricing-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 12px; }
+.itinerary-activities-note { background: #fff9e6; border: 1px solid #ffd700; border-radius: 8px; padding: 12px; margin: 12px 0; }
+.itinerary-activities-note p { margin: 0; font-size: 12px; line-height: 1.5; color: #333; }
+.itinerary-activities-note strong { color: var(--forest); }
 .itinerary-price-tile { background: var(--glacier); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 8px; }
 .itinerary-price-tile h3 { margin: 0; font-size: 14px; color: var(--forest); font-weight: 600; }
 .itinerary-price-tile-active { background: var(--forest); color: var(--paper); border-color: var(--forest); }
