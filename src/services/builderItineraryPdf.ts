@@ -1,7 +1,7 @@
 import { business, itineraryContact } from '../config.ts'
 import { kashmirPhotoGallery as gallery } from '../data/kashmirPhotoGallery.ts'
 import { itineraryTerms } from '../data/itineraryTerms.ts'
-import { itineraryPackageDetails, itineraryStays, selectedStayHotels, stayDisplayName, totalActivityPrice, getGuestDistribution, distributeActivityCost, getActivitiesSummary } from '../data/itineraryBuilder.ts'
+import { itineraryPackageDetails, itineraryStays, selectedStayHotels, stayDisplayName, getPackagePricing, getActivityLabels } from '../data/itineraryBuilder.ts'
 import { formatItineraryRouteLeg, itineraryRouteLegs } from '../data/itineraryRoutes.ts'
 import { itineraryDraftSchema } from './itineraryBuilderSchema.ts'
 import type { ItineraryDraft } from './itineraryBuilderSchema.ts'
@@ -89,8 +89,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     text(title, 14, 49, { size: 26, serif: true, color: forest })
     text(subtitle, 14, 58, { size: 9, color: muted, width: 182 })
   }
-  function check(x: number, y: number, excluded = false) {
-    const color = excluded ? red : forest
+  function check(x: number, y: number, excluded = false, color = excluded ? red : forest) {
     pdf.setDrawColor(color[0], color[1], color[2]); pdf.setLineWidth(0.65)
     if (excluded) { pdf.line(x, y, x + 2.4, y + 2.4); pdf.line(x + 2.4, y, x, y + 2.4) }
     else { pdf.line(x, y + 1.2, x + 1, y + 2.3); pdf.line(x + 1, y + 2.3, x + 3.2, y - 0.6) }
@@ -264,118 +263,104 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     y += height
   }
   y += 6
-  
-  // Calculate activity pricing
-  const activityTotal = totalActivityPrice(data)
-  const distribution = getGuestDistribution(data)
-  const activitiesSummary = getActivitiesSummary(data)
-  
-  // Calculate base price (without activities)
-  let basePriceTotal = 0
-  let priceChildDisplay = data.pricePerChild || (data.pricePerAdult ? Math.round(data.pricePerAdult * 0.5) : 0)
-  
-  if (data.pricePerAdult) {
-    basePriceTotal = (data.pricePerAdult * distribution.numAdults) + (priceChildDisplay * distribution.numChildren)
-  } else if (data.pricePerPerson) {
-    basePriceTotal = data.pricePerPerson * distribution.total
-    priceChildDisplay = data.pricePerPerson
-  }
-  
-  const activityDistribution = distributeActivityCost(activityTotal, data)
-  const basePricePerPerson = distribution.total > 0 ? basePriceTotal / distribution.total : 0
-  const withActivityPricePerPerson = basePricePerPerson + (activityDistribution.adultCostPerPerson + activityDistribution.childCostPerPerson) / 2
-  const withActivityPriceTotal = withActivityPricePerPerson * distribution.total
+
+  const pricing = getPackagePricing(data)
+  const { distribution, activityTotal } = pricing
+  const activities = getActivityLabels(data)
   const hasActivities = activityTotal > 0
-  
-  // Get inclusions list
-  const { inclusions: baseInclusions } = itineraryPackageDetails(data)
-  const allInclusions = hasActivities ? [...baseInclusions, activitiesSummary] : baseInclusions
-  
-  // ===== DEDICATED PRICING BREAKDOWN PAGE =====
-  page('PRICING BREAKDOWN', 'Your package price with and without activities.', `${data.title} / ${data.days.length} days, ${nights} nights`)
-  y = 70
-  
-  const tileHeight = 95 // Each tile takes up half the page (minus headers/spacing)
-  const tileStartX = 14
-  const tileWidth = 182
-  const leftSectionWidth = 100 // Inclusions on left
-  const rightSectionWidth = 70  // Pricing on right
-  const dividerX = tileStartX + leftSectionWidth + 2
-  
-  // TILE 1: WITHOUT ACTIVITIES (Top Half - Dark Blue)
-  box(tileStartX, y, tileWidth, tileHeight, deep, 2)
-  box(tileStartX, y, tileWidth, 2, gold)
-  
-  // Title on left
-  text('WITHOUT ACTIVITIES', tileStartX + 6, y + 8, { size: 11, bold: true, color: yellow })
-  
-  // LEFT SECTION: Inclusions
-  let inclY1 = y + 20
-  const inclusionSize = 5.5
-  for (const inclusion of baseInclusions) {
-    text(`✓ ${inclusion}`, tileStartX + 8, inclY1, { size: inclusionSize, color: white, width: leftSectionWidth - 12 })
-    inclY1 += 3
-  }
-  
-  // RIGHT SECTION: Pricing box with yellow background
-  const priceBoxX = dividerX + 2
-  const priceBoxWidth = rightSectionWidth - 4
-  box(priceBoxX, y + 12, priceBoxWidth, 30, yellow) // Yellow background for pricing
-  
-  // Per person price (white text on yellow)
-  const priceWithoutStr = money(Math.round(basePricePerPerson))
-  text(priceWithoutStr, priceBoxX + 2, y + 16, { size: 14, bold: true, color: deep })
-  text(`per person`, priceBoxX + 2, y + 23, { size: 5.5, color: deep })
-  
-  // Total price below (green highlight)
-  box(priceBoxX, y + 44, priceBoxWidth, 20, forest)
-  const totalStr = money(Math.round(basePriceTotal))
-  text(totalStr, priceBoxX + 2, y + 50, { size: 12, bold: true, color: yellow })
-  text(`Total INR`, priceBoxX + 2, y + 60, { size: 5, color: white })
-  text(`${distribution.total} guests`, priceBoxX + 2, y + 65, { size: 5, color: white })
-  
-  y += tileHeight + 6
-  
-  // TILE 2: WITH ACTIVITIES (Bottom Half - Forest Green) - Only if activities exist
-  if (hasActivities) {
-    box(tileStartX, y, tileWidth, tileHeight, forest, 2)
-    box(tileStartX, y, tileWidth, 2, gold)
-    
-    // Title on left
-    text('WITH ACTIVITIES INCLUDED', tileStartX + 6, y + 8, { size: 11, bold: true, color: yellow })
-    
-    // LEFT SECTION: Inclusions + activities
-    let inclY2 = y + 20
-    for (const inclusion of allInclusions) {
-      text(`✓ ${inclusion}`, tileStartX + 8, inclY2, { size: inclusionSize, color: white, width: leftSectionWidth - 12 })
-      inclY2 += 3
+
+  const selectedItems = data.packageItems.filter(item => item.included)
+  const selected = (id: string, label: string) => selectedItems.some(item => item.id === id && item.label === label)
+  const combinedMeals = selected('breakfast', 'Breakfast') && selected('dinner', 'Dinner')
+  const combinedTransport = selected('private-cab', 'Private vehicle throughout the trip')
+    && selected('pickup-drop', 'Arrival pickup and departure drop')
+    && selected('sightseeing', 'Transfers and sightseeing as per itinerary')
+  const baseServices = selectedItems.flatMap(item => {
+    if (item.id === 'accommodation') return [item.label]
+    if (item.id === 'breakfast' || item.id === 'dinner') {
+      if (combinedMeals) return item.id === 'breakfast' ? ['Breakfast & dinner'] : []
+      return [item.label]
     }
-    
-    // RIGHT SECTION: Pricing box with blue background
-    const priceBoxX2 = dividerX + 2
-    const priceBoxWidth2 = rightSectionWidth - 4
-    box(priceBoxX2, y + 12, priceBoxWidth2, 30, deep) // Dark blue background for pricing
-    
-    // Per person price (yellow text on dark)
-    const priceWithStr = money(Math.round(withActivityPricePerPerson))
-    text(priceWithStr, priceBoxX2 + 2, y + 16, { size: 14, bold: true, color: yellow })
-    text(`per person`, priceBoxX2 + 2, y + 23, { size: 5.5, color: yellow })
-    
-    // Total price below (yellow highlight)
-    box(priceBoxX2, y + 44, priceBoxWidth2, 20, yellow)
-    const totalWithStr = money(Math.round(withActivityPriceTotal))
-    text(totalWithStr, priceBoxX2 + 2, y + 50, { size: 12, bold: true, color: forest })
-    text(`Total INR`, priceBoxX2 + 2, y + 60, { size: 5, color: deep })
-    text(`${distribution.total} guests`, priceBoxX2 + 2, y + 65, { size: 5, color: deep })
+    if (['private-cab', 'pickup-drop', 'sightseeing'].includes(item.id)) {
+      if (combinedTransport) return item.id === 'private-cab' ? ['Private cab for sightseeing, pickup & drop'] : []
+      return [item.label]
+    }
+    if (item.id === 'shikara') return [item.label === 'Complementary one-hour Shikara ride' ? 'One-hour Shikara ride' : item.label]
+    return []
+  })
+
+  page('YOUR PACKAGE PRICE', 'Your payment breakdown.', 'Selected activities are added to the package price without activities.')
+  y = 70
+  if (activities.length) {
+    text('SELECTED ACTIVITIES', 14, y, { size: 8, bold: true, color: gold })
+    y += 5
+    for (const activity of activities) {
+      const height = Math.max(10, lines(activity, 170, 9).length * 9 * 0.45864 + 5)
+      if (y + height > 260) {
+        page('SELECTED ACTIVITIES', 'Your activities, continued.', 'Selected activities are included in the package with activities.')
+        y = 70
+      }
+      box(14, y, 182, height, pale)
+      text(activity, 19, y + 6, { size: 9, color: deep, width: 170 })
+      y += height + 2
+    }
+    y += 5
   }
-  
-  y += tileHeight + 6
-  
-  // Show advance payment info
-  const totalForAdvance = hasActivities ? withActivityPriceTotal : basePriceTotal
-  box(tileStartX, y, tileWidth, 10, pale, 1)
-  text(`${data.advancePercent}% advance: ${money(Math.round(totalForAdvance * data.advancePercent / 100))} | ${100 - data.advancePercent}% after trip: ${money(Math.round(totalForAdvance * (100 - data.advancePercent) / 100))}`, tileStartX + 6, y + 4, { size: 7.5, bold: true, color: forest, width: tileWidth - 12 })
-  y += 15
+  const serviceWidth = 58
+  const serviceFontSize = 7.5
+  const serviceHeight = (service: string) => Math.max(4.5, lines(service, serviceWidth, serviceFontSize).length * serviceFontSize * 0.45864 + 1)
+  const tileServices = (withActivities: boolean) => withActivities ? [...baseServices, 'Above-mentioned activities'] : baseServices
+  const tileHeight = (withActivities: boolean) => Math.max(38, 9 + tileServices(withActivities).reduce(
+    (height, service) => height + serviceHeight(service), 0,
+  ))
+  const priceAreaHeight = 9 + (hasActivities ? tileHeight(true) + 4 : 0) + tileHeight(false) + 4
+  if (y + priceAreaHeight > 260) {
+    page('YOUR PACKAGE PRICE', 'Your payment breakdown.', 'Package prices with and without selected activities.')
+    y = 70
+  }
+  text('YOUR PACKAGE PRICE', 14, y + 4, { size: 8, bold: true, color: forest })
+  y += 9
+  function priceTile(withActivities: boolean) {
+    const total = withActivities ? pricing.totalWithActivities : pricing.baseTotal
+    const adult = withActivities ? pricing.adultWithActivities : pricing.adult
+    const child = withActivities ? pricing.childWithActivities : pricing.child
+    const height = tileHeight(withActivities)
+    if (y + height > 260) {
+      page('YOUR PACKAGE PRICE', 'Your payment breakdown.', 'Package prices with and without selected activities.')
+      y = 70
+    }
+    box(14, y, 182, height, deep, 2)
+    box(14, y, 182, 1.5, gold)
+    text(withActivities ? 'WITH ACTIVITIES' : 'WITHOUT ACTIVITIES', 20, y + 7, { size: 8, bold: true, color: yellow })
+    const price = (value: number, position: number, size: number) => {
+      const label = money(Math.round(value))
+      while (size > 6 && lines(label, 38, size, true).length > 1) size -= 0.5
+      text(label, 20, position, { size, bold: true, color: white })
+    }
+    if (distribution.numAdults) {
+      price(adult, y + 16, 13)
+      text('per adult', 20, y + 21, { size: 7, color: white })
+    }
+    if (distribution.numChildren) {
+      const childY = distribution.numAdults ? y + 29 : y + 16
+      price(child, childY, 12)
+      text('per child', 20, childY + 5, { size: 7, color: white })
+    }
+    box(129, y + 5, 61, 28, yellow, 2)
+    text(withActivities ? 'TOTAL WITH ACTIVITIES' : 'TOTAL WITHOUT ACTIVITIES', 134, y + 11, { size: 6.5, bold: true, color: deep, width: 51 })
+    text(money(Math.round(total)), 134, y + 20, { size: 12, bold: true, color: deep })
+    text(`${data.advancePercent}% advance / ${100 - data.advancePercent}% after the trip`, 134, y + 27, { size: 6, color: deep, width: 51 })
+    let serviceY = y + 9
+    for (const service of tileServices(withActivities)) {
+      check(62, serviceY - 2.5, false, yellow)
+      text(service, 67, serviceY, { size: serviceFontSize, color: white, width: serviceWidth })
+      serviceY += serviceHeight(service)
+    }
+    y += height + 4
+  }
+  if (hasActivities) priceTile(true)
+  priceTile(false)
+  y += 3
   const practicalNotes = [
     { value: 'Want anything else included? Please let us know - we are open to adding it to your package.', bold: true, size: 10 },
     { value: unionCabRefundNote, bold: false, size: 8 },
@@ -486,7 +471,8 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     text(itineraryContact.name, 22, 280, { size: 7, bold: true, color })
     contacts.forEach((contact, index) => {
       const x = [14, 64, 117, 157][index]
-      contactIcon(contact.kind, x, 282, color)
+      const iconCenterY = 284.9
+      contactIcon(contact.kind, x, iconCenterY - (contact.kind === 'phone' ? 2.7 : 2), color)
       link(contact.label, contact.url, x + 8, 286, [40, 43, 30, 31][index], color, 8)
     })
     text(`${n} / ${pageCount}`, 196, 294, { size: 7, color, align: 'right' })

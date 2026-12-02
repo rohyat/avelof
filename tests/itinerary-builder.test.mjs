@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { arrivalDay, changeArrivalPlan, changeItineraryMeals, createItineraryDraft, destinationDay, destinationImages, eligibleStayHotels, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, stayDisplayName, synchronizeItinerary, updateDayPlan } from '../src/data/itineraryBuilder.ts'
+import { arrivalDay, changeArrivalPlan, changeItineraryMeals, createItineraryDraft, destinationDay, destinationImages, eligibleStayHotels, getPackagePricing, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, stayDisplayName, synchronizeItinerary, updateDayPlan } from '../src/data/itineraryBuilder.ts'
 import { destinations, rentalCars } from '../src/data/catalog.ts'
 import { itineraryContact } from '../src/config.ts'
 import { itineraryDraftSchema } from '../src/services/itineraryBuilderSchema.ts'
@@ -22,6 +22,128 @@ const hotels = [
   hotel('10000000-0000-4000-8000-000000000005', 'Srinagar', 'Deluxe Houseboat', 'Houseboat'),
 ]
 const fresh = (tier = 'premium') => ({ ...createItineraryDraft(tier), guestName: 'Aisha Khan', roomsPerNight: 1, roomTypes: ['Double'], roomExtraBeds: [false] })
+
+test('pricing page lists activities without prices and shows accurate adult, child and package totals', async () => {
+  const nativeFetch = globalThis.fetch
+  globalThis.fetch = async path => new Response(await readFile(new URL(`../public${path}`, import.meta.url)))
+  const draft = {
+    ...fresh(), travellers: 11, numAdults: 8, numChildren: 3, pricePerAdult: 4000, pricePerChild: 2000,
+    packageItems: fresh().packageItems.map(item => item.id === 'pahalgam-union'
+      ? { ...item, included: true, pricePerUnit: 2500, quantity: 2 } : item),
+  }
+  const pricing = getPackagePricing(draft)
+  assert.equal(pricing.baseTotal, 38000)
+  assert.equal(pricing.totalWithActivities, 43000)
+  assert.equal(pricing.adultWithActivities, 4468.75)
+  assert.equal(pricing.childWithActivities, 2000 + 1250 / 3)
+  const childrenOnly = getPackagePricing({ ...draft, travellers: 3, numAdults: 0 })
+  assert.equal(childrenOnly.childWithActivities, 2000 + 5000 / 3)
+  assert.equal(childrenOnly.totalWithActivities, 11000)
+  try {
+    const pdf = await buildEditableItineraryPdf(draft, [])
+    const pages = pdf.internal.pages.slice(1).map(page => page.join('\n'))
+    const pricing = pages.find(page => page.includes('Your payment breakdown.'))
+    assert.ok(pricing)
+    for (const value of ['Pahalgam union cabs', 'Qty 2', 'WITH ACTIVITIES', 'WITHOUT ACTIVITIES',
+      'INR 4,469', 'INR 2,417', 'INR 43,000', 'INR 4,000', 'INR 2,000', 'INR 38,000']) {
+      assert.ok(pricing.includes(value), value)
+    }
+    for (const value of ['Hotel stays', 'Breakfast & dinner', 'Private cab for sightseeing, pickup & drop', 'One-hour Shikara ride']) {
+      assert.equal(pricing.split(value).length - 1, 2, `${value} appears in both tiles`)
+    }
+    assert.equal(pricing.split('Above-mentioned activities').length - 1, 1)
+    assert.ok(!pricing.includes('INR 2,500'))
+    assert.ok(!pricing.includes('INR 5,000'))
+    assert.ok(!pricing.includes('per person'))
+    const adultsOnly = await buildEditableItineraryPdf({ ...draft, travellers: 8, numChildren: 0 }, [])
+    const adultPage = adultsOnly.internal.pages.slice(1).find(page => page.join('\n').includes('Your payment breakdown.')).join('\n')
+    assert.ok(!adultPage.includes('per child'))
+    assert.ok(adultPage.includes('INR 37,000'))
+    const changed = await buildEditableItineraryPdf({
+      ...draft,
+      packageItems: draft.packageItems.map(item =>
+        ['accommodation', 'dinner', 'shikara', 'pickup-drop'].includes(item.id)
+          ? { ...item, included: false }
+          : item.id === 'breakfast' ? { ...item, label: 'Breakfast at the lodge' } : item),
+    }, [])
+    const changedPage = changed.internal.pages.slice(1).map(page => page.join('\n')).find(page => page.includes('WITHOUT ACTIVITIES'))
+    assert.ok(changedPage.includes('Breakfast at the lodge'))
+    for (const excluded of ['Hotel stays', 'Breakfast & dinner', 'One-hour Shikara ride', 'Private cab for sightseeing, pickup & drop']) {
+      assert.ok(!changedPage.includes(excluded), `${excluded} is not falsely included`)
+    }
+    assert.ok(changedPage.includes('Private vehicle throughout the trip'))
+    assert.ok(changedPage.includes('Transfers and sightseeing as per itinerary'))
+  } finally { globalThis.fetch = nativeFetch }
+})
+
+test('pricing tile services stay between individual prices and the total box', async () => {
+  const { jsPDF } = await import('jspdf')
+  const operations = []
+  const record = function () {
+    const original = this.text
+    this.text = function (...args) {
+      operations.push({ page: this.getCurrentPageInfo().pageNumber, args })
+      return original.apply(this, args)
+    }
+  }
+  const event = ['initialized', record]
+  const nativeFetch = globalThis.fetch
+  jsPDF.API.events.push(event)
+  globalThis.fetch = async path => new Response(await readFile(new URL(`../public${path}`, import.meta.url)))
+  try {
+    const draft = { ...fresh(), pricePerAdult: 4000, packageItems: fresh().packageItems.map(item =>
+      item.id === 'pahalgam-union' ? { ...item, included: true } : item) }
+    const pdf = await buildEditableItineraryPdf(draft, [])
+    const page = pdf.internal.pages.findIndex(content => content?.join('\n').includes('WITH ACTIVITIES'))
+    const texts = operations.filter(entry => entry.page === page)
+    const service = texts.filter(entry => entry.args[0].includes('Hotel stays'))
+    assert.equal(service.length, 2)
+    for (const entry of service) {
+      assert.equal(entry.args[1], 67)
+      assert.ok(texts.some(({ args }) => args[0].some(line => line.startsWith('TOTAL ')) && args[1] === 134 && Math.abs(args[2] - entry.args[2]) < 5))
+    }
+    assert.ok(texts.some(({ args }) => args[0].includes('Above-mentioned activities') && args[1] === 67))
+  } finally {
+    globalThis.fetch = nativeFetch
+    jsPDF.API.events.splice(jsPDF.API.events.indexOf(event), 1)
+  }
+})
+
+test('every page aligns footer contact icons with their labels', async () => {
+  const { jsPDF } = await import('jspdf')
+  const operations = []
+  const record = function () {
+    for (const method of ['text', 'circle', 'roundedRect', 'lines']) {
+      const original = this[method]
+      this[method] = function (...args) {
+        operations.push({ page: this.getCurrentPageInfo().pageNumber, method, args })
+        return original.apply(this, args)
+      }
+    }
+  }
+  const event = ['initialized', record]
+  const nativeFetch = globalThis.fetch
+  jsPDF.API.events.push(event)
+  globalThis.fetch = async path => new Response(await readFile(new URL(`../public${path}`, import.meta.url)))
+  try {
+    const pdf = await buildEditableItineraryPdf(fresh(), [])
+    for (let page = 1; page <= pdf.getNumberOfPages(); page++) {
+      const entries = operations.filter(entry => entry.page === page)
+      for (const label of [itineraryContact.phone, 'info@avelof.in', 'avelof.in', '@avelof.in']) {
+        assert.ok(entries.some(({ method, args }) => method === 'text' && args[0][0] === label && args[2] === 286), `${label} on page ${page}`)
+      }
+      const hasShape = (method, x, centerY) => entries.some(entry =>
+        entry.method === method && Math.abs(entry.args[0] - x) < 0.01 && Math.abs(entry.args[1] - centerY) < 0.01)
+      assert.ok(hasShape('circle', 119.5, 284.9), `website icon on page ${page}`)
+      assert.ok(hasShape('roundedRect', 157, 282.4), `instagram icon on page ${page}`)
+      assert.ok(hasShape('roundedRect', 64, 282.9), `email icon on page ${page}`)
+      assert.ok(entries.some(({ method, args }) => method === 'lines' && args[1] === 14 && Math.abs(args[2] - 282.2) < 0.01), `phone icon on page ${page}`)
+    }
+  } finally {
+    globalThis.fetch = nativeFetch
+    jsPDF.API.events.splice(jsPDF.API.events.indexOf(event), 1)
+  }
+})
 
 test('builder starts fresh for every tier with no guest, preset route, package price or template', () => {
   for (const tier of ['premium', 'deluxe', 'luxury']) {

@@ -133,6 +133,15 @@ export function getBasePerPersonPrice(draft: ItineraryDraft) {
 export function distributeActivityCost(totalActivityCost: number, draft: ItineraryDraft) {
   const distribution = getGuestDistribution(draft)
   
+  if (distribution.numAdults === 0) {
+    return {
+      adultActivityShare: 0,
+      childActivityShare: totalActivityCost,
+      adultCostPerPerson: 0,
+      childCostPerPerson: distribution.numChildren > 0 ? totalActivityCost / distribution.numChildren : 0,
+    }
+  }
+
   if (distribution.numChildren === 0) {
     return {
       adultActivityShare: totalActivityCost,
@@ -141,7 +150,7 @@ export function distributeActivityCost(totalActivityCost: number, draft: Itinera
       childCostPerPerson: 0,
     }
   }
-  
+
   const adultActivityShare = totalActivityCost * 0.75
   const childActivityShare = totalActivityCost * 0.25
   
@@ -153,30 +162,44 @@ export function distributeActivityCost(totalActivityCost: number, draft: Itinera
   }
 }
 
-/**
- * Get activities included summary (comma-separated names)
- */
-export function getActivitiesSummary(draft: ItineraryDraft): string {
-  const activities = draft.packageItems
+export function getPackagePricing(draft: ItineraryDraft) {
+  const distribution = getGuestDistribution(draft)
+  const activityTotal = totalActivityPrice(draft)
+  const shares = distributeActivityCost(activityTotal, draft)
+  const adult = draft.pricePerAdult ?? draft.pricePerPerson
+  const child = draft.pricePerChild ?? (draft.pricePerAdult != null ? draft.pricePerAdult * 0.5 : draft.pricePerPerson)
+  const baseTotal = adult * distribution.numAdults + child * distribution.numChildren
+  return {
+    distribution, activityTotal, baseTotal,
+    totalWithActivities: baseTotal + activityTotal,
+    adult, child,
+    adultWithActivities: adult + shares.adultCostPerPerson,
+    childWithActivities: child + shares.childCostPerPerson,
+  }
+}
+
+export function getActivityLabels(draft: ItineraryDraft): string[] {
+  return draft.packageItems
     .filter(item => item.included && item.pricePerUnit)
     .map(item => {
-      // For gondola, show phase selection
       if (item.id === 'gondola' && item.childOptions) {
         const selectedPhase2 = item.childOptions.find(opt => opt.id === 'gondola-phase2')?.selected
         const selectedPhase1 = item.childOptions.find(opt => opt.id === 'gondola-phase1')?.selected
         if (!selectedPhase1 && !selectedPhase2) return null
-        
         const phase = selectedPhase2 ? 'Phase 2' : 'Phase 1'
         const quantity = item.quantity ?? 1
         return `${item.label} (${phase}, Qty ${quantity})`
       }
-      
-      // For union cabs and other items, show quantity if > 1
+
       const quantity = item.quantity ?? 1
       return quantity > 1 ? `${item.label} (Qty ${quantity})` : item.label
     })
     .filter(activity => activity !== null)
-  
+}
+
+export function getActivitiesSummary(draft: ItineraryDraft): string {
+  const activities = getActivityLabels(draft)
+
   if (activities.length === 0) return 'None'
   if (activities.length === 1) return activities[0]
   

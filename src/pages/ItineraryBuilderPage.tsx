@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, Download, Plus, RefreshCw, Share2, Trash2 } from 'l
 import { z } from 'zod'
 import { destinations, rentalCars } from '../data/catalog'
 import { itineraryTerms } from '../data/itineraryTerms'
-import { changeArrivalPlan, changeItineraryMeals, createItineraryDraft, dayStart, destinationImages, eligibleStayHotels, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, stayDisplayName, synchronizeItinerary, updateDayPlan, totalActivityPrice, distributeActivityCost, getGuestDistribution, getActivitiesSummary } from '../data/itineraryBuilder'
+import { changeArrivalPlan, changeItineraryMeals, createItineraryDraft, dayStart, destinationImages, eligibleStayHotels, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, stayDisplayName, synchronizeItinerary, updateDayPlan, getPackagePricing, getActivitiesSummary } from '../data/itineraryBuilder'
 import { formatItineraryRouteLeg, itineraryRouteLegs } from '../data/itineraryRoutes'
 import { itineraryDraftSchema, itineraryRoomTypes } from '../services/itineraryBuilderSchema'
 import type { BuilderDay, ItineraryDraft, ItineraryRoomType } from '../services/itineraryBuilderSchema'
@@ -302,23 +302,22 @@ export default function ItineraryBuilderPage() {
           <section className="itinerary-editor-section"><h2>Pricing breakdown</h2>
             <p>Compare the base package price with the total price when activities (gondola, union cabs, etc.) are included. The left tile shows the core package; the right tile (if activities are selected) shows the total with activities added.</p>
             {(() => {
-              const activityTotal = totalActivityPrice(draft)
-              const distribution = getGuestDistribution(draft)
+              const pricing = getPackagePricing(draft)
               const activitiesSummary = getActivitiesSummary(draft)
-              const basePerPerson = draft.pricePerAdult ? (draft.pricePerAdult * distribution.numAdults + (draft.pricePerChild ?? draft.pricePerAdult * 0.5) * distribution.numChildren) / distribution.total : draft.pricePerPerson
-              const activityDistribution = distributeActivityCost(activityTotal, draft)
-              const withActivitiesPerPerson = basePerPerson + (activityDistribution.adultCostPerPerson + activityDistribution.childCostPerPerson) / 2
+              const amount = (value: number) => value.toLocaleString('en-IN', { maximumFractionDigits: 0 })
               
               return <div className="itinerary-pricing-tiles">
                 <div className="itinerary-price-tile">
                   <h3>Package price (without activities)</h3>
-                  <p className="itinerary-price-per-person">INR {basePerPerson.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} per person</p>
-                  <p className="itinerary-price-total">Total: INR {(basePerPerson * distribution.total).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</p>
+                  {pricing.distribution.numAdults > 0 && <p className="itinerary-price-per-person">INR {amount(pricing.adult)} per adult</p>}
+                  {pricing.distribution.numChildren > 0 && <p className="itinerary-price-per-person">INR {amount(pricing.child)} per child</p>}
+                  <p className="itinerary-price-total">Total: INR {amount(pricing.baseTotal)}</p>
                 </div>
-                {activityTotal > 0 && <div className="itinerary-price-tile itinerary-price-tile-active">
+                {pricing.activityTotal > 0 && <div className="itinerary-price-tile itinerary-price-tile-active">
                   <h3>Total with activities included</h3>
-                  <p className="itinerary-price-per-person">INR {withActivitiesPerPerson.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} per person</p>
-                  <p className="itinerary-price-total">Total: INR {((basePerPerson + activityDistribution.adultCostPerPerson) * distribution.numAdults + (basePerPerson + activityDistribution.childCostPerPerson) * distribution.numChildren).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</p>
+                  {pricing.distribution.numAdults > 0 && <p className="itinerary-price-per-person">INR {amount(pricing.adultWithActivities)} per adult</p>}
+                  {pricing.distribution.numChildren > 0 && <p className="itinerary-price-per-person">INR {amount(pricing.childWithActivities)} per child</p>}
+                  <p className="itinerary-price-total">Total: INR {amount(pricing.totalWithActivities)}</p>
                   <p className="itinerary-activities-included"><strong>Included activities:</strong> {activitiesSummary}</p>
                 </div>}
               </div>
