@@ -298,31 +298,41 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   const tileHeight = 95 // Each tile takes up half the page (minus headers/spacing)
   const tileStartX = 14
   const tileWidth = 182
+  const leftSectionWidth = 100 // Inclusions on left
+  const rightSectionWidth = 70  // Pricing on right
+  const dividerX = tileStartX + leftSectionWidth + 2
   
   // TILE 1: WITHOUT ACTIVITIES (Top Half - Dark Blue)
   box(tileStartX, y, tileWidth, tileHeight, deep, 2)
   box(tileStartX, y, tileWidth, 2, gold)
   
-  // Title
+  // Title on left
   text('WITHOUT ACTIVITIES', tileStartX + 6, y + 8, { size: 11, bold: true, color: yellow })
   
-  // Large price at top
-  const priceWithoutStr = money(Math.round(basePricePerPerson))
-  text(priceWithoutStr, tileStartX + 91, y + 20, { size: 22, bold: true, color: white, align: 'center' })
-  text(`Per person`, tileStartX + 91, y + 32, { size: 8, color: yellow, align: 'center' })
-  text(`Total: ${money(Math.round(basePriceTotal))}`, tileStartX + 91, y + 38, { size: 7.5, color: yellow, align: 'center' })
-  text(`for ${distribution.total} guests`, tileStartX + 91, y + 43, { size: 7, color: yellow, align: 'center' })
-  
-  // Separator line
-  rule(tileStartX + 6, y + 50, tileWidth - 12)
-  
-  // Inclusions below price
-  let inclY1 = y + 54
-  const inclusionSize = 6.5
+  // LEFT SECTION: Inclusions
+  let inclY1 = y + 20
+  const inclusionSize = 5.5
   for (const inclusion of baseInclusions) {
-    text(`✓ ${inclusion}`, tileStartX + 10, inclY1, { size: inclusionSize, color: white, width: tileWidth - 20 })
-    inclY1 += 3.5
+    text(`✓ ${inclusion}`, tileStartX + 8, inclY1, { size: inclusionSize, color: white, width: leftSectionWidth - 12 })
+    inclY1 += 3
   }
+  
+  // RIGHT SECTION: Pricing box with yellow background
+  const priceBoxX = dividerX + 2
+  const priceBoxWidth = rightSectionWidth - 4
+  box(priceBoxX, y + 12, priceBoxWidth, 30, yellow) // Yellow background for pricing
+  
+  // Per person price (white text on yellow)
+  const priceWithoutStr = money(Math.round(basePricePerPerson))
+  text(priceWithoutStr, priceBoxX + 2, y + 16, { size: 14, bold: true, color: deep })
+  text(`per person`, priceBoxX + 2, y + 23, { size: 5.5, color: deep })
+  
+  // Total price below (green highlight)
+  box(priceBoxX, y + 44, priceBoxWidth, 20, forest)
+  const totalStr = money(Math.round(basePriceTotal))
+  text(totalStr, priceBoxX + 2, y + 50, { size: 12, bold: true, color: yellow })
+  text(`Total INR`, priceBoxX + 2, y + 60, { size: 5, color: white })
+  text(`${distribution.total} guests`, priceBoxX + 2, y + 65, { size: 5, color: white })
   
   y += tileHeight + 6
   
@@ -331,28 +341,35 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     box(tileStartX, y, tileWidth, tileHeight, forest, 2)
     box(tileStartX, y, tileWidth, 2, gold)
     
-    // Title
+    // Title on left
     text('WITH ACTIVITIES INCLUDED', tileStartX + 6, y + 8, { size: 11, bold: true, color: yellow })
     
-    // Large price at top
-    const priceWithStr = money(Math.round(withActivityPricePerPerson))
-    text(priceWithStr, tileStartX + 91, y + 20, { size: 22, bold: true, color: white, align: 'center' })
-    text(`Per person`, tileStartX + 91, y + 32, { size: 8, color: yellow, align: 'center' })
-    text(`Total: ${money(Math.round(withActivityPriceTotal))}`, tileStartX + 91, y + 38, { size: 7.5, color: yellow, align: 'center' })
-    text(`for ${distribution.total} guests`, tileStartX + 91, y + 43, { size: 7, color: yellow, align: 'center' })
-    
-    // Separator line
-    rule(tileStartX + 6, y + 50, tileWidth - 12)
-    
-    // Inclusions (all) below price
-    let inclY2 = y + 54
+    // LEFT SECTION: Inclusions + activities
+    let inclY2 = y + 20
     for (const inclusion of allInclusions) {
-      text(`✓ ${inclusion}`, tileStartX + 10, inclY2, { size: inclusionSize, color: white, width: tileWidth - 20 })
-      inclY2 += 3.5
+      text(`✓ ${inclusion}`, tileStartX + 8, inclY2, { size: inclusionSize, color: white, width: leftSectionWidth - 12 })
+      inclY2 += 3
     }
     
-    y += tileHeight + 6
+    // RIGHT SECTION: Pricing box with blue background
+    const priceBoxX2 = dividerX + 2
+    const priceBoxWidth2 = rightSectionWidth - 4
+    box(priceBoxX2, y + 12, priceBoxWidth2, 30, deep) // Dark blue background for pricing
+    
+    // Per person price (yellow text on dark)
+    const priceWithStr = money(Math.round(withActivityPricePerPerson))
+    text(priceWithStr, priceBoxX2 + 2, y + 16, { size: 14, bold: true, color: yellow })
+    text(`per person`, priceBoxX2 + 2, y + 23, { size: 5.5, color: yellow })
+    
+    // Total price below (yellow highlight)
+    box(priceBoxX2, y + 44, priceBoxWidth2, 20, yellow)
+    const totalWithStr = money(Math.round(withActivityPriceTotal))
+    text(totalWithStr, priceBoxX2 + 2, y + 50, { size: 12, bold: true, color: forest })
+    text(`Total INR`, priceBoxX2 + 2, y + 60, { size: 5, color: deep })
+    text(`${distribution.total} guests`, priceBoxX2 + 2, y + 65, { size: 5, color: deep })
   }
+  
+  y += tileHeight + 6
   
   // Show advance payment info
   const totalForAdvance = hasActivities ? withActivityPriceTotal : basePriceTotal
