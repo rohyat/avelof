@@ -302,28 +302,37 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   
   // Helper function to draw a split tile with inclusions on left and price on right
   const drawTile = (tileY: number, title: string, bgColor: number[], priceBoxColor: number[], totalPrice: number, isList: string[]) => {
-    const leftWidth = 110
-    
     // Main tile background
     box(14, tileY, 182, tileHeight, bgColor, 2)
     box(14, tileY, 182, 1.6, gold)
     text(title, 20, tileY + 7, { size: 9, bold: true, color: gold })
     
-    // LEFT SIDE: Inclusions list
-    let inclY = tileY + 16
-    for (const inclusion of isList.slice(0, 6)) { // Show up to 6 items (truncated if more)
-      text(`✓ ${inclusion}`, 20, inclY, { size: 6.5, color: bgColor === yellow ? forest : white, width: leftWidth - 10 })
-      inclY += 4.5
+    // LEFT SIDE: Inclusions list (120mm wide)
+    let inclY = tileY + 17
+    const inclusionsToShow = isList.slice(0, 10) // Show up to 10 items
+    for (const inclusion of inclusionsToShow) {
+      const lines_wrapped = lines(inclusion, 110, 6.5)
+      for (const line of lines_wrapped) {
+        text(`✓ ${line}`, 20, inclY, { size: 6.5, color: bgColor === yellow ? forest : white })
+        inclY += 3.8
+      }
     }
-    if (isList.length > 6) {
-      text(`+ ${isList.length - 6} more`, 20, inclY, { size: 6, bold: true, color: bgColor === yellow ? forest : white })
+    if (isList.length > 10) {
+      text(`+ ${isList.length - 10} more items`, 20, inclY, { size: 6, bold: true, color: bgColor === yellow ? forest : white })
     }
     
-    // RIGHT SIDE: Price box with contrasting color
-    box(130, tileY + 5, 60, tileHeight - 10, priceBoxColor, 1)
-    text(money(Math.round(totalPrice)), 136, tileY + 15, { size: 16, bold: true, color: bgColor === yellow ? deep : white, align: 'center' })
-    text('per person', 136, tileY + 28, { size: 6, color: bgColor === yellow ? deep : white, align: 'center' })
-    text(`for ${distribution.total} guests`, 136, tileY + 35, { size: 5, color: bgColor === yellow ? deep : white, align: 'center' })
+    // RIGHT SIDE: Price box (48mm wide, positioned at x=142)
+    box(142, tileY + 7, 48, tileHeight - 14, priceBoxColor, 1)
+    
+    // Price amount - centered in box
+    const priceStr = money(Math.round(totalPrice))
+    let priceSize = 14
+    while (priceSize > 9 && lines(priceStr, 42, priceSize, true).length > 1) priceSize -= 0.5
+    text(priceStr, 142, tileY + 12, { size: priceSize, bold: true, color: bgColor === yellow ? deep : white, width: 48, align: 'center' })
+    
+    // Subtext
+    text('per person', 142, tileY + 27, { size: 5.5, color: bgColor === yellow ? deep : white, width: 48, align: 'center' })
+    text(`for ${distribution.total} guests`, 142, tileY + 32, { size: 5, color: bgColor === yellow ? deep : white, width: 48, align: 'center' })
   }
   
   // Tile 1: WITHOUT ACTIVITIES (YELLOW bg, GREEN price box)
