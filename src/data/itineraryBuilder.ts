@@ -11,24 +11,25 @@ export const itineraryTips = [
   { title: 'Documents', detail: 'Carry a valid government-issued photo ID for each guest and your travel confirmations.' },
 ]
 export const itineraryPackageItems = [
-  { id: 'accommodation', label: 'Hotel stays', included: true },
-  { id: 'breakfast', label: 'Breakfast', included: true },
-  { id: 'dinner', label: 'Dinner', included: true },
-  { id: 'private-cab', label: 'Private vehicle throughout the trip', included: true },
-  { id: 'pickup-drop', label: 'Arrival pickup and departure drop', included: true },
-  { id: 'sightseeing', label: 'Transfers and sightseeing as per itinerary', included: true },
-  { id: 'tolls', label: 'Toll taxes', included: true },
-  { id: 'shikara', label: 'Complimentary one-hour Shikara ride', included: false },
-  { id: 'pahalgam-union', label: 'Pahalgam union cab for Aru, Betaab and Chandanwari (ABC Valley)', included: false },
-  { id: 'chain-vehicle', label: 'Chain vehicle in Gulmarg during bad weather', included: false },
-  { id: 'zojila-union', label: 'Sonamarg union cab for Zojila Pass', included: false },
-  { id: 'gondola', label: 'Gulmarg Gondola tickets', included: false },
-  { id: 'sonamarg-activities', label: 'Optional activities in Sonamarg', included: false },
-  { id: 'gulmarg-activities', label: 'Optional activities in Gulmarg', included: false },
-  { id: 'pahalgam-activities', label: 'Optional activities in Pahalgam', included: false },
-  { id: 'winter-clothing', label: 'Winter boots, jackets and sweaters', included: false },
-  { id: 'lunch', label: 'Lunch', included: false },
-  { id: 'flights', label: 'Flights and travel insurance', included: false },
+  { id: 'accommodation', label: 'Hotel stays', included: true, quantity: 1 },
+  { id: 'breakfast', label: 'Breakfast', included: true, quantity: 1 },
+  { id: 'dinner', label: 'Dinner', included: true, quantity: 1 },
+  { id: 'private-cab', label: 'Private vehicle throughout the trip', included: true, quantity: 1 },
+  { id: 'pickup-drop', label: 'Arrival pickup and departure drop', included: true, quantity: 1 },
+  { id: 'sightseeing', label: 'Transfers and sightseeing as per itinerary', included: true, quantity: 1 },
+  { id: 'tolls', label: 'Toll taxes', included: true, quantity: 1 },
+  { id: 'shikara', label: 'Complementary one-hour Shikara ride', included: true, quantity: 1 },
+  { id: 'pahalgam-union', label: 'Pahalgam union cabs for Aru Valley, Betaab Valley and Chandanwari', included: false, pricePerUnit: 2700, quantity: 1 },
+  { id: 'chain-vehicle', label: 'Changed vehicles in Gulmarg during bad weather', included: false, quantity: 1 },
+  { id: 'zojila-union', label: 'Sonamarg union cabs for Zojila Pass', included: false, pricePerUnit: 5000, quantity: 1 },
+  { id: 'gondola', label: 'Gulmarg Gondola tickets', included: false, pricePerUnit: 900, quantity: 1, childOptions: [
+    { id: 'gondola-phase1', label: 'Phase 1', price: 900, selected: false },
+    { id: 'gondola-phase2', label: 'Phase 2 (includes Phase 1)', price: 1000, selected: false },
+  ] },
+  { id: 'optional-activities', label: 'Optional activities in Sonamarg, Gulmarg and Pahalgam', included: false, quantity: 1 },
+  { id: 'winter-clothing', label: 'Winter boots, jackets and sweaters', included: false, quantity: 1 },
+  { id: 'lunch', label: 'Lunch', included: false, quantity: 1 },
+  { id: 'flights', label: 'Flights and travel insurance', included: false, quantity: 1 },
 ]
 export function itineraryMealChoice(draft: ItineraryDraft) {
   const included = (id: string) => draft.packageItems.some(item => item.id === id && item.included)
@@ -53,6 +54,41 @@ export function itineraryPackageDetails(draft: ItineraryDraft) {
     mealPlan: meals.length === 3 ? 'Breakfast, lunch & dinner' : meals.length === 2 ? `${meals[0]} & ${meals[1].toLowerCase()}` : meals.length === 1 ? `${meals[0]} only` : 'No meals included',
   }
 }
+export function calculateActivityPrice(item: ItineraryDraft['packageItems'][number]): number {
+  if (!item.included || !item.pricePerUnit) return 0
+  
+  // If item has gondola phases, calculate based on selected phases
+  if (item.id === 'gondola' && item.childOptions) {
+    const selectedPhase2 = item.childOptions.find(opt => opt.id === 'gondola-phase2')?.selected
+    if (selectedPhase2) return 1000 // Phase 2 price (includes Phase 1)
+    const selectedPhase1 = item.childOptions.find(opt => opt.id === 'gondola-phase1')?.selected
+    if (selectedPhase1) return 900 // Phase 1 price only
+    return 0
+  }
+  
+  // For union cabs and other items with quantity multiplier
+  return item.pricePerUnit * (item.quantity ?? 1)
+}
+export function totalActivityPrice(draft: ItineraryDraft): number {
+  return draft.packageItems.reduce((sum, item) => sum + calculateActivityPrice(item), 0)
+}
+export function formatActivityDisplay(item: ItineraryDraft['packageItems'][number]): { label: string; quantity?: number } {
+  // For gondola, show phase selection instead of quantity
+  if (item.id === 'gondola' && item.childOptions && item.included) {
+    const selectedPhase2 = item.childOptions.find(opt => opt.id === 'gondola-phase2')?.selected
+    const selectedPhase1 = item.childOptions.find(opt => opt.id === 'gondola-phase1')?.selected
+    if (selectedPhase2) return { label: 'Phase 1 & 2' }
+    if (selectedPhase1) return { label: 'Phase 1 only' }
+    return { label: item.label }
+  }
+  
+  // For union cabs, show quantity
+  if ((item.id === 'pahalgam-union' || item.id === 'zojila-union') && item.quantity && item.quantity > 1) {
+    return { label: item.label, quantity: item.quantity }
+  }
+  
+  return { label: item.label }
+}
 export function destinationByName(name: string) {
   return destinations.find(place => [place.id, place.name, ...place.aliases].some(value => value.toLowerCase() === name.toLowerCase()))
 }
@@ -73,6 +109,10 @@ export function destinationDay(destination: string, _index: number, departure = 
     name: 'Shiv Khori', detail: 'Visit the Shiv Khori cave shrine near Ransoo. Allow time for the approach and darshan, subject to official arrangements and access.',
     attractions: [{ name: 'Shiv Khori cave shrine' }, { name: 'Ransoo approach' }, { name: 'Darshan (subject to access)' }],
     image: kashmirPhotoGallery.valleyRiver.image,
+  } : destination === 'Kokernag & Achal' || destination === 'Kokernag' || destination === 'Achal' ? {
+    name: 'Kokernag & Achal', detail: 'A scenic day excursion to Kokernag and Achal where the Jhelum River originates from underground springs, surrounded by alpine meadows and lush greenery. Discover the natural origins of the Jhelum (known as Verinag in historical texts) and enjoy mountain meadow scenery.',
+    attractions: [{ name: 'Kokernag Springs' }, { name: 'Jhelum River source' }, { name: 'Alpine meadow walks' }, { name: 'Mountain valley scenery' }, { name: 'Achal alpine gardens' }],
+    image: kashmirPhotoGallery.meadow.image,
   } : destinationByName(destination)
   if (!place) throw new Error(`Unknown itinerary destination: ${destination}`)
   return {

@@ -27,7 +27,19 @@ const itineraryDraftObjectSchema = z.object({
   hotelChoices: z.record(z.string().max(80), z.array(z.uuidv4()).max(3)),
   hotelPhotos: z.record(z.uuidv4(), itineraryImageSchema),
   hotelNames: z.record(z.string().max(80), z.object({ useCategory: z.boolean(), name: z.string().trim().max(120) }).strict()),
-  packageItems: z.array(z.object({ id: z.string().min(1).max(80), label: shortText, included: z.boolean() }).strict()).min(1).max(40)
+  packageItems: z.array(z.object({ 
+    id: z.string().min(1).max(80), 
+    label: shortText, 
+    included: z.boolean(),
+    pricePerUnit: z.number().min(0).optional(), // internal price, not shown to user
+    quantity: z.number().int().min(0).max(100).optional().default(1), // for union cabs, gondola options, etc
+    childOptions: z.array(z.object({
+      id: z.string().min(1).max(80),
+      label: shortText,
+      price: z.number().min(0),
+      selected: z.boolean().default(false),
+    }).strict()).max(10).optional(), // for gondola phase 1/2, etc
+  }).strict()).min(1).max(40)
     .refine(items => new Set(items.map(item => item.id)).size === items.length, 'Checklist items must have unique IDs.'),
   tips: z.array(z.object({ title: shortText.max(40), detail: z.string().trim().min(1).max(250) }).strict()).max(8),
 }).strict().superRefine((data, ctx) => {

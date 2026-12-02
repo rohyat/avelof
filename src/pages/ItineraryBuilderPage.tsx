@@ -261,9 +261,23 @@ export default function ItineraryBuilderPage() {
                 <label className="sr-only" htmlFor={`package-item-${item.id}`}>Edit item {index + 1} wording</label>
                 <input id={`package-item-${item.id}`} maxLength={160} value={item.label} onChange={event => edit({ ...draft, packageItems: draft.packageItems.map(value => value.id === item.id ? { ...value, label: event.target.value } : value) })} />
                 <span>{item.included ? 'Included' : 'Excluded'}</span>
+                {item.included && (item.id === 'pahalgam-union' || item.id === 'zojila-union') && <div className="itinerary-quantity-control">
+                  <label htmlFor={`qty-${item.id}`}>Quantity:</label>
+                  <input type="number" id={`qty-${item.id}`} min={1} max={100} value={item.quantity ?? 1} onChange={event => edit({ ...draft, packageItems: draft.packageItems.map(value => value.id === item.id ? { ...value, quantity: Number(event.target.value) || 1 } : value) })} />
+                </div>}
+                {item.included && item.id === 'gondola' && item.childOptions && <div className="itinerary-gondola-options">
+                  <label className="itinerary-checkbox">
+                    <input type="checkbox" checked={item.childOptions.find(o => o.id === 'gondola-phase1')?.selected ?? false} onChange={event => edit({ ...draft, packageItems: draft.packageItems.map(value => value.id === item.id && value.childOptions ? { ...value, childOptions: value.childOptions.map(opt => opt.id === 'gondola-phase1' ? { ...opt, selected: event.target.checked } : opt) } : value) })} />
+                    Phase 1 only
+                  </label>
+                  <label className="itinerary-checkbox">
+                    <input type="checkbox" checked={item.childOptions.find(o => o.id === 'gondola-phase2')?.selected ?? false} onChange={event => edit({ ...draft, packageItems: draft.packageItems.map(value => value.id === item.id && value.childOptions ? { ...value, childOptions: value.childOptions.map(opt => opt.id === 'gondola-phase2' ? { ...opt, selected: event.target.checked } : opt.id === 'gondola-phase1' && event.target.checked ? { ...opt, selected: true } : opt) } : value) })} />
+                    Phase 2 (includes Phase 1)
+                  </label>
+                </div>}
                 <button type="button" className="button button-outline" aria-label={`Remove item ${index + 1}`} disabled={draft.packageItems.length <= 1} onClick={() => edit({ ...draft, packageItems: draft.packageItems.filter(value => value.id !== item.id) })}><Trash2 size={16} /></button>
               </div>)}</div>
-              <button type="button" className="button button-outline" disabled={draft.packageItems.length >= 40} onClick={() => edit({ ...draft, packageItems: [...draft.packageItems, { id: crypto.randomUUID(), label: 'Custom package item', included: false }] })}><Plus size={16} /> Add package item</button>
+              <button type="button" className="button button-outline" disabled={draft.packageItems.length >= 40} onClick={() => edit({ ...draft, packageItems: [...draft.packageItems, { id: crypto.randomUUID(), label: 'Custom package item', included: false, quantity: 1 }] })}><Plus size={16} /> Add package item</button>
             </details>
             <button type="button" className="button button-outline" onClick={() => edit({ ...draft, days: draft.days.map(day => ({ ...day, bullets: textLines(day.bullets.join('\n')) })) })}>Remove blank sightseeing lines</button>
           </section>

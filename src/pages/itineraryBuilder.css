@@ -108,6 +108,11 @@
 .payment-progress progress { accent-color: var(--forest); height: 8px; width: 100%; }
 .payment-evidence-preview { display: grid; gap: 10px; font-size: 12px; color: var(--muted); }
 .payment-evidence-preview img { margin: 0; width: 100%; background: var(--glacier); }
+.itinerary-quantity-control { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 10px; background: var(--glacier); border-radius: 8px; grid-column: 1 / -1; }
+.itinerary-quantity-control label { margin: 0; font-size: 12px; font-weight: 600; }
+.itinerary-quantity-control input { width: 70px; min-width: 50px; height: 36px; padding: 6px; }
+.itinerary-gondola-options { display: grid; gap: 10px; margin-top: 8px; padding: 10px; background: var(--glacier); border-radius: 8px; grid-column: 1 / -1; }
+.itinerary-gondola-options .itinerary-checkbox { margin: 0; min-height: 36px; }
 .payment-export { display: grid; gap: 12px; }
 .payment-export .button { width: 100%; justify-content: center; }
 .payment-overview .payment-fine-print { border-top: 1px solid var(--line); padding-top: 16px; font-size: 11px; }

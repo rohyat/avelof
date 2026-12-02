@@ -286,4 +286,12 @@ export const destinations: Destination[] = [
     accessNote: 'Entry requires advance permission or booking with the relevant authorities. Wildlife sightings are not guaranteed; deeper park access is restricted.',
     attractions: [{ name: 'Lower Dachigam', detail: 'Permitted nature walks or visits as arranged by park authorities.' }, { name: 'Harwan Garden', detail: 'A nearby garden stop outside the national park.' }, { name: 'Himalayan woodland', detail: 'Appreciate forest habitat on authorised visitor routes; deeper park areas are restricted.' }, { name: 'Hangul habitat', detail: 'The park protects the endangered Kashmir stag. A visit is not a promise of a sighting.' }, { name: 'Forest birdlife', detail: 'Observe quietly within permitted areas and follow your authorised guide or park staff instructions.' }],
   },
+  {
+    id: 'kokernag', name: 'Kokernag & Achal', aliases: ['Kokernag', 'Achal', 'Koker Nag'], image: suppliedPhotos.pahalgam, photoIsUserProvided: true, count: 'Day excursion',
+    distance: '70-80 km', travelTime: '2-2.5 hours', maxDriveHours: 2.5,
+    detail: 'A scenic day excursion featuring natural springs and alpine meadows. Kokernag and Achal are neighbouring destinations where the Jhelum River originates from underground springs, surrounded by lush greenery and mountain views.',
+    suggestedVisit: 'Full day excursion', season: 'Spring-autumn; winter access depends on snow',
+    accessNote: 'Both locations are day trips from Srinagar. Roads can be winding; allow time for scenic stops and relaxed exploration.',
+    attractions: [{ name: 'Kokernag Springs', detail: 'Natural spring origins of the Jhelum River surrounded by green gardens and meadows.' }, { name: 'Achal Valley', detail: 'Adjacent alpine meadows and mountain scenery offering walking opportunities.' }, { name: 'Jhelum River source', detail: 'Observe where the Jhelum River begins its journey, known as Verinag in historical texts.' }, { name: 'Mountain meadow walks', detail: 'Enjoy leisurely walks through the valley scenery and meadow surroundings.' }, { name: 'Alpine gardens', detail: 'Explore the natural gardens and vegetation around the spring areas.' }],
+  },
 ]
