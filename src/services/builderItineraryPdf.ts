@@ -265,67 +265,102 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   }
   y += 6
   const roomLine = accommodationIncluded && data.roomsPerNight !== null ? `Rooms per night: ${roomArrangement}` : ''
-  const noteHeight = data.priceNote ? lines(data.priceNote, 100, 8.5).length * 3.9 : 0
-  const roomHeight = roomLine ? lines(roomLine, 100, 8.5, true).length * 3.9 + 1 : 0
   
   // Calculate activity pricing
   const activityTotal = totalActivityPrice(data)
   const distribution = getGuestDistribution(data)
   const activitiesSummary = getActivitiesSummary(data)
-  const basePrice = data.pricePerPerson || (data.pricePerAdult ? (data.pricePerAdult * distribution.numAdults + (data.pricePerChild ?? data.pricePerAdult * 0.5) * distribution.numChildren) / distribution.total : 0)
+  
+  // Calculate base price (without activities)
+  let basePriceTotal = 0
+  let priceAdultDisplay = data.pricePerAdult || 0
+  let priceChildDisplay = data.pricePerChild || (data.pricePerAdult ? Math.round(data.pricePerAdult * 0.5) : 0)
+  
+  if (data.pricePerAdult) {
+    basePriceTotal = (data.pricePerAdult * distribution.numAdults) + (priceChildDisplay * distribution.numChildren)
+  } else if (data.pricePerPerson) {
+    basePriceTotal = data.pricePerPerson * distribution.total
+    priceAdultDisplay = data.pricePerPerson
+    priceChildDisplay = data.pricePerPerson
+  }
+  
   const activityDistribution = distributeActivityCost(activityTotal, data)
-  const activityPerPerson = (activityDistribution.adultCostPerPerson + activityDistribution.childCostPerPerson) / 2
-  const priceWithActivities = basePrice + activityPerPerson
+  const basePricePerPerson = distribution.total > 0 ? basePriceTotal / distribution.total : 0
+  const withActivityPricePerPerson = basePricePerPerson + (activityDistribution.adultCostPerPerson + activityDistribution.childCostPerPerson) / 2
+  const withActivityPriceTotal = withActivityPricePerPerson * distribution.total
   const hasActivities = activityTotal > 0
   
-  // Determine pricing box height based on activities
-  const priceBoxHeight = Math.max(50, 30 + noteHeight + roomHeight + (hasActivities ? 20 : 0))
-  if (y + priceBoxHeight > 266) {
+  // Determine pricing box height
+  const tileHeight = 50
+  const totalTileHeight = tileHeight * (hasActivities ? 2 : 1) + 10 // 10mm spacing between tiles
+  
+  if (y + totalTileHeight > 266) {
     page('KNOW YOUR PACKAGE', 'Your package price.', `${data.title} / ${data.days.length} days, ${nights} nights`)
     y = 65
   }
   
-  // Display pricing tiles
-  if (hasActivities) {
-    // Left tile: Without activities
-    box(14, y, 86, priceBoxHeight, deep, 2)
-    box(14, y, 86, 1.6, gold)
-    text('WITHOUT ACTIVITIES', 20, y + 9, { size: 7.5, bold: true, color: yellow })
-    text(money(basePrice), 20, y + 22, { size: 20, bold: true, color: white })
-    text(`per person / ${data.travellers} ${data.travellers === 1 ? 'guest' : 'guests'}`, 20, y + 29, { size: 8, color: white })
-    let cursor = y + 36
-    if (roomLine) cursor += text(roomLine, 20, cursor, { size: 8, bold: true, color: yellow, width: 76 }) + 1
-    if (data.priceNote) text(data.priceNote, 20, cursor, { size: 7.5, color: white, width: 76 })
-    
-    // Right tile: With activities
-    box(110, y, 86, priceBoxHeight, yellow, 2)
-    box(110, y, 86, 1.6, gold)
-    text('WITH ACTIVITIES', 116, y + 9, { size: 7.5, bold: true, color: deep })
-    text(money(priceWithActivities), 116, y + 22, { size: 20, bold: true, color: deep })
-    text(`per person / ${data.travellers} ${data.travellers === 1 ? 'guest' : 'guests'}`, 116, y + 29, { size: 8, color: deep })
-    text(`Includes: ${activitiesSummary}`, 116, y + 36, { size: 7, width: 76, color: deep })
-  } else {
-    // Single tile: Package price only
-    box(14, y, 182, priceBoxHeight, deep, 2)
-    box(14, y, 182, 1.6, gold)
-    text('YOUR PACKAGE PRICE', 20, y + 9, { size: 8, bold: true, color: yellow })
-    text(money(basePrice), 20, y + 22, { size: 24, bold: true, color: white })
-    text(`per person / ${data.travellers} ${data.travellers === 1 ? 'guest' : 'guests'}`, 20, y + 29, { size: 9, color: white })
-    let priceCursor = y + 36
-    if (roomLine) priceCursor += text(roomLine, 20, priceCursor, { size: 8.5, bold: true, color: yellow, width: 100 }) + 1
-    if (data.priceNote) text(data.priceNote, 20, priceCursor, { size: 8.5, color: white, width: 100 })
+  // Display pricing tiles - FULL WIDTH, STACKED VERTICALLY
+  
+  // Tile 1: WITHOUT ACTIVITIES (full width)
+  box(14, y, 182, tileHeight, deep, 2)
+  box(14, y, 182, 1.6, gold)
+  text('WITHOUT ACTIVITIES', 20, y + 8, { size: 9, bold: true, color: yellow })
+  
+  // Show price breakdown
+  let tileContent = y + 18
+  if (distribution.numAdults > 0) {
+    text(`Adults: ${distribution.numAdults} × ${money(priceAdultDisplay)} = ${money(priceAdultDisplay * distribution.numAdults)}`, 20, tileContent, { size: 8, bold: true, color: white, width: 170 })
+    tileContent += 6
+  }
+  if (distribution.numChildren > 0) {
+    text(`Children: ${distribution.numChildren} × ${money(priceChildDisplay)} = ${money(priceChildDisplay * distribution.numChildren)}`, 20, tileContent, { size: 8, bold: true, color: white, width: 170 })
+    tileContent += 6
   }
   
-  // Total package box (always on right for consistency)
-  box(130, y + 7, 60, priceBoxHeight - 14, yellow, 2)
-  text('TOTAL PACKAGE', 135, y + 16, { size: 7.5, bold: true, color: deep })
-  const totalPrice = hasActivities ? priceWithActivities : basePrice
-  const totalLabel = money(Math.round(totalPrice * data.travellers * 100) / 100)
-  let totalSize = 15
-  while (totalSize > 9 && lines(totalLabel, 52, totalSize, true).length > 1) totalSize -= 0.5
-  text(totalLabel, 135, y + 27, { size: totalSize, bold: true, color: deep, width: 52 })
-  text(`${data.advancePercent}% advance / ${100 - data.advancePercent}% after the trip`, 135, y + 35, { size: 7.5, color: deep, width: 52 })
-  y += priceBoxHeight + 6
+  // Show total without activities
+  text(`TOTAL: ${money(basePriceTotal)} for ${distribution.total} ${distribution.total === 1 ? 'guest' : 'guests'}`, 20, tileContent, { size: 10, bold: true, color: yellow, width: 170 })
+  
+  if (roomLine) {
+    tileContent += 7
+    text(roomLine, 20, tileContent, { size: 8, bold: true, color: yellow, width: 170 })
+  }
+  
+  y += tileHeight + 5
+  
+  // Tile 2: WITH ACTIVITIES (if activities exist)
+  if (hasActivities) {
+    box(14, y, 182, tileHeight, yellow, 2)
+    box(14, y, 182, 1.6, gold)
+    text('WITH ACTIVITIES INCLUDED', 20, y + 8, { size: 9, bold: true, color: deep })
+    
+    // Show price breakdown with activities
+    let tileContent2 = y + 18
+    const adultCostWithActivity = priceAdultDisplay + activityDistribution.adultCostPerPerson
+    const childCostWithActivity = priceChildDisplay + activityDistribution.childCostPerPerson
+    
+    if (distribution.numAdults > 0) {
+      text(`Adults: ${distribution.numAdults} × ${money(Math.round(adultCostWithActivity))} = ${money(Math.round(adultCostWithActivity * distribution.numAdults))}`, 20, tileContent2, { size: 8, bold: true, color: deep, width: 170 })
+      tileContent2 += 6
+    }
+    if (distribution.numChildren > 0) {
+      text(`Children: ${distribution.numChildren} × ${money(Math.round(childCostWithActivity))} = ${money(Math.round(childCostWithActivity * distribution.numChildren))}`, 20, tileContent2, { size: 8, bold: true, color: deep, width: 170 })
+      tileContent2 += 6
+    }
+    
+    // Show total with activities
+    text(`TOTAL: ${money(Math.round(withActivityPriceTotal))} for ${distribution.total} ${distribution.total === 1 ? 'guest' : 'guests'}`, 20, tileContent2, { size: 10, bold: true, color: deep, width: 170 })
+    
+    tileContent2 += 7
+    text(`Includes: ${activitiesSummary}`, 20, tileContent2, { size: 7, color: deep, width: 170 })
+    
+    y += tileHeight + 5
+  }
+  
+  // Show advance payment info
+  const totalForAdvance = hasActivities ? withActivityPriceTotal : basePriceTotal
+  box(14, y, 182, 10, pale, 1)
+  text(`${data.advancePercent}% advance: ${money(Math.round(totalForAdvance * data.advancePercent / 100))} | ${100 - data.advancePercent}% after trip: ${money(Math.round(totalForAdvance * (100 - data.advancePercent) / 100))}`, 20, y + 4, { size: 7.5, bold: true, color: forest, width: 170 })
+  y += 15
   const practicalNotes = [
     { value: 'Want anything else included? Please let us know - we are open to adding it to your package.', bold: true, size: 10 },
     { value: unionCabRefundNote, bold: false, size: 8 },
