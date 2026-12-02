@@ -307,11 +307,11 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     box(14, tileY, 182, 1.6, gold)
     text(title, 20, tileY + 7, { size: 9, bold: true, color: gold })
     
-    // LEFT SIDE: Inclusions list (120mm wide)
+    // LEFT SIDE: Inclusions list (120mm wide from x=20 to x=130)
     let inclY = tileY + 17
     const inclusionsToShow = isList.slice(0, 10) // Show up to 10 items
     for (const inclusion of inclusionsToShow) {
-      const lines_wrapped = lines(inclusion, 110, 6.5)
+      const lines_wrapped = lines(inclusion, 105, 6.5)
       for (const line of lines_wrapped) {
         text(`✓ ${line}`, 20, inclY, { size: 6.5, color: bgColor === yellow ? forest : white })
         inclY += 3.8
@@ -321,18 +321,18 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       text(`+ ${isList.length - 10} more items`, 20, inclY, { size: 6, bold: true, color: bgColor === yellow ? forest : white })
     }
     
-    // RIGHT SIDE: Price box (48mm wide, positioned at x=142)
-    box(142, tileY + 7, 48, tileHeight - 14, priceBoxColor, 1)
+    // RIGHT SIDE: Price box (54mm wide, positioned at x=136)
+    box(136, tileY + 5, 54, tileHeight - 10, priceBoxColor, 1)
     
-    // Price amount - centered in box
+    // Price amount - centered in box with proper padding
     const priceStr = money(Math.round(totalPrice))
-    let priceSize = 14
-    while (priceSize > 9 && lines(priceStr, 42, priceSize, true).length > 1) priceSize -= 0.5
-    text(priceStr, 142, tileY + 12, { size: priceSize, bold: true, color: bgColor === yellow ? deep : white, width: 48, align: 'center' })
+    let priceSize = 15
+    while (priceSize > 8 && lines(priceStr, 50, priceSize, true).length > 1) priceSize -= 0.5
+    text(priceStr, 136, tileY + 11, { size: priceSize, bold: true, color: bgColor === yellow ? deep : white, width: 54, align: 'center' })
     
     // Subtext
-    text('per person', 142, tileY + 27, { size: 5.5, color: bgColor === yellow ? deep : white, width: 48, align: 'center' })
-    text(`for ${distribution.total} guests`, 142, tileY + 32, { size: 5, color: bgColor === yellow ? deep : white, width: 48, align: 'center' })
+    text('per person', 136, tileY + 28, { size: 5.5, color: bgColor === yellow ? deep : white, width: 54, align: 'center' })
+    text(`for ${distribution.total} guests`, 136, tileY + 33, { size: 5, color: bgColor === yellow ? deep : white, width: 54, align: 'center' })
   }
   
   // Tile 1: WITHOUT ACTIVITIES (YELLOW bg, GREEN price box)
