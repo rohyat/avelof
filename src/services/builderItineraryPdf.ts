@@ -291,63 +291,73 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   const { inclusions: baseInclusions } = itineraryPackageDetails(data)
   const allInclusions = hasActivities ? [...baseInclusions, activitiesSummary] : baseInclusions
   
-  if (y + 65 > 266) {
-    page('KNOW YOUR PACKAGE', 'Your package price.', `${data.title} / ${data.days.length} days, ${nights} nights`)
-    y = 65
-  }
+  // ===== DEDICATED PRICING BREAKDOWN PAGE =====
+  page('PRICING BREAKDOWN', 'Your package price with and without activities.', `${data.title} / ${data.days.length} days, ${nights} nights`)
+  y = 70
   
-  // ===== SIMPLE CLEAN PRICING DESIGN =====
+  const tileHeight = 95 // Each tile takes up half the page (minus headers/spacing)
+  const tileStartX = 14
+  const tileWidth = 182
   
-  // TILE 1: Without Activities
-  box(14, y, 182, 32, deep, 2)
-  box(14, y, 182, 1.5, gold)
-  text('WITHOUT ACTIVITIES', 20, y + 6, { size: 8.5, bold: true, color: yellow })
+  // TILE 1: WITHOUT ACTIVITIES (Top Half - Dark Blue)
+  box(tileStartX, y, tileWidth, tileHeight, deep, 2)
+  box(tileStartX, y, tileWidth, 2, gold)
   
-  // Large price display - centered
+  // Title
+  text('WITHOUT ACTIVITIES', tileStartX + 6, y + 8, { size: 11, bold: true, color: yellow })
+  
+  // Large price at top
   const priceWithoutStr = money(Math.round(basePricePerPerson))
-  text(priceWithoutStr, 100, y + 12, { size: 18, bold: true, color: white, align: 'center' })
-  text(`Per person | Total: ${money(Math.round(basePriceTotal))} for ${distribution.total} guests`, 20, y + 24, { size: 7, color: yellow, width: 170 })
+  text(priceWithoutStr, tileStartX + 91, y + 20, { size: 22, bold: true, color: white, align: 'center' })
+  text(`Per person`, tileStartX + 91, y + 32, { size: 8, color: yellow, align: 'center' })
+  text(`Total: ${money(Math.round(basePriceTotal))}`, tileStartX + 91, y + 38, { size: 7.5, color: yellow, align: 'center' })
+  text(`for ${distribution.total} guests`, tileStartX + 91, y + 43, { size: 7, color: yellow, align: 'center' })
   
-  y += 35
+  // Separator line
+  rule(tileStartX + 6, y + 50, tileWidth - 12)
   
-  // Inclusions list
-  box(14, y, 182, 2, pale, 0)
-  y += 4
-  let inclY = y
+  // Inclusions below price
+  let inclY1 = y + 54
+  const inclusionSize = 6.5
   for (const inclusion of baseInclusions) {
-    text(`✓ ${inclusion}`, 20, inclY, { size: 7, color: forest })
-    inclY += 4
+    text(`✓ ${inclusion}`, tileStartX + 10, inclY1, { size: inclusionSize, color: white, width: tileWidth - 20 })
+    inclY1 += 3.5
   }
-  y = inclY + 2
   
-  // TILE 2: With Activities (if applicable)
+  y += tileHeight + 6
+  
+  // TILE 2: WITH ACTIVITIES (Bottom Half - Forest Green) - Only if activities exist
   if (hasActivities) {
-    box(14, y, 182, 32, forest, 2)
-    box(14, y, 182, 1.5, gold)
-    text('WITH ACTIVITIES INCLUDED', 20, y + 6, { size: 8.5, bold: true, color: yellow })
+    box(tileStartX, y, tileWidth, tileHeight, forest, 2)
+    box(tileStartX, y, tileWidth, 2, gold)
     
-    // Large price display - centered
+    // Title
+    text('WITH ACTIVITIES INCLUDED', tileStartX + 6, y + 8, { size: 11, bold: true, color: yellow })
+    
+    // Large price at top
     const priceWithStr = money(Math.round(withActivityPricePerPerson))
-    text(priceWithStr, 100, y + 12, { size: 18, bold: true, color: white, align: 'center' })
-    text(`Per person | Total: ${money(Math.round(withActivityPriceTotal))} for ${distribution.total} guests`, 20, y + 24, { size: 7, color: yellow, width: 170 })
+    text(priceWithStr, tileStartX + 91, y + 20, { size: 22, bold: true, color: white, align: 'center' })
+    text(`Per person`, tileStartX + 91, y + 32, { size: 8, color: yellow, align: 'center' })
+    text(`Total: ${money(Math.round(withActivityPriceTotal))}`, tileStartX + 91, y + 38, { size: 7.5, color: yellow, align: 'center' })
+    text(`for ${distribution.total} guests`, tileStartX + 91, y + 43, { size: 7, color: yellow, align: 'center' })
     
-    y += 35
+    // Separator line
+    rule(tileStartX + 6, y + 50, tileWidth - 12)
     
-    // Activities and inclusions list
-    box(14, y, 182, 2, pale, 0)
-    y += 4
-    let activityY = y
+    // Inclusions (all) below price
+    let inclY2 = y + 54
     for (const inclusion of allInclusions) {
-      text(`✓ ${inclusion}`, 20, activityY, { size: 7, color: white })
-      activityY += 4
+      text(`✓ ${inclusion}`, tileStartX + 10, inclY2, { size: inclusionSize, color: white, width: tileWidth - 20 })
+      inclY2 += 3.5
     }
-    y = activityY + 2
+    
+    y += tileHeight + 6
   }
   
   // Show advance payment info
   const totalForAdvance = hasActivities ? withActivityPriceTotal : basePriceTotal
-  box(14, y, 182, 10, pale, 1)
-  text(`${data.advancePercent}% advance: ${money(Math.round(totalForAdvance * data.advancePercent / 100))} | ${100 - data.advancePercent}% after trip: ${money(Math.round(totalForAdvance * (100 - data.advancePercent) / 100))}`, 20, y + 4, { size: 7.5, bold: true, color: forest, width: 170 })
+  box(tileStartX, y, tileWidth, 10, pale, 1)
+  text(`${data.advancePercent}% advance: ${money(Math.round(totalForAdvance * data.advancePercent / 100))} | ${100 - data.advancePercent}% after trip: ${money(Math.round(totalForAdvance * (100 - data.advancePercent) / 100))}`, tileStartX + 6, y + 4, { size: 7.5, bold: true, color: forest, width: tileWidth - 12 })
   y += 15
   const practicalNotes = [
     { value: 'Want anything else included? Please let us know - we are open to adding it to your package.', bold: true, size: 10 },
