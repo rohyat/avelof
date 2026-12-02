@@ -57,13 +57,15 @@ export function itineraryPackageDetails(draft: ItineraryDraft) {
 export function calculateActivityPrice(item: ItineraryDraft['packageItems'][number]): number {
   if (!item.included || !item.pricePerUnit) return 0
   
-  // If item has gondola phases, calculate based on selected phases
+  // If item has gondola phases, calculate based on selected phases and quantity
   if (item.id === 'gondola' && item.childOptions) {
     const selectedPhase2 = item.childOptions.find(opt => opt.id === 'gondola-phase2')?.selected
-    if (selectedPhase2) return 1000 // Phase 2 price (includes Phase 1)
     const selectedPhase1 = item.childOptions.find(opt => opt.id === 'gondola-phase1')?.selected
-    if (selectedPhase1) return 900 // Phase 1 price only
-    return 0
+    if (!selectedPhase1 && !selectedPhase2) return 0
+    
+    const phasePrice = selectedPhase2 ? 1000 : 900 // Phase 2 price (1000) or Phase 1 price (900)
+    const quantity = item.quantity ?? 1
+    return phasePrice * quantity // Multiply by quantity for multiple tickets
   }
   
   // For union cabs and other items with quantity multiplier
@@ -157,7 +159,23 @@ export function distributeActivityCost(totalActivityCost: number, draft: Itinera
 export function getActivitiesSummary(draft: ItineraryDraft): string {
   const activities = draft.packageItems
     .filter(item => item.included && item.pricePerUnit)
-    .map(item => item.label)
+    .map(item => {
+      // For gondola, show phase selection
+      if (item.id === 'gondola' && item.childOptions) {
+        const selectedPhase2 = item.childOptions.find(opt => opt.id === 'gondola-phase2')?.selected
+        const selectedPhase1 = item.childOptions.find(opt => opt.id === 'gondola-phase1')?.selected
+        if (!selectedPhase1 && !selectedPhase2) return null
+        
+        const phase = selectedPhase2 ? 'Phase 2' : 'Phase 1'
+        const quantity = item.quantity ?? 1
+        return `${item.label} (${phase}, Qty ${quantity})`
+      }
+      
+      // For union cabs and other items, show quantity if > 1
+      const quantity = item.quantity ?? 1
+      return quantity > 1 ? `${item.label} (Qty ${quantity})` : item.label
+    })
+    .filter(activity => activity !== null)
   
   if (activities.length === 0) return 'None'
   if (activities.length === 1) return activities[0]
