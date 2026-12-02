@@ -269,8 +269,8 @@ export default function ItineraryBuilderPage() {
                 <label className="sr-only" htmlFor={`package-item-${item.id}`}>Edit item {index + 1} wording</label>
                 <input id={`package-item-${item.id}`} maxLength={160} value={item.label} onChange={event => edit({ ...draft, packageItems: draft.packageItems.map(value => value.id === item.id ? { ...value, label: event.target.value } : value) })} />
                 <span>{item.included ? 'Included' : 'Excluded'}</span>
-                {item.included && (item.id === 'pahalgam-union' || item.id === 'zojila-union') && <div className="itinerary-quantity-control">
-                  <label htmlFor={`qty-${item.id}`}>How many {item.id === 'pahalgam-union' ? 'cabs' : 'cabs'} needed:</label>
+                {item.included && (item.id === 'pahalgam-union' || item.id === 'zojila-union' || item.id === 'chain-vehicle') && <div className="itinerary-quantity-control">
+                  <label htmlFor={`qty-${item.id}`}>How many {item.id === 'pahalgam-union' || item.id === 'zojila-union' || item.id === 'chain-vehicle' ? 'cabs' : 'cabs'} needed:</label>
                   <input type="number" id={`qty-${item.id}`} min={1} max={100} value={item.quantity ?? 1} onChange={event => edit({ ...draft, packageItems: draft.packageItems.map(value => value.id === item.id ? { ...value, quantity: Number(event.target.value) || 1 } : value) })} />
                 </div>}
                 {item.included && item.id === 'gondola' && item.childOptions && <div className="itinerary-gondola-options">

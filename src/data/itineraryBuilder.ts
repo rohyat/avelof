@@ -20,7 +20,7 @@ export const itineraryPackageItems = [
   { id: 'tolls', label: 'Toll taxes', included: true, quantity: 1 },
   { id: 'shikara', label: 'Complementary one-hour Shikara ride', included: true, quantity: 1 },
   { id: 'pahalgam-union', label: 'Pahalgam union cabs for Aru Valley, Betaab Valley and Chandanwari', included: false, pricePerUnit: 2700, quantity: 1 },
-  { id: 'chain-vehicle', label: 'Changed vehicles in Gulmarg during bad weather', included: false, quantity: 1 },
+  { id: 'chain-vehicle', label: 'Changed vehicles in Gulmarg during bad weather', included: false, pricePerUnit: 2700, quantity: 1 },
   { id: 'zojila-union', label: 'Sonamarg union cabs for Zojila Pass', included: false, pricePerUnit: 5000, quantity: 1 },
   { id: 'gondola', label: 'Gulmarg Gondola tickets', included: false, pricePerUnit: 900, quantity: 1, childOptions: [
     { id: 'gondola-phase1', label: 'Phase 1', price: 900, selected: false },
