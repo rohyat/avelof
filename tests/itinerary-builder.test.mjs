@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { arrivalDay, changeArrivalPlan, changeItineraryMeals, createItineraryDraft, destinationDay, destinationImages, eligibleStayHotels, getPackagePricing, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, stayDisplayName, synchronizeItinerary, updateDayPlan } from '../src/data/itineraryBuilder.ts'
+import { arrivalDay, changeArrivalPlan, changeItineraryMeals, createItineraryDraft, destinationDay, destinationImages, eligibleStayHotels, getPackagePricing, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, stayDisplayName, suggestedOvernightForDestination, synchronizeItinerary, updateDayPlan } from '../src/data/itineraryBuilder.ts'
 import { destinations, rentalCars } from '../src/data/catalog.ts'
 import { itineraryContact } from '../src/config.ts'
 import { itineraryDraftSchema } from '../src/services/itineraryBuilderSchema.ts'
@@ -150,6 +150,21 @@ test('every page aligns footer contact icons with their labels', async () => {
     globalThis.fetch = nativeFetch
     jsPDF.API.events.splice(jsPDF.API.events.indexOf(event), 1)
   }
+})
+
+test('combined day-trip destinations use correct names and return to the current overnight base', () => {
+  const cases = [
+    ['Peer Ki Gali & Aharbal Waterfall', 'Srinagar'],
+    ['Kokernag, Achabal & Verinag', 'Pahalgam'],
+  ]
+  for (const [name, start] of cases) {
+    const day = destinationDay(name, 1)
+    assert.equal(day.destination, name)
+    assert.equal(suggestedOvernightForDestination(name, start), start)
+    assert.ok(day.detail.length > 0)
+    assert.equal(day.bullets.length, 3)
+  }
+  assert.equal(destinationDay('Kokernag & Achal', 1).destination, 'Kokernag, Achabal & Verinag')
 })
 
 test('builder starts fresh for every tier with no guest, preset route, package price or template', () => {

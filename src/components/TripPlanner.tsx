@@ -5,7 +5,7 @@ import DateInput from './DateInput'
 import CallAssistance from './CallAssistance'
 import { Link } from 'react-router-dom'
 import { rentalCars } from '../data/catalog'
-import { combinedExcursionId, destinationOptionId, destinationOptions } from '../data/destinationOptions'
+import { destinationOptionId, destinationOptions, isSrinagarExcursion } from '../data/destinationOptions'
 import { clearSavedTripPlan, tripPlanStorageKey, tripReturnStorageKey } from '../services/tripPlanStorage'
 import { hotelExtraBedPrice, hotelNightlyPrice, hotelsInLocation, includedHotelMeals, selectedHotelRoom, useRegisteredHotels } from '../services/hotelService'
 import type { Hotel, PreparedRequest } from '../types'
@@ -58,7 +58,7 @@ interface TripPlannerProps {
 
 const plannerStops = destinationOptions
 const defaultPlaceIds = ['srinagar', 'gulmarg', 'pahalgam']
-const srinagarExcursions = new Set(['sonamarg', 'doodhpathri', 'yusmarg', combinedExcursionId, 'manasbal', 'dachigam', 'wular'])
+const srinagarExcursions = new Set(['sonamarg', 'doodhpathri', 'yusmarg', 'manasbal', 'dachigam', 'wular', ...destinationOptions.filter((place) => isSrinagarExcursion(place.id)).map((place) => place.id)])
 const overnightStops = new Set(['gulmarg', 'pahalgam', 'sonamarg', 'gurez'])
 const tripPlanLifetime = 24 * 60 * 60 * 1000
 
@@ -572,7 +572,7 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
             <DestinationPhotos places={place.includedPlaces} />
             <label><input type="checkbox" checked={placeIds.includes(place.id)} onChange={() => toggleDestination(place.id)} />
               <strong>{place.name}</strong>
-              <span>{placeDays(place.id)} {placeDays(place.id) === 1 ? 'day' : 'days · 2 nights'}{place.id === combinedExcursionId ? ' · From Srinagar' : ''}</span>
+              <span>{placeDays(place.id)} {placeDays(place.id) === 1 ? 'day' : 'days · 2 nights'}{isSrinagarExcursion(place.id) ? ' · From Srinagar' : ''}</span>
               <span>Price on enquiry</span>
             </label>
             <Link to={`/destinations?place=${encodeURIComponent(place.name)}`} state={{ tripReturn: { sectionId, returnPath: sectionId === 'package-planner' ? '/tour-packages' : '/' } }} onClick={preservePlanForHotelReturn}>View this place <ArrowRight size={13} /></Link>

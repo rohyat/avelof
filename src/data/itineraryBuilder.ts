@@ -1,4 +1,5 @@
-import { destinations, rentalCars } from './catalog.ts'
+import { rentalCars } from './catalog.ts'
+import { destinationOptions, isSrinagarExcursion } from './destinationOptions.ts'
 import { kashmirPhotoGallery } from './kashmirPhotoGallery.ts'
 import { hotelsForPackageStay } from '../services/packageHotels.ts'
 import type { BuilderDay, ItineraryDraft } from '../services/itineraryBuilderSchema.ts'
@@ -207,7 +208,11 @@ export function getActivitiesSummary(draft: ItineraryDraft): string {
 }
 
 export function destinationByName(name: string) {
-  return destinations.find(place => [place.id, place.name, ...place.aliases].some(value => value.toLowerCase() === name.toLowerCase()))
+  return destinationOptions.find(place => [place.id, place.name, ...place.aliases].some(value => value.toLowerCase() === name.toLowerCase()))
+}
+export function suggestedOvernightForDestination(destination: string, startLocation: string) {
+  const place = destinationByName(destination)
+  return place && isSrinagarExcursion(place.id) ? startLocation : destination
 }
 export function destinationDay(destination: string, _index: number, departure = false): BuilderDay {
   const place = destination === 'Jammu' ? {
@@ -226,10 +231,6 @@ export function destinationDay(destination: string, _index: number, departure = 
     name: 'Shiv Khori', detail: 'Visit the Shiv Khori cave shrine near Ransoo. Allow time for the approach and darshan, subject to official arrangements and access.',
     attractions: [{ name: 'Shiv Khori cave shrine' }, { name: 'Ransoo approach' }, { name: 'Darshan (subject to access)' }],
     image: kashmirPhotoGallery.valleyRiver.image,
-  } : destination === 'Kokernag & Achal' || destination === 'Kokernag' || destination === 'Achal' ? {
-    name: 'Kokernag & Achal', detail: 'A scenic day excursion to Kokernag and Achal where the Jhelum River originates from underground springs, surrounded by alpine meadows and lush greenery. Discover the natural origins of the Jhelum (known as Verinag in historical texts) and enjoy mountain meadow scenery.',
-    attractions: [{ name: 'Kokernag Springs' }, { name: 'Jhelum River source' }, { name: 'Alpine meadow walks' }, { name: 'Mountain valley scenery' }, { name: 'Achal alpine gardens' }],
-    image: kashmirPhotoGallery.meadow.image,
   } : destinationByName(destination)
   if (!place) throw new Error(`Unknown itinerary destination: ${destination}`)
   return {

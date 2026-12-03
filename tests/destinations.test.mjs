@@ -1,11 +1,23 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromium } from 'playwright'
-import { destinationOptions } from '../src/data/destinationOptions.ts'
+import { combinedExcursionId, destinationOptionId, destinationOptions, southernSpringsExcursionId } from '../src/data/destinationOptions.ts'
 import { activitiesForPlaces } from '../src/data/activities.ts'
 import { parseRecentPlaceSearches, recentPlaceSearchesKey, searchPlaceSuggestions } from '../src/services/destinationSearch.ts'
 
 const origin = process.env.AVELOF_HOTEL_TEST_URL || 'http://localhost:8791'
+
+test('combined southern Kashmir itinerary options use official place spellings', () => {
+  const passAndWaterfall = destinationOptions.find((place) => place.id === combinedExcursionId)
+  const southernLoop = destinationOptions.find((place) => place.id === southernSpringsExcursionId)
+  assert.equal(passAndWaterfall?.name, 'Peer Ki Gali & Aharbal Waterfall')
+  assert.equal(passAndWaterfall.aliases.includes('Peer Ki Gali and Herbal Waterfall'), false)
+  assert.equal(southernLoop?.name, 'Kokernag, Achabal & Verinag')
+  assert.equal(southernLoop.attractions.length, 5)
+  assert.equal(destinationOptionId('aharbal'), combinedExcursionId)
+  assert.equal(destinationOptionId('peer-ki-gali'), combinedExcursionId)
+  assert.equal(destinationOptionId('kokernag'), southernSpringsExcursionId)
+})
 
 test('place suggestions complete partial names and common misspellings with their parent destinations', () => {
   assert.deepEqual(searchPlaceSuggestions('g'), [])

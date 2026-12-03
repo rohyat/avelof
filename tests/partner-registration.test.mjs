@@ -58,7 +58,7 @@ test('partner onboarding and approved listings work separately from customer nav
       const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
       await page.route('**/api/hotels*', (route) => route.fulfill({ json: { hotels: [], total: 0, page: 1, pageSize: 25 } }))
       try {
-        const cases = ['Sonamarg', 'Doodhpathri', 'Yusmarg', 'Aharbal Waterfall and Peer Ki Gali', 'Manasbal Lake', 'Wular Lake', 'Dachigam National Park'].map((excursion) => ({ base: 'Pahalgam', excursion }))
+        const cases = ['Sonamarg', 'Doodhpathri', 'Yusmarg', 'Peer Ki Gali & Aharbal Waterfall', 'Kokernag, Achabal & Verinag', 'Manasbal Lake', 'Wular Lake', 'Dachigam National Park'].map((excursion) => ({ base: 'Pahalgam', excursion }))
         cases.push({ base: 'Gulmarg', excursion: 'Sonamarg' })
         for (const { base, excursion } of cases) {
           await page.goto(`${origin}/tour-packages`)

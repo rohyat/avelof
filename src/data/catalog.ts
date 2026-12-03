@@ -287,11 +287,11 @@ export const destinations: Destination[] = [
     attractions: [{ name: 'Lower Dachigam', detail: 'Permitted nature walks or visits as arranged by park authorities.' }, { name: 'Harwan Garden', detail: 'A nearby garden stop outside the national park.' }, { name: 'Himalayan woodland', detail: 'Appreciate forest habitat on authorised visitor routes; deeper park areas are restricted.' }, { name: 'Hangul habitat', detail: 'The park protects the endangered Kashmir stag. A visit is not a promise of a sighting.' }, { name: 'Forest birdlife', detail: 'Observe quietly within permitted areas and follow your authorised guide or park staff instructions.' }],
   },
   {
-    id: 'kokernag', name: 'Kokernag & Achal', aliases: ['Kokernag', 'Achal', 'Koker Nag'], image: suppliedPhotos.pahalgam, photoIsUserProvided: true, count: 'Day excursion',
-    distance: '70-80 km', travelTime: '2-2.5 hours', maxDriveHours: 2.5,
-    detail: 'A scenic day excursion featuring natural springs and alpine meadows. Kokernag and Achal are neighbouring destinations where the Jhelum River originates from underground springs, surrounded by lush greenery and mountain views.',
-    suggestedVisit: 'Full day excursion', season: 'Spring-autumn; winter access depends on snow',
-    accessNote: 'Both locations are day trips from Srinagar. Roads can be winding; allow time for scenic stops and relaxed exploration.',
-    attractions: [{ name: 'Kokernag Springs', detail: 'Natural spring origins of the Jhelum River surrounded by green gardens and meadows.' }, { name: 'Achal Valley', detail: 'Adjacent alpine meadows and mountain scenery offering walking opportunities.' }, { name: 'Jhelum River source', detail: 'Observe where the Jhelum River begins its journey, known as Verinag in historical texts.' }, { name: 'Mountain meadow walks', detail: 'Enjoy leisurely walks through the valley scenery and meadow surroundings.' }, { name: 'Alpine gardens', detail: 'Explore the natural gardens and vegetation around the spring areas.' }],
+    id: 'kokernag', name: 'Kokernag, Achabal & Verinag', aliases: ['Kokernag', 'Koker Nag', 'Kokernag & Achal', 'Achabal', 'Achal', 'Verinag', 'Vernag'], image: suppliedPhotos.pahalgam, photoIsUserProvided: true, count: 'Southern Kashmir loop',
+    distance: '76 km to Kokernag; route continues via Achabal and Verinag', travelTime: '2-2.5 hours to Kokernag; allow extra time for the loop', maxDriveHours: 5,
+    detail: 'A full-day southern Kashmir excursion linking Kokernag spring and gardens, Achabal Mughal Garden, and Verinag Spring and Garden. Stop order depends on road conditions and available time.',
+    suggestedVisit: 'Full day for all three stops', season: 'Spring-autumn; winter access depends on snow',
+    accessNote: 'These are separate locations. Confirm the route order, total driving time and seasonal access before finalizing the day.',
+    attractions: [{ name: 'Kokernag Spring and Garden', detail: 'Visit the spring, stream and landscaped garden.' }, { name: 'Achabal Mughal Garden', detail: 'Explore the historic garden and its water channels.' }, { name: 'Verinag Spring and Garden', detail: 'See the spring and the garden complex built around it.' }, { name: 'Southern valley scenery', detail: 'Enjoy the rural and mountain scenery between the three locations.' }, { name: 'Garden walks', detail: 'Allow time to walk each site at a comfortable pace.' }],
   },
 ]

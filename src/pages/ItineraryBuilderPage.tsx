@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowDown, ArrowUp, Download, Plus, RefreshCw, Share2, Trash2 } from 'lucide-react'
 import { z } from 'zod'
-import { destinations, rentalCars } from '../data/catalog'
+import { rentalCars } from '../data/catalog'
+import { destinationOptions } from '../data/destinationOptions'
 import { itineraryTerms } from '../data/itineraryTerms'
-import { changeArrivalPlan, changeItineraryMeals, createItineraryDraft, dayStart, destinationImages, eligibleStayHotels, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, stayDisplayName, synchronizeItinerary, updateDayPlan, getPackagePricing, getActivitiesSummary } from '../data/itineraryBuilder'
+import { changeArrivalPlan, changeItineraryMeals, createItineraryDraft, dayStart, destinationImages, eligibleStayHotels, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, stayDisplayName, suggestedOvernightForDestination, synchronizeItinerary, updateDayPlan, getPackagePricing, getActivitiesSummary } from '../data/itineraryBuilder'
 import { formatItineraryRouteLeg, itineraryRouteLegs } from '../data/itineraryRoutes'
 import { itineraryDraftSchema, itineraryRoomTypes } from '../services/itineraryBuilderSchema'
 import type { BuilderDay, ItineraryDraft, ItineraryRoomType } from '../services/itineraryBuilderSchema'
@@ -212,7 +213,11 @@ export default function ItineraryBuilderPage() {
                   const location = event.target.value === 'Jammu' ? 'Jammu' : event.target.value === 'Katra' ? 'Katra' : 'Srinagar'
                   edit(changeArrivalPlan(draft, location, day.dayType === 'Travel' ? day.destination : undefined))
                 }}><option>Srinagar</option><option>Jammu</option><option>Katra</option></select></label>}
-                <label>{index === draft.days.length - 1 ? 'Departure location' : `Day ${index + 1} destination`}<select value={day.destination} disabled={day.dayType === 'Leisure'} onChange={event => changeDay(index, { destination: event.target.value, overnight: index === draft.days.length - 1 ? '' : event.target.value, overnightType: 'Hotel' })}>{(index === draft.days.length - 1 ? ['Srinagar', 'Jammu'] : [...destinations.map(place => place.name), 'Jammu', 'Katra', 'Patnitop', 'Shiv Khori']).map(name => <option key={name}>{name}</option>)}</select></label>
+                <label>{index === draft.days.length - 1 ? 'Departure location' : `Day ${index + 1} destination`}<select value={day.destination} disabled={day.dayType === 'Leisure'} onChange={event => {
+                  const destination = event.target.value
+                  const overnight = index === draft.days.length - 1 ? '' : suggestedOvernightForDestination(destination, dayStart(draft, index))
+                  changeDay(index, { destination, overnight, overnightType: 'Hotel' })
+                }}>{(index === draft.days.length - 1 ? ['Srinagar', 'Jammu'] : [...destinationOptions.map(place => place.name), 'Jammu', 'Katra', 'Patnitop', 'Shiv Khori']).map(name => <option key={name}>{name}</option>)}</select></label>
                 <label>Day {index + 1} overnight<select value={day.overnight} disabled={index === draft.days.length - 1 || day.dayType === 'Leisure'} onChange={event => changeDay(index, { overnight: event.target.value })}>{index === draft.days.length - 1 && <option value="">No overnight stay</option>}{overnightOptions(draft, index).map(name => <option key={name}>{name}</option>)}</select></label>
                 {index < draft.days.length - 1 && <label>Day {index + 1} stay type<select value={day.overnightType} onChange={event => changeDay(index, { overnightType: event.target.value === 'Houseboat' ? 'Houseboat' : 'Hotel' })}><option>Hotel</option>{day.overnight === 'Srinagar' && <option>Houseboat</option>}</select></label>}
                 <label>Day {index + 1} title<input value={day.title} maxLength={160} onChange={event => changeDay(index, { title: event.target.value })} /></label>
