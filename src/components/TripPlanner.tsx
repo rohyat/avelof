@@ -268,6 +268,7 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
   const [placeNotice, setPlaceNotice] = useState<string | { text: string }>('')
   const [step, setStep] = useState(savedPlan.step ?? 0)
   const [receipt, setReceipt] = useState<PreparedRequest | null>(null)
+  const [submittedTripPdfData, setSubmittedTripPdfData] = useState<ItineraryPdfData | null>(null)
   const [enquiryFields, setEnquiryFields] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
   const plannerRef = useRef<HTMLDivElement>(null)
@@ -465,6 +466,7 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
       return `Day ${index + 1} (${date}): ${route}${overnight}${hotelNote}.`
     }).join('\n')
 
+    setSubmittedTripPdfData(tripPdfData)
     setEnquiryFields({
       adults, children,
       arrivalDate: startDate,
@@ -537,7 +539,7 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
   }
 
   return <section className="custom-trip-section" id={sectionId}>
-    {receipt && <SubmissionSuccess title="Enquiry saved"><p>Booking enquiry ID: <strong>{receipt.reference}</strong></p><p>Your enquiry has been saved. This is not a confirmed booking. AVELOF will help refine your selections and arrange a final itinerary with you.</p></SubmissionSuccess>}
+    {receipt && <SubmissionSuccess title="Enquiry saved"><p>Booking enquiry ID: <strong>{receipt.reference}</strong></p><p>Your enquiry has been saved. This is not a confirmed booking. AVELOF will help refine your selections and arrange a final itinerary with you.</p>{submittedTripPdfData && <DownloadItineraryPdfButton data={submittedTripPdfData} label="Download your trip PDF" />}</SubmissionSuccess>}
     <div className="page-width custom-trip-inner">
       <div className="custom-trip-intro">
         <p className="eyebrow">Customise your trip</p>
@@ -686,7 +688,7 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
 
         {step === 4 && invalidRooms && <p className="enquiry-error" role="alert">Enter a whole number of rooms with enough capacity for everyone, including children.</p>}
         {step === 4 && !invalidRooms && dayPlans.length > 0 && <div className="planner-trip-estimate" role="status"><strong>Vehicle + selected stays: ₹{(Math.round((vehicleTotal + hotelTotal) * 100) / 100).toLocaleString('en-IN')}</strong><span>Vehicle: ₹{vehicleTotal.toLocaleString('en-IN')} · Selected stays: ₹{(Math.round(hotelTotal * 100) / 100).toLocaleString('en-IN')} ({selectedStays.length}/{nights} nights)</span><span>{stayOccupancyNote} Selected meals are included. {pendingNights > 0 ? `${pendingNights} unselected hotel nights are not included. ` : ''}Optional extras and charges outside the listed rates are excluded. Estimate only; AVELOF will confirm a final quote.</span></div>}
-        {step === 5 && (receipt ? <section className="review-ready" role="status"><h3>Thank you for submitting your details.</h3><p>Your enquiry has been saved. This is not a confirmed booking. AVELOF will help refine your selections and arrange a final itinerary with you.</p><p>Booking enquiry ID: <strong>{receipt.reference}</strong></p><a className="text-link" href={enquiryPath(receipt)}>View your bookings <ArrowRight size={16} /></a></section> : <>
+        {step === 5 && (receipt ? <section className="review-ready" role="status"><h3>Thank you for submitting your details.</h3><p>Your enquiry has been saved. This is not a confirmed booking. AVELOF will help refine your selections and arrange a final itinerary with you.</p><p>Booking enquiry ID: <strong>{receipt.reference}</strong></p>{submittedTripPdfData && <DownloadItineraryPdfButton data={submittedTripPdfData} label="Download your trip PDF" />}<a className="text-link" href={enquiryPath(receipt)}>View your bookings <ArrowRight size={16} /></a></section> : <>
           <section className="planner-pdf-prompt" aria-label="Download your itinerary">
             <div><h3>Your trip plan is ready.</h3><p>Download a branded PDF of your selected dates, places, stays, vehicle, activities and estimates before you send your contact details.</p><p className="planner-pdf-assurance"><FileDown size={16} aria-hidden="true" /> This is a planning guide, not your final trip. AVELOF will help refine and arrange your itinerary.</p></div>
             <DownloadItineraryPdfButton data={tripPdfData} label="Download your trip PDF" />

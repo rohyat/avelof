@@ -732,6 +732,7 @@ body.enquiry-open { overflow: hidden; }
 .package-pdf-download { margin: -20px 0 34px; }
 .itinerary-pdf-action { display: grid; justify-items: start; gap: 8px; }
 .itinerary-pdf-action .enquiry-error { margin: 0; }
+.registration-success .itinerary-pdf-action, .review-ready .itinerary-pdf-action { margin: 16px 0; }
 .planner-pdf-prompt { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 22px 0 28px; padding: 20px; border: 1px solid #d6e5da; border-radius: 12px; background: linear-gradient(145deg, #f3f7f1, #fbfaf6); }
 .planner-pdf-prompt h3 { margin: 0 0 6px; color: var(--forest); font-size: 19px; }
 .planner-pdf-prompt p { max-width: 470px; margin: 0; color: #52665c; font-size: 13px; line-height: 1.65; }

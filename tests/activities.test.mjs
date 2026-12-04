@@ -555,9 +555,27 @@ test('planner activities follow places, survive detail returns, and reach a pers
     await form.getByRole('button', { name: 'Submit enquiry' }).click()
     await form.getByRole('alert').waitFor()
     assert.equal(await planner.getByRole('heading', { name: 'Thank you for submitting your details.' }).count(), 0)
+    assert.equal(await page.locator('dialog.registration-success[open]').count(), 0)
     fail = false
     await form.getByRole('button', { name: 'Submit enquiry' }).click()
+    const success = page.getByRole('dialog', { name: 'Enquiry saved', exact: true })
+    await success.waitFor()
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      await assertCentered(page, success)
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+    }
+    const downloadEvent = page.waitForEvent('download')
+    await success.getByRole('button', { name: 'Download your trip PDF' }).click()
+    const download = await downloadEvent
+    const chunks = []
+    for await (const chunk of await download.createReadStream()) chunks.push(chunk)
+    const pdf = Buffer.concat(chunks).toString('latin1')
+    assert.ok(pdf.startsWith('%PDF-'))
+    for (const text of ['Your Custom Kashmir Itinerary', '10 Jan 2027', 'Sonamarg', 'Skiing lesson']) assert.ok(pdf.includes(text), text)
+    await success.getByRole('button', { name: 'View submission details' }).click()
     await planner.getByRole('heading', { name: 'Thank you for submitting your details.' }).waitFor()
+    assert.equal(await planner.locator('.review-ready').getByRole('button', { name: 'Download your trip PDF' }).isVisible(), true)
     assert.match(submissions[1].fields.selectedActivities, /Srinagar: Dal Lake shikara ride/)
     assert.match(submissions[1].fields.selectedActivities, /Sonamarg: Thajiwas pony ride/)
     assert.match(submissions[1].fields.selectedActivities, /Gulmarg: Skiing lesson/)
@@ -607,6 +625,9 @@ test('both planners can skip activities and union cabs, and older hotel steps re
       await planner.getByLabel('Name', { exact: true }).fill('Optional Extras Guest')
       await planner.getByLabel('Phone number').fill('9876543210')
       await planner.getByRole('button', { name: 'Submit enquiry' }).click()
+      const success = page.getByRole('dialog', { name: 'Enquiry saved', exact: true })
+      await success.waitFor()
+      assert.equal(await success.getByRole('button', { name: 'Download your trip PDF' }).isVisible(), true)
       await planner.getByRole('heading', { name: 'Thank you for submitting your details.' }).waitFor()
       assert.ok((await page.locator('.confirmation-modal').innerText()).includes('AVELOF will help refine your selections and arrange a final itinerary'))
       assert.equal(submissions.at(-1).fields.selectedActivities, undefined)
