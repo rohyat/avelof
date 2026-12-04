@@ -265,7 +265,7 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
   const selectedActivities = formatSelectedActivities(activityIds, placeIds)
   const [unionCabIds, setUnionCabIds] = useState<string[]>(savedPlan.unionCabIds ?? [])
   const unionCabRequests = unionCabsForPlaces(unionCabIds, placeIds).map((option) => `${option.label}. ${option.description}`).join('\n')
-  const [placeNotice, setPlaceNotice] = useState('')
+  const [placeNotice, setPlaceNotice] = useState<string | { text: string }>('')
   const [step, setStep] = useState(savedPlan.step ?? 0)
   const [receipt, setReceipt] = useState<PreparedRequest | null>(null)
   const [enquiryFields, setEnquiryFields] = useState<Record<string, string>>({})
@@ -287,7 +287,9 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
   const capacityError = tripDays > 0 && usedPlaceDays > nights
     ? `Not enough days for your selected places. Please increase your trip to at least ${usedPlaceDays + 1} days (${usedPlaceDays} nights), or remove a place. This includes a Srinagar arrival day and a departure day. Gurez needs 3 days with 2 nights in Gurez.`
     : ''
-  const selectionError = capacityError || placeNotice
+  const noticeText = typeof placeNotice === 'string' ? placeNotice : placeNotice.text
+  const selectionError = capacityError || noticeText
+  const showDateChange = Boolean(capacityError) || typeof placeNotice !== 'string'
   const dayPlans = Array.from({ length: capacityError ? 0 : tripDays }).reduce<Array<DayPlan & { origin: string; routeTo: string; stayAt: string; routeStops: string[] }>>((days, _, index) => {
     const origin = index === 0 ? 'srinagar' : days[index - 1].stayAt
     const saved = plans[index] ?? {}
@@ -380,7 +382,7 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
     const nextPlaces = [...placeIds, id]
     const requiredNights = itineraryStops(nextPlaces).length
     if (requiredNights > nights) {
-      setPlaceNotice(`${stopName(id)} was not added. Please increase your trip to at least ${requiredNights + 1} days (${requiredNights} nights), or remove another place first.`)
+      setPlaceNotice({ text: `${stopName(id)} was not added. Please increase your trip to at least ${requiredNights + 1} days (${requiredNights} nights), or remove another place first.` })
       showPlaceError()
       return
     }
@@ -555,7 +557,7 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
           <button className="button button-outline planner-back" type="button" disabled={submitting} onClick={() => changeStep(step - 1)}><ArrowLeft size={16} /> {step === 5 ? 'Back to hotels' : 'Back'}</button>
           <p><Sparkles size={16} aria-hidden="true" /><span>Choose at your own pace. AVELOF will prepare a PDF of your selections to download at the end. You can revise your choices anytime before submitting.</span></p>
         </div>}
-        {step !== 1 && (step === 0 ? placeNotice : selectionError) && <p className="planner-place-notice" role="alert">{step === 0 ? placeNotice : selectionError}</p>}
+        {step !== 1 && (step === 0 ? noticeText : selectionError) && <p className="planner-place-notice" role="alert">{step === 0 ? noticeText : selectionError}{step !== 0 && showDateChange && <> <button type="button" className="planner-date-link" onClick={() => changeStep(0)}>Increase trip days</button></>}</p>}
         {step === 0 && <div className="trip-dates">
           <label>Start date<DateInput min={minDate} value={startDate} onChange={(event) => changeStartDate(event.target.value)} /></label>
           <label className={!startDate ? 'trip-date-disabled' : undefined}>End date<DateInput min={startDate ? addDays(startDate, 1) : addDays(minDate, 1)} max={startDate ? addDays(startDate, 30) : undefined} value={endDate} disabled={!startDate} onChange={(event) => changeEndDate(event.target.value)} /></label>
@@ -567,7 +569,7 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
         {step === 1 && <fieldset className="planner-destination-picker">
           <legend>Choose your places to visit</legend>
           <p className="planner-place-summary" role="status">{placeIds.length} places selected · {usedPlaceDays - 1} sightseeing days planned · 1 arrival day and 1 departure day reserved. {Math.max(0, nights - usedPlaceDays)} spare days. Gurez requires 3 days and 2 nights.</p>
-          <p ref={placeNoticeRef} className="planner-place-notice" role="alert" tabIndex={-1} hidden={!selectionError}>{selectionError}</p>
+          <p ref={placeNoticeRef} className="planner-place-notice" role="alert" tabIndex={-1} hidden={!selectionError}>{selectionError}{showDateChange && <> <button type="button" className="planner-date-link" onClick={() => changeStep(0)}>Increase trip days</button></>}</p>
           <div className="planner-destination-grid">{plannerStops.map((place) => <article className={`planner-place-card${placeIds.includes(place.id) ? ' is-selected' : ''}`} key={place.id}>
             <DestinationPhotos places={place.includedPlaces} />
             <label><input type="checkbox" checked={placeIds.includes(place.id)} onChange={() => toggleDestination(place.id)} />

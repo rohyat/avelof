@@ -429,6 +429,43 @@ test('activity suggestions complete Shi, tolerate typos, and remember choices se
   } finally { await browser.close() }
 })
 
+test('planner capacity notices link to dates and clear when the trip is extended', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  await page.route('**/api/hotels*', (route) => route.fulfill({ json: { hotels: [], total: 0, page: 1, pageSize: 25 } }))
+  try {
+    for (const path of ['/', '/tour-packages']) {
+      await page.goto(`${origin}${path}`)
+      const planner = page.locator('.trip-planner')
+      await planner.getByLabel('Start date').fill('2099-06-01')
+      await planner.getByRole('button', { name: 'Next: places' }).click()
+      const sonamarg = planner.locator('.planner-place-card').filter({ hasText: 'Sonamarg' }).getByRole('checkbox')
+      await sonamarg.click()
+      const warning = planner.locator('.planner-destination-picker .planner-place-notice')
+      assert.match(await warning.innerText(), /Sonamarg was not added.*at least 6 days \(5 nights\)/)
+      assert.equal(await sonamarg.isChecked(), false)
+      await warning.getByRole('button', { name: 'Increase trip days' }).click()
+      await planner.getByLabel('End date').fill('2099-06-06')
+      await planner.getByRole('button', { name: 'Next: places' }).click()
+      assert.equal(await warning.isVisible(), false)
+      await sonamarg.check()
+      assert.equal(await sonamarg.isChecked(), true)
+      await planner.getByRole('button', { name: 'Next: vehicle' }).click()
+      await planner.getByRole('button', { name: /Step 1: Date/ }).click()
+      await planner.getByLabel('End date').fill('2099-06-05')
+      await planner.getByRole('button', { name: 'Next: places' }).click()
+      assert.match(await warning.innerText(), /Not enough days.*at least 6 days \(5 nights\)/)
+      assert.equal(await sonamarg.isChecked(), true)
+      await warning.getByRole('button', { name: 'Increase trip days' }).click()
+      await planner.getByLabel('End date').fill('2099-06-06')
+      await planner.getByRole('button', { name: 'Next: places' }).click()
+      assert.equal(await warning.isVisible(), false)
+      assert.equal(await sonamarg.isChecked(), true)
+      await planner.getByRole('button', { name: 'Next: vehicle' }).click()
+    }
+  } finally { await browser.close() }
+})
+
 test('planner activities follow places, survive detail returns, and reach a persisted enquiry only after success', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
