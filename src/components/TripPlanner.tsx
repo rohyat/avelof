@@ -6,6 +6,7 @@ import CallAssistance from './CallAssistance'
 import { Link } from 'react-router-dom'
 import { rentalCars } from '../data/catalog'
 import { destinationOptionId, destinationOptions, isSrinagarExcursion } from '../data/destinationOptions'
+import { classicDefaultPlaceIds, comfortDefaultPlaceIds, defaultOvernightLocation, defaultPlaceIdsForDays, isDefaultPlaceSelection, itineraryStops, overnightOptions, type ValleyRoute } from '../data/tripPlannerItinerary'
 import { clearSavedTripPlan, tripPlanStorageKey, tripReturnStorageKey } from '../services/tripPlanStorage'
 import { hotelExtraBedPrice, hotelNightlyPrice, hotelsInLocation, includedHotelMeals, selectedHotelRoom, useRegisteredHotels } from '../services/hotelService'
 import type { Hotel, PreparedRequest } from '../types'
@@ -50,6 +51,7 @@ interface SavedTripPlan {
   children?: string
   activityIds?: string[]
   unionCabIds?: string[]
+  valleyRoute?: ValleyRoute
 }
 
 interface TripPlannerProps {
@@ -57,17 +59,11 @@ interface TripPlannerProps {
 }
 
 const plannerStops = destinationOptions
-const defaultPlaceIds = ['srinagar', 'gulmarg', 'pahalgam']
 const srinagarExcursions = new Set(['sonamarg', 'doodhpathri', 'yusmarg', 'manasbal', 'dachigam', 'wular', ...destinationOptions.filter((place) => isSrinagarExcursion(place.id)).map((place) => place.id)])
-const overnightStops = new Set(['gulmarg', 'pahalgam', 'sonamarg', 'gurez'])
 const tripPlanLifetime = 24 * 60 * 60 * 1000
 
 function placeDays(id: string) {
   return id === 'gurez' ? 3 : 1
-}
-
-function itineraryStops(ids: string[]) {
-  return ['srinagar', ...plannerStops.filter((place) => ids.includes(place.id)).flatMap((place) => place.id === 'gurez' ? ['gurez', 'gurez', 'srinagar'] : [place.id])]
 }
 
 function localDateValue(date: Date) {
@@ -132,7 +128,7 @@ function readTripPlan(sectionId: string): SavedTripPlan {
     const savedActivityIds = Array.isArray(parsed.activityIds) ? parsed.activityIds.filter((id): id is string => typeof id === 'string') : []
     const activityIds = activitiesForPlaces(placeIds).filter((activity) => savedActivityIds.includes(activity.id)).map((activity) => activity.id)
     const unionCabIds = unionCabsForPlaces(Array.isArray(parsed.unionCabIds) ? parsed.unionCabIds.filter((id): id is string => typeof id === 'string') : [], placeIds).map((option) => option.id)
-    return { savedAt: parsed.savedAt, startDate: parsed.startDate, endDate: parsed.endDate, plans, placeIds, activityIds, unionCabIds, adults: typeof parsed.adults === 'string' && /^(?:[1-9]\d?|100)$/.test(parsed.adults) ? parsed.adults : '2', children: typeof parsed.children === 'string' && /^(?:0|[1-9]\d?|100)$/.test(parsed.children) ? parsed.children : '0', step: restoredStep === 1 || restoredStep === 2 || restoredStep === 3 || restoredStep === 4 ? restoredStep : 0, vehicleId: rentalCars.some((car) => car.id === parsed.vehicleId) || typeof parsed.vehicleId === 'string' && /^[a-f0-9-]{36}$/.test(parsed.vehicleId) ? parsed.vehicleId : undefined }
+    return { savedAt: parsed.savedAt, startDate: parsed.startDate, endDate: parsed.endDate, plans, placeIds, activityIds, unionCabIds, valleyRoute: parsed.valleyRoute === 'pahalgam-gulmarg' ? 'pahalgam-gulmarg' : parsed.valleyRoute === 'comfort' || dateDifference === 4 && isDefaultPlaceSelection(placeIds) ? 'comfort' : 'gulmarg-pahalgam', adults: typeof parsed.adults === 'string' && /^(?:[1-9]\d?|100)$/.test(parsed.adults) ? parsed.adults : '2', children: typeof parsed.children === 'string' && /^(?:0|[1-9]\d?|100)$/.test(parsed.children) ? parsed.children : '0', step: restoredStep === 1 || restoredStep === 2 || restoredStep === 3 || restoredStep === 4 ? restoredStep : 0, vehicleId: rentalCars.some((car) => car.id === parsed.vehicleId) || typeof parsed.vehicleId === 'string' && /^[a-f0-9-]{36}$/.test(parsed.vehicleId) ? parsed.vehicleId : undefined }
   } catch {
     clearSavedTripPlan(sectionId)
     return emptyPlan
@@ -157,15 +153,11 @@ function stopName(id: string) {
   return plannerStops.find((place) => place.id === id)?.name ?? id
 }
 
-function dayRouteLabel(day: { origin: string; routeTo: string; routeStops: string[] }, index: number, totalDays: number) {
+function dayRouteLabel(day: { origin: string; routeTo: string; stayAt: string; routeStops: string[] }, index: number, totalDays: number) {
   if (index === 0) return 'Arrival in Srinagar'
   if (index === totalDays - 1) return day.origin === 'srinagar' ? 'Departure from Srinagar' : `${stopName(day.origin)} to Srinagar for departure`
+  if (day.routeTo !== day.origin && day.stayAt === day.origin && (srinagarExcursions.has(day.routeTo) || day.routeTo === 'gulmarg' && day.origin === 'srinagar')) return `${stopName(day.origin)} to ${stopName(day.routeTo)} day trip, return to ${stopName(day.origin)}`
   return day.origin === day.routeTo ? `Explore ${stopName(day.origin)} locally` : day.routeStops.map(stopName).join(' to ')
-}
-
-function stayOptions(destinationId: string, nextDestinationId?: string) {
-  if (nextDestinationId && srinagarExcursions.has(nextDestinationId)) return ['srinagar']
-  return overnightStops.has(destinationId) ? ['srinagar', destinationId] : ['srinagar']
 }
 
 function hotelsAt(locationId: string, availableHotels: Hotel[]) {
@@ -251,6 +243,9 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
   const availableHotels = registered.hotels
   const plannerVehicles = rentalCars.filter((car) => car.category !== 'Tempo Traveller' || car.id === 'tempo-traveller')
   const [savedPlan] = useState(() => readTripPlan(sectionId))
+  const savedDurationDays = savedPlan.startDate && savedPlan.endDate
+    ? Math.round((new Date(`${savedPlan.endDate}T12:00:00`).getTime() - new Date(`${savedPlan.startDate}T12:00:00`).getTime()) / 86400000) + 1
+    : 0
   const [startDate, setStartDate] = useState(savedPlan.startDate)
   const [endDate, setEndDate] = useState(savedPlan.endDate)
   const [plans, setPlans] = useState<DayPlan[]>(savedPlan.plans)
@@ -260,7 +255,11 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
   const validGuests = /^(?:[1-9]\d?|100)$/.test(adults) && /^(?:0|[1-9]\d?|100)$/.test(children) && people <= 100
   const recommendedVehicle = [...rentalCars].filter((car) => car.seats >= people).sort((a, b) => a.seats - b.seats || a.price - b.price)[0]
   const [vehicleId, setVehicleId] = useState(rentalCars.some((car) => car.id === savedPlan.vehicleId) ? savedPlan.vehicleId! : rentalCars[0].id)
-  const [placeIds, setPlaceIds] = useState<string[]>(savedPlan.placeIds ?? defaultPlaceIds)
+  const [placeIds, setPlaceIds] = useState<string[]>(() => {
+    const savedPlaces = savedPlan.placeIds ?? comfortDefaultPlaceIds
+    return savedDurationDays === 6 && isDefaultPlaceSelection(savedPlaces) ? classicDefaultPlaceIds : savedPlaces
+  })
+  const [valleyRoute, setValleyRoute] = useState<ValleyRoute>(savedPlan.valleyRoute ?? (savedDurationDays === 5 ? 'comfort' : 'gulmarg-pahalgam'))
   const [activityIds, setActivityIds] = useState<string[]>(savedPlan.activityIds ?? [])
   const selectedActivities = formatSelectedActivities(activityIds, placeIds)
   const [unionCabIds, setUnionCabIds] = useState<string[]>(savedPlan.unionCabIds ?? [])
@@ -283,7 +282,7 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
   const tripDays = dateDifference > 0 && dateDifference <= 30 ? dateDifference + 1 : 0
   const nights = Math.max(0, tripDays - 1)
   const vehicleTotal = selectedVehicle.price * tripDays
-  const scheduledStops = itineraryStops(placeIds)
+  const scheduledStops = itineraryStops(placeIds, tripDays, valleyRoute)
   const usedPlaceDays = scheduledStops.length
   const capacityError = tripDays > 0 && usedPlaceDays > nights
     ? `Not enough days for your selected places. Please increase your trip to at least ${usedPlaceDays + 1} days (${usedPlaceDays} nights), or remove a place. This includes a Srinagar arrival day and a departure day. Gurez needs 3 days with 2 nights in Gurez.`
@@ -295,8 +294,9 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
     const origin = index === 0 ? 'srinagar' : days[index - 1].stayAt
     const saved = plans[index] ?? {}
     const routeTo = index === tripDays - 1 ? 'srinagar' : scheduledStops[index] ?? 'srinagar'
-    const options = stayOptions(routeTo, index + 1 < tripDays - 1 ? scheduledStops[index + 1] : undefined)
-    const stayAt = routeTo === 'gurez' ? 'gurez' : options.includes(saved.stayAt ?? '') ? saved.stayAt! : 'srinagar'
+    const options = overnightOptions(routeTo, index + 1 < tripDays - 1 ? scheduledStops[index + 1] : undefined, origin)
+    const preferredStay = defaultOvernightLocation(routeTo, tripDays, valleyRoute)
+    const stayAt = options.includes(saved.stayAt ?? '') ? saved.stayAt! : options.includes(preferredStay) ? preferredStay : options[0] ?? 'srinagar'
     const validHotel = hotelsAt(stayAt, availableHotels).some((hotel) => hotel.id === saved.hotelId)
     days.push({ origin, routeTo, stayAt, routeStops: [origin, routeTo], hotelId: validHotel ? saved.hotelId : undefined, breakfast: validHotel && saved.breakfast, dinner: validHotel && saved.dinner, extraBed: validHotel && saved.extraBed, roomType: validHotel ? saved.roomType : undefined, roomCount: validHotel ? saved.roomCount : undefined })
     return days
@@ -317,11 +317,11 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
 
   useEffect(() => {
     try {
-      saveTripPlan(sectionId, { startDate, endDate, plans, vehicleId, placeIds, activityIds, unionCabIds, step, stepVersion: 3, adults, children })
+      saveTripPlan(sectionId, { startDate, endDate, plans, vehicleId, placeIds, activityIds, unionCabIds, valleyRoute, step, stepVersion: 3, adults, children })
     } catch {
       return
     }
-  }, [endDate, plans, sectionId, startDate, vehicleId, placeIds, activityIds, unionCabIds, step, adults, children])
+  }, [endDate, plans, sectionId, startDate, vehicleId, placeIds, activityIds, unionCabIds, valleyRoute, step, adults, children])
 
   useEffect(() => () => {
     try {
@@ -345,7 +345,7 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
       return
     }
     try {
-      saveTripPlan(sectionId, { startDate, endDate, plans, vehicleId, placeIds, activityIds, unionCabIds, step, stepVersion: 3, adults, children })
+      saveTripPlan(sectionId, { startDate, endDate, plans, vehicleId, placeIds, activityIds, unionCabIds, valleyRoute, step, stepVersion: 3, adults, children })
       sessionStorage.setItem(tripReturnStorageKey, sectionId)
     } catch {
       return
@@ -370,6 +370,19 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
     if (suggested) setVehicleId(suggested.id)
   }
 
+  function syncDefaultPlacesForDuration(days: number) {
+    if (days !== 5 && days !== 6) return
+    const defaultRoute = tripDays === 5 ? 'comfort' : 'gulmarg-pahalgam'
+    if (days !== tripDays && valleyRoute === defaultRoute) setValleyRoute(days === 5 ? 'comfort' : 'gulmarg-pahalgam')
+    const defaultSelection = isDefaultPlaceSelection(placeIds)
+    if (!defaultSelection) return
+    const nextPlaces = defaultPlaceIdsForDays(days)
+    if (nextPlaces.length === placeIds.length && nextPlaces.every((id) => placeIds.includes(id))) return
+    setPlaceIds(nextPlaces)
+    setActivityIds((current) => activitiesForPlaces(nextPlaces).filter((activity) => current.includes(activity.id)).map((activity) => activity.id))
+    setUnionCabIds((current) => unionCabsForPlaces(current, nextPlaces).map((option) => option.id))
+  }
+
   function toggleDestination(id: string) {
     if (placeIds.includes(id)) {
       const nextPlaces = placeIds.filter((placeId) => placeId !== id)
@@ -381,7 +394,7 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
       return
     }
     const nextPlaces = [...placeIds, id]
-    const requiredNights = itineraryStops(nextPlaces).length
+    const requiredNights = itineraryStops(nextPlaces, tripDays, valleyRoute).length
     if (requiredNights > nights) {
       setPlaceNotice({ text: `${stopName(id)} was not added. Please increase your trip to at least ${requiredNights + 1} days (${requiredNights} nights), or remove another place first.` })
       showPlaceError()
@@ -405,6 +418,7 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
     setPlans([])
     const nextEnd = !endDate || endDate <= value || endDate > addDays(value, 30) ? addDays(value, 4) : endDate
     setEndDate(nextEnd)
+    syncDefaultPlacesForDuration(Math.round((new Date(`${nextEnd}T12:00:00`).getTime() - new Date(`${value}T12:00:00`).getTime()) / 86400000) + 1)
     setPlaceNotice('')
   }
 
@@ -417,6 +431,7 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
     }
     if (!startDate || value <= startDate || value > addDays(startDate, 30)) return
     setEndDate(value)
+    syncDefaultPlacesForDuration(Math.round((new Date(`${value}T12:00:00`).getTime() - new Date(`${startDate}T12:00:00`).getTime()) / 86400000) + 1)
     setPlans([])
     setPlaceNotice('')
   }
@@ -571,6 +586,11 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
         {step === 1 && <fieldset className="planner-destination-picker">
           <legend>Choose your places to visit</legend>
           <p className="planner-place-summary" role="status">{placeIds.length} places selected · {usedPlaceDays - 1} sightseeing days planned · 1 arrival day and 1 departure day reserved. {Math.max(0, nights - usedPlaceDays)} spare days. Gurez requires 3 days and 2 nights.</p>
+          {tripDays >= 5 && placeIds.includes('gulmarg') && placeIds.includes('pahalgam') && <fieldset className="planner-valley-route"><legend>Valley route</legend>
+            {tripDays === 5 && <label><input type="radio" name={`${sectionId}-valley-route`} checked={valleyRoute === 'comfort'} onChange={() => { setValleyRoute('comfort'); setPlans([]) }} /> Comfort: Gulmarg day trip</label>}
+            <label><input type="radio" name={`${sectionId}-valley-route`} checked={valleyRoute === 'gulmarg-pahalgam' || tripDays > 5 && valleyRoute === 'comfort'} onChange={() => { setValleyRoute('gulmarg-pahalgam'); setPlans([]) }} /> Gulmarg to Pahalgam</label>
+            <label><input type="radio" name={`${sectionId}-valley-route`} checked={valleyRoute === 'pahalgam-gulmarg'} onChange={() => { setValleyRoute('pahalgam-gulmarg'); setPlans([]) }} /> Pahalgam to Gulmarg</label>
+          </fieldset>}
           <p ref={placeNoticeRef} className="planner-place-notice" role="alert" tabIndex={-1} hidden={!selectionError}>{selectionError}{showDateChange && <> <button type="button" className="planner-date-link" onClick={() => changeStep(0)}>Increase trip days</button></>}</p>
           <div className="planner-destination-grid">{plannerStops.map((place) => <article className={`planner-place-card${placeIds.includes(place.id) ? ' is-selected' : ''}`} key={place.id}>
             <DestinationPhotos places={place.includedPlaces} />
@@ -617,7 +637,7 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
             const routeLabel = dayRouteLabel(day, index, dayPlans.length)
             const date = formatDate(addDays(startDate, index))
             const nextDestination = index + 1 < tripDays - 1 ? dayPlans[index + 1].routeTo : undefined
-            const options = stayOptions(day.routeTo, nextDestination)
+            const options = overnightOptions(day.routeTo, nextDestination, day.origin)
             return <article className="day-plan" key={`${startDate}-${index}`}>
               <div className="day-marker"><span>{String(index + 1).padStart(2, '0')}</span><i /></div>
               <div className="day-plan-fields">

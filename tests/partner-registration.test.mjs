@@ -73,10 +73,10 @@ test('partner onboarding and approved listings work separately from customer nav
           await planner.getByRole('button', { name: 'Next: vehicle' }).click()
           await planner.getByRole('button', { name: 'Next: activities' }).click()
           await planner.getByRole('button', { name: 'Next: hotels' }).click()
-          assert.equal(await planner.getByRole('button', { name: `Stay in ${base}`, exact: true }).count(), 0)
           assert.ok((await planner.innerText()).includes(`tomorrow's ${excursion} day trip must start from Srinagar`))
           const excursionDay = planner.locator('.day-plan').filter({ has: page.locator('.planner-assigned-route').filter({ hasText: `Srinagar to ${excursion}` }) })
           assert.equal(await excursionDay.count(), 1)
+          assert.match(await excursionDay.innerText(), /Stay in Srinagar/)
           assert.equal((await planner.innerText()).includes(`${base} to Srinagar to ${excursion}`), false)
         }
         await page.goto(`${origin}/tour-packages`)
@@ -89,7 +89,8 @@ test('partner onboarding and approved listings work separately from customer nav
         await planner.getByRole('button', { name: 'Next: hotels' }).click()
         await planner.getByRole('button', { name: 'Stay in Gulmarg', exact: true }).click()
         assert.ok((await planner.innerText()).includes('Gulmarg to Pahalgam'))
-        await planner.getByRole('button', { name: 'Stay in Pahalgam', exact: true }).click()
+        assert.match(await planner.locator('.day-plan').nth(2).innerText(), /Stay in Pahalgam/)
+        assert.equal(await planner.locator('.day-plan').nth(2).getByRole('button', { name: 'Stay in Srinagar', exact: true }).count(), 0)
         assert.ok((await planner.innerText()).includes('Pahalgam to Srinagar'))
       } finally { await page.close() }
     })

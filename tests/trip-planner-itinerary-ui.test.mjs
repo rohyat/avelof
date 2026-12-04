@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { chromium } from 'playwright'
+
+const origin = process.env.AVELOF_TRIP_PLANNER_TEST_URL || 'http://127.0.0.1:8792'
+
+test('planner follows package defaults and stitches custom day trips through Srinagar', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  await page.route('**/api/hotels*', (route) => route.fulfill({ json: { hotels: [], total: 0, page: 1, pageSize: 25 } }))
+
+  try {
+    await page.goto(origin)
+    const planner = page.locator('.trip-planner')
+    const place = (name) => planner.locator('.planner-place-card').filter({ has: page.getByText(name, { exact: true }) }).getByRole('checkbox')
+    const advanceToHotels = async () => {
+      await planner.getByRole('button', { name: 'Next: vehicle' }).click()
+      await planner.getByRole('button', { name: 'Next: activities' }).click()
+      await planner.getByRole('button', { name: 'Next: hotels' }).click()
+    }
+
+    await planner.getByLabel('Start date').fill('2099-06-01')
+    await planner.getByLabel('End date').fill('2099-06-05')
+    await planner.getByRole('button', { name: 'Next: places' }).click()
+    assert.equal(await place('Srinagar').isChecked(), true)
+    assert.equal(await place('Gulmarg').isChecked(), true)
+    assert.equal(await place('Pahalgam').isChecked(), true)
+    assert.equal(await place('Sonamarg').isChecked(), false)
+    await advanceToHotels()
+
+    let days = planner.locator('.day-plan')
+    assert.equal(await days.count(), 5)
+    assert.match(await days.nth(1).innerText(), /Srinagar to Gulmarg day trip, return to Srinagar/)
+    assert.match(await days.nth(2).innerText(), /Srinagar to Pahalgam/)
+    assert.match(await days.nth(2).innerText(), /Stay in Pahalgam/)
+    assert.match(await days.nth(3).innerText(), /Pahalgam to Srinagar/)
+
+    await planner.getByRole('button', { name: /Step 2: Places/ }).click()
+    await planner.getByRole('radio', { name: 'Pahalgam to Gulmarg' }).check()
+    await advanceToHotels()
+    assert.match(await days.nth(1).innerText(), /Srinagar to Pahalgam/)
+    assert.match(await days.nth(2).innerText(), /Pahalgam to Gulmarg/)
+    assert.match(await days.nth(2).innerText(), /Stay in Gulmarg/)
+    await planner.getByRole('button', { name: /Step 2: Places/ }).click()
+    await planner.getByRole('radio', { name: 'Comfort: Gulmarg day trip' }).check()
+    await advanceToHotels()
+
+    await planner.getByRole('button', { name: 'Stay in Gulmarg', exact: true }).click()
+    assert.match(await days.nth(2).innerText(), /Gulmarg to Pahalgam/)
+    assert.match(await days.nth(2).innerText(), /Stay in Pahalgam/)
+    assert.equal(await days.nth(2).getByRole('button', { name: 'Stay in Srinagar', exact: true }).count(), 0)
+
+    await planner.getByRole('button', { name: /Step 1: Date/ }).click()
+    await planner.getByLabel('End date').fill('2099-06-06')
+    await planner.getByRole('button', { name: 'Next: places' }).click()
+    assert.equal(await place('Sonamarg').isChecked(), true)
+    assert.equal(await planner.getByRole('radio', { name: 'Gulmarg to Pahalgam' }).isChecked(), true)
+    await place('Sonamarg').uncheck()
+    await place('Doodhpathri').check()
+    await advanceToHotels()
+
+    days = planner.locator('.day-plan')
+    assert.equal(await days.count(), 6)
+    assert.match(await days.nth(1).innerText(), /Srinagar to Doodhpathri day trip, return to Srinagar/)
+    assert.match(await days.nth(1).innerText(), /Stay in Srinagar/)
+    assert.equal(await planner.getByRole('button', { name: 'Stay in Sonamarg', exact: true }).count(), 0)
+    assert.match(await days.nth(2).innerText(), /Srinagar to Gulmarg/)
+    assert.match(await days.nth(2).innerText(), /Stay in Gulmarg/)
+    assert.match(await days.nth(3).innerText(), /Gulmarg to Pahalgam/)
+    assert.match(await days.nth(3).innerText(), /Stay in Pahalgam/)
+    assert.match(await days.nth(4).innerText(), /Pahalgam to Srinagar/)
+
+    await planner.getByRole('button', { name: /Step 2: Places/ }).click()
+    await planner.getByRole('radio', { name: 'Pahalgam to Gulmarg' }).check()
+    await advanceToHotels()
+    days = planner.locator('.day-plan')
+    assert.match(await days.nth(2).innerText(), /Srinagar to Pahalgam/)
+    assert.match(await days.nth(2).innerText(), /Stay in Pahalgam/)
+    assert.match(await days.nth(3).innerText(), /Pahalgam to Gulmarg/)
+    assert.match(await days.nth(3).innerText(), /Stay in Gulmarg/)
+  } finally {
+    await browser.close()
+  }
+})
