@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, LockKeyhole, LogOut, RefreshCw, Save, Search, Trash2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { business } from '../config'
 import { deleteAdminEnquiry, EnquiryAccessError, loadAdminEnquiries, lookupBookingSummaries, signInAdmin, signOutAdmin, updateBookingStatus } from '../services/enquiryAccessService'
 import { indianPhoneNumber } from '../services/phoneNumbers'
 import { requestedBooking } from '../services/bookingDetails'
@@ -265,7 +264,7 @@ export function AdminEnquiriesPage() {
     {signedIn && notice && <p className="booking-admin-notice" role="status">{notice}</p>}
     {signedIn === null ? <p role="status">Checking your session...</p> : !signedIn ? <form className="enquiry-lookup-form admin-login-form" onSubmit={login} aria-busy={busy}>
       {!requiresAuthenticator ? <>
-        <label className="full-field">Business phone number<input type="tel" inputMode="tel" value={username} onChange={(event) => setUsername(event.target.value)} onBlur={(event) => { const phone = indianPhoneNumber(event.target.value); if (phone) setUsername(phone) }} required maxLength={25} autoComplete="username" placeholder={indianPhoneNumber(business.phone)} /></label>
+        <label className="full-field">Username<input type="text" value={username} onChange={(event) => setUsername(event.target.value)} required maxLength={25} autoComplete="username" autoCapitalize="none" spellCheck={false} /></label>
         <label className="full-field">Password<input type="password" value={code} onChange={(event) => setCode(event.target.value)} required maxLength={256} autoComplete="current-password" /></label>
       </> : <>
         <p role="status">Enter the current six-digit code from your authenticator app to finish signing in.</p>
