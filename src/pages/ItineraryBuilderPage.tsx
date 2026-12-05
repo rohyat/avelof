@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowDown, ArrowUp, Download, Plus, RefreshCw, Share2, Trash2 } from 'lucide-react'
 import { z } from 'zod'
 import { rentalCars } from '../data/catalog'
+import { getGuestDistribution, synchronizeActivityGuests } from '../data/itineraryBuilder'
 import { destinationOptions } from '../data/destinationOptions'
 import { itineraryTerms } from '../data/itineraryTerms'
 import { changeArrivalPlan, changeItineraryMeals, createItineraryDraft, dayStart, destinationImages, eligibleStayHotels, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, stayDisplayName, suggestedOvernightForDestination, synchronizeItinerary, updateDayPlan, getPackagePricing, getActivitiesSummary } from '../data/itineraryBuilder'
@@ -18,7 +19,8 @@ import './itineraryBuilder.css'
 const textLines = (value: string) => value.split('\n').map(line => line.trim()).filter(Boolean)
 
 export default function ItineraryBuilderPage() {
-  const [draft, setDraft] = useState<ItineraryDraft>(() => createItineraryDraft())
+  const [draft, setDraft] = useState<ItineraryDraft>(() => synchronizeActivityGuests(createItineraryDraft()))
+  const [quantityInputs, setQuantityInputs] = useState<Record<string, string>>({})
   const [dayCountInput, setDayCountInput] = useState(() => String(draft.days.length))
   const [numberInputs, setNumberInputs] = useState(() => ({ travellers: String(draft.travellers), roomsPerNight: '', pricePerPerson: String(draft.pricePerPerson), advancePercent: String(draft.advancePercent) }))
   const [initialFingerprint, setInitialFingerprint] = useState(() => JSON.stringify(draft))
@@ -89,7 +91,16 @@ export default function ItineraryBuilderPage() {
 
   function edit(next: ItineraryDraft) {
     if (next.days.length !== draft.days.length) setDayCountInput(String(next.days.length))
-    setDraft(next)
+    setDraft(synchronizeActivityGuests(next))
+  }
+  function changeQuantity(id: string, value: string) {
+    setQuantityInputs(current => ({ ...current, [id]: value }))
+    if (value.trim()) edit({ ...draft, packageItems: draft.packageItems.map(item => item.id === id ? { ...item, quantity: Number(value) } : item) })
+  }
+  function normalizeQuantity(id: string) {
+    if (quantityInputs[id] !== '') return
+    setQuantityInputs(current => ({ ...current, [id]: '1' }))
+    edit({ ...draft, packageItems: draft.packageItems.map(item => item.id === id ? { ...item, quantity: 1 } : item) })
   }
   function changeDay(index: number, patch: Partial<BuilderDay>) {
     edit(updateDayPlan(draft, index, patch))
@@ -122,6 +133,8 @@ export default function ItineraryBuilderPage() {
     openDraft(createItineraryDraft(draft.tier))
   }
   function openDraft(next: ItineraryDraft) {
+    next = synchronizeActivityGuests(next)
+    setQuantityInputs({})
     setDraft(next); setDayCountInput(String(next.days.length)); setDownloadedFingerprint('')
     setNumberInputs({ travellers: String(next.travellers), roomsPerNight: next.roomsPerNight === null ? '' : String(next.roomsPerNight), pricePerPerson: String(next.pricePerPerson), advancePercent: String(next.advancePercent) })
     setInitialFingerprint(JSON.stringify(next))
@@ -276,7 +289,7 @@ export default function ItineraryBuilderPage() {
                 <span>{item.included ? 'Included' : 'Excluded'}</span>
                 {item.included && (item.id === 'pahalgam-union' || item.id === 'zojila-union' || item.id === 'chain-vehicle') && <div className="itinerary-quantity-control">
                   <label htmlFor={`qty-${item.id}`}>How many {item.id === 'pahalgam-union' || item.id === 'zojila-union' || item.id === 'chain-vehicle' ? 'cabs' : 'cabs'} needed:</label>
-                  <input type="number" id={`qty-${item.id}`} min={1} max={100} value={item.quantity ?? 1} onChange={event => edit({ ...draft, packageItems: draft.packageItems.map(value => value.id === item.id ? { ...value, quantity: Number(event.target.value) || 1 } : value) })} />
+                  <input type="number" id={`qty-${item.id}`} min={1} max={100} value={quantityInputs[item.id] ?? String(item.quantity ?? 1)} onChange={event => changeQuantity(item.id, event.target.value)} onBlur={() => normalizeQuantity(item.id)} />
                 </div>}
                 {item.included && item.id === 'gondola' && item.childOptions && <div className="itinerary-gondola-options">
                   <label className="itinerary-checkbox">
@@ -288,8 +301,8 @@ export default function ItineraryBuilderPage() {
                     Phase 2 (includes Phase 1)
                   </label>
                   <div className="itinerary-quantity-control">
-                    <label htmlFor={`qty-${item.id}`}>How many tickets needed:</label>
-                    <input type="number" id={`qty-${item.id}`} min={1} max={100} value={item.quantity ?? 1} onChange={event => edit({ ...draft, packageItems: draft.packageItems.map(value => value.id === item.id ? { ...value, quantity: Number(event.target.value) || 1 } : value) })} />
+                    <label htmlFor={`qty-${item.id}`}>Number of Gondola guests</label>
+                    <input type="number" id={`qty-${item.id}`} value={getGuestDistribution(draft).total} readOnly />
                   </div>
                 </div>}
                 <button type="button" className="button button-outline" aria-label={`Remove item ${index + 1}`} disabled={draft.packageItems.length <= 1} onClick={() => edit({ ...draft, packageItems: draft.packageItems.filter(value => value.id !== item.id) })}><Trash2 size={16} /></button>

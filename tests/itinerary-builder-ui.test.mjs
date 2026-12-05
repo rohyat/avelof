@@ -27,6 +27,40 @@ async function setup(page, authorized = true) {
     : { status: 401, json: { error: 'Sign in required.' } }))
 }
 
+test('cab quantities can be cleared and Gondola tickets follow adults and children', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 900 } })
+    await setup(page)
+    await page.goto(`${origin}/admin/panel/itineraries`)
+    await page.getByLabel('Guest name', { exact: true }).fill('Quantity Test')
+    await page.getByLabel('Number of guests', { exact: true }).fill('5')
+    await page.getByLabel('Number of adults', { exact: true }).fill('3')
+    await page.getByLabel('Number of children (7-15 years)', { exact: true }).fill('2')
+    await page.locator('.itinerary-package-checklist summary').click()
+    await page.getByRole('checkbox', { name: 'Chain vehicle in Gulmarg during bad weather', exact: true }).check()
+    const quantity = page.locator('#qty-chain-vehicle')
+    assert.equal(await quantity.inputValue(), '1')
+    await quantity.fill('')
+    assert.equal(await quantity.inputValue(), '')
+    await quantity.fill('3')
+    assert.equal(await quantity.inputValue(), '3')
+    await quantity.fill('')
+    await quantity.blur()
+    assert.equal(await quantity.inputValue(), '1')
+    await page.getByRole('checkbox', { name: 'Gulmarg Gondola tickets', exact: true }).check()
+    const tickets = page.getByLabel('Number of Gondola guests', { exact: true })
+    assert.equal(await tickets.inputValue(), '5')
+    assert.equal(await tickets.getAttribute('readonly'), '')
+    await page.getByLabel('Number of children (7-15 years)', { exact: true }).fill('4')
+    assert.equal(await tickets.inputValue(), '7')
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+    }
+  } finally { await browser.close() }
+})
+
 test('builder hides editor when admin session is missing', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   try {

@@ -2,11 +2,12 @@ import { business, itineraryContact } from '../config.ts'
 import { kashmirPhotoGallery as gallery } from '../data/kashmirPhotoGallery.ts'
 import { itineraryTerms } from '../data/itineraryTerms.ts'
 import { itineraryPackageDetails, itineraryStays, selectedStayHotels, stayDisplayName, getPackagePricing, getActivityLabels } from '../data/itineraryBuilder.ts'
+import { synchronizeActivityGuests } from '../data/itineraryBuilder.ts'
 import { formatItineraryRouteLeg, itineraryRouteLegs } from '../data/itineraryRoutes.ts'
 import { itineraryDraftSchema } from './itineraryBuilderSchema.ts'
 import type { ItineraryDraft } from './itineraryBuilderSchema.ts'
 import type { Hotel } from '../types.ts'
-import { tourPackages } from '../data/catalog.ts'
+import { rentalCars, tourPackages } from '../data/catalog.ts'
 import { unionCabRefundNote } from '../data/unionCabs.ts'
 import qrcode from 'qrcode-generator'
 
@@ -21,7 +22,7 @@ const imageCache = new Map<string, Uint8Array>()
 
 /** Builds the actual document used by both admin preview and download. */
 export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: Hotel[], signal?: AbortSignal) {
-  const data = itineraryDraftSchema.parse(input)
+  const data = itineraryDraftSchema.parse(synchronizeActivityGuests(input))
   const { inclusions, exclusions, mealPlan } = itineraryPackageDetails(data)
   const accommodationIncluded = data.packageItems.some(item => item.id === 'accommodation' && item.included)
   const cabIncluded = data.packageItems.some(item => item.id === 'private-cab' && item.included)
@@ -30,7 +31,8 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   const { forest, deep, gold, ink, muted, paper, pale, red, blush, white, yellow } = colors
   const stays = itineraryStays(data)
   const hotelGroups = stays.map(stay => ({ ...stay, hotels: selectedStayHotels(data, hotels, stay.location, stay.propertyType) }))
-  const paths = new Set([gallery.valleyRiver.image, gallery.houseboat.image, ...data.days.map(day => day.image),
+  const vehicle = rentalCars.find(item => item.name === data.transport)!
+  const paths = new Set([gallery.valleyRiver.image, gallery.houseboat.image, vehicle.image, ...data.days.map(day => day.image),
     ...hotelGroups.flatMap(group => group.hotels.map(hotel => data.hotelPhotos[hotel.id] ?? hotel.image))])
   await Promise.all([...paths].map(async path => {
     if (imageCache.has(path)) return
@@ -147,8 +149,9 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   text(`${data.days.length} days / ${nights} nights`, 100, 183, { size: 18, serif: true, color: deep })
   text(`${data.travellers} ${data.travellers === 1 ? 'guest' : 'guests'}${accommodationIncluded && data.roomsPerNight !== null ? ` / ${data.roomsPerNight} ${data.roomsPerNight === 1 ? 'room' : 'rooms'} per night` : ''}`, 101, 191, { size: 10, bold: true, color: deep, width: 89 })
   text('Package price and inclusions are on the Know Your Package page.', 101, 198, { size: 8.5, width: 89, color: deep })
-  text(`${data.advancePercent}% advance`, 14, 202, { size: 16, serif: true, color: forest })
-  text(`${100 - data.advancePercent}% after the trip`, 14, 211, { size: 14, serif: true, color: forest })
+  box(14, 197, 76, 19, deep, 1)
+  text(`${data.advancePercent}% ADVANCE`, 18, 205, { size: 13, bold: true, color: yellow })
+  text(`${100 - data.advancePercent}% AFTER THE TRIP`, 18, 212, { size: 10, bold: true, color: white })
   const category = tourPackages.find(trip => trip.id === data.tier)!.hotelStandard
   ;[['HOTEL CATEGORY', accommodationIncluded ? category : 'Accommodation not included'], ['MEAL PLAN', mealPlan], ['SELECTED VEHICLE', `${data.transport}${cabIncluded ? '' : ' (not included)'}`]].forEach(([label, value], i) => {
     const x = 14 + i * 62
@@ -228,10 +231,20 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       image(data.hotelPhotos[hotel.id] ?? hotel.image, x, photoY, 58, 30)
       text(hotel.name, x + 3, photoY + 36, { size: 12, serif: true, width: 52, color: forest })
       text(hotel.category ?? '', x + 3, photoY + 36 + nameHeight, { size: 8, color: muted })
-      pdf.link(x, photoY, 58, height - headingHeight, { url: `${business.website}/hotels/${hotel.id}` })
     })
     y += height + 6
   }
+  const vehicleHeight = 73
+  if (y + vehicleHeight > 266) {
+    page('YOUR VEHICLE', 'Travel with your selected cab.', 'Vehicle photograph shows a reference model, not the allocated vehicle.')
+    y = 74
+  } else y += 8
+  text(cabIncluded ? 'YOUR SELECTED VEHICLE' : 'OPTIONAL VEHICLE / NOT INCLUDED', 14, y, { size: 9, bold: true, color: gold })
+  box(14, y + 6, 182, 54, pale)
+  image(vehicle.image, 20, y + 12, 58, 36)
+  text(vehicle.name, 84, y + 19, { size: 15, serif: true, color: forest, width: 104 })
+  text(`${vehicle.seats} seats / ${vehicle.category}`, 84, y + 32, { size: 9, color: muted, width: 104 })
+  text('Reference model photo. Final vehicle and luggage capacity are confirmed by AVELOF.', 84, y + 41, { size: 8, color: muted, width: 104 })
   page('KNOW YOUR PACKAGE', 'Clearly included. Clearly extra.', `${data.title} / ${data.days.length} days, ${nights} nights`)
   y = 65
   const checklistHeadings = () => {

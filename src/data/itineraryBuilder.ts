@@ -21,7 +21,7 @@ export const itineraryPackageItems = [
   { id: 'tolls', label: 'Toll taxes', included: true, quantity: 1 },
   { id: 'shikara', label: 'Complementary one-hour Shikara ride', included: true, quantity: 1 },
   { id: 'pahalgam-union', label: 'Pahalgam union cabs for Aru Valley, Betaab Valley and Chandanwari', included: false, pricePerUnit: 2700, quantity: 1 },
-  { id: 'chain-vehicle', label: 'Changed vehicles in Gulmarg during bad weather', included: false, pricePerUnit: 2700, quantity: 1 },
+  { id: 'chain-vehicle', label: 'Chain vehicle in Gulmarg during bad weather', included: false, pricePerUnit: 2700, quantity: 1 },
   { id: 'zojila-union', label: 'Sonamarg union cabs for Zojila Pass', included: false, pricePerUnit: 5000, quantity: 1 },
   { id: 'gondola', label: 'Gulmarg Gondola tickets', included: false, pricePerUnit: 900, quantity: 1, childOptions: [
     { id: 'gondola-phase1', label: 'Phase 1', price: 900, selected: false },
@@ -55,6 +55,20 @@ export function itineraryPackageDetails(draft: ItineraryDraft) {
     mealPlan: meals.length === 3 ? 'Breakfast, lunch & dinner' : meals.length === 2 ? `${meals[0]} & ${meals[1].toLowerCase()}` : meals.length === 1 ? `${meals[0]} only` : 'No meals included',
   }
 }
+export function synchronizeActivityGuests(draft: ItineraryDraft): ItineraryDraft {
+  const quantity = getGuestDistribution(draft).total
+  return {
+    ...draft,
+    packageItems: draft.packageItems.map(item => {
+      const defaults = itineraryPackageItems.find(value => value.id === item.id)
+      return {
+        ...item,
+        ...(defaults?.pricePerUnit !== undefined && item.pricePerUnit === undefined ? { pricePerUnit: defaults.pricePerUnit } : {}),
+        ...(item.id === 'gondola' ? { quantity, childOptions: item.childOptions ?? itineraryPackageItems.find(value => value.id === 'gondola')!.childOptions } : {}),
+      }
+    }),
+  }
+}
 export function calculateActivityPrice(item: ItineraryDraft['packageItems'][number]): number {
   if (!item.included || !item.pricePerUnit) return 0
   
@@ -73,7 +87,7 @@ export function calculateActivityPrice(item: ItineraryDraft['packageItems'][numb
   return item.pricePerUnit * (item.quantity ?? 1)
 }
 export function totalActivityPrice(draft: ItineraryDraft): number {
-  return draft.packageItems.reduce((sum, item) => sum + calculateActivityPrice(item), 0)
+  return synchronizeActivityGuests(draft).packageItems.reduce((sum, item) => sum + calculateActivityPrice(item), 0)
 }
 export function formatActivityDisplay(item: ItineraryDraft['packageItems'][number]): { label: string; quantity?: number } {
   // For gondola, show phase selection instead of quantity
@@ -97,8 +111,8 @@ export function formatActivityDisplay(item: ItineraryDraft['packageItems'][numbe
  * Calculate guest distribution: if numAdults/numChildren not set, all are adults
  */
 export function getGuestDistribution(draft: ItineraryDraft) {
-  const numAdults = draft.numAdults ?? draft.travellers
   const numChildren = draft.numChildren ?? 0
+  const numAdults = draft.numAdults ?? Math.max(0, draft.travellers - numChildren)
   
   return {
     numAdults,
@@ -180,7 +194,7 @@ export function getPackagePricing(draft: ItineraryDraft) {
 }
 
 export function getActivityLabels(draft: ItineraryDraft): string[] {
-  return draft.packageItems
+  return synchronizeActivityGuests(draft).packageItems
     .filter(item => item.included && item.pricePerUnit)
     .map(item => {
       if (item.id === 'gondola' && item.childOptions) {

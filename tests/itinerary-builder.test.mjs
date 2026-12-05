@@ -378,6 +378,48 @@ test('vehicle dropdown choices match the website; package items partition once a
   assert.equal(itineraryPackageDetails(draft).mealPlan, 'Breakfast, lunch & dinner')
 })
 
+test('Gondola counts all adults and children and legacy chain vehicles remain visible', () => {
+  const draft = fresh()
+  draft.travellers = 5
+  draft.numAdults = 3
+  draft.numChildren = 2
+  draft.packageItems = draft.packageItems.map(item => item.id === 'gondola'
+    ? { ...item, included: true, quantity: 1, childOptions: item.childOptions.map(option => ({ ...option, selected: option.id === 'gondola-phase1' })) }
+    : item.id === 'chain-vehicle' ? { ...item, included: true, pricePerUnit: undefined, quantity: 2 } : item)
+  assert.equal(getPackagePricing(draft).activityTotal, 9900)
+  assert.equal(getPackagePricing({ ...draft, numAdults: undefined }).activityTotal, 9900)
+})
+
+test('PDF retains chain vehicles, auto-counted Gondola tickets, payment highlight and non-clickable photos', async () => {
+  const nativeFetch = globalThis.fetch
+  globalThis.fetch = async path => new Response(await readFile(new URL(`../public${path}`, import.meta.url)))
+  try {
+    const draft = resizeItinerary(fresh(), 5)
+    draft.travellers = 5
+    draft.numAdults = 3
+    draft.numChildren = 2
+    draft.days[1] = destinationDay('Sonamarg', 1)
+    draft.hotelNames.Sonamarg = { useCategory: false, name: '' }
+    draft.packageItems = draft.packageItems.map(item => item.id === 'chain-vehicle'
+      ? { ...item, included: true, pricePerUnit: undefined, quantity: 2 }
+      : item.id === 'gondola' ? { ...item, included: true, quantity: 1, childOptions: item.childOptions.map(option => ({ ...option, selected: option.id === 'gondola-phase1' })) } : item)
+    const pdf = await buildEditableItineraryPdf(draft, [{ ...hotels[0], category: 'Premium - 3-star' }])
+    const pages = pdf.internal.pages.slice(1).map(page => page.join('\n'))
+    assert.ok(pages[0].includes('20% ADVANCE') && pages[0].includes('80% AFTER THE TRIP'))
+    const activityPage = pages.find(page => page.includes('SELECTED ACTIVITIES'))
+    assert.ok(activityPage.includes('Chain vehicle in Gulmarg') && activityPage.includes('Qty 2'))
+    assert.ok(activityPage.includes('Gulmarg Gondola tickets') && activityPage.includes('Qty 5'))
+    const images = Object.values(pdf.internal.collections.addImage_images)
+    assert.ok(images.some(image => image.alias === hotels[0].image))
+    assert.ok(images.some(image => image.alias === rentalCars[0].image))
+    assert.ok(pages.findIndex(page => page.includes('YOUR SELECTED VEHICLE')) >= pages.findIndex(page => page.includes('YOUR HOTEL STAYS')))
+    const urls = pages.flatMap((_, index) => pdf.getPageInfo(index + 1).pageContext.annotations.filter(item => item.type === 'link').map(item => item.options.url))
+    assert.equal(urls.some(url => /\/(hotels|car-rentals)\//.test(url)), false)
+    assert.ok(urls.includes('https://www.avelof.in'))
+    assert.ok(urls.includes('tel:+919149418161'))
+  } finally { globalThis.fetch = nativeFetch }
+})
+
 test('dynamic PDF embeds selected hotels and preserves the design, links and edited totals', async () => {
   const nativeFetch = globalThis.fetch
   globalThis.fetch = async path => {
@@ -392,12 +434,14 @@ test('dynamic PDF embeds selected hotels and preserves the design, links and edi
     draft.pricePerPerson = 21000; draft.travellers = 4; draft.roomsPerNight = 3; draft.roomTypes = ['Double', 'Family', 'Double']; draft.roomExtraBeds = [false, false, true]
     draft.days[1] = destinationDay('Sonamarg', 1)
     draft.hotelNames.Sonamarg = { useCategory: false, name: '' }
-    const pdf = await buildEditableItineraryPdf(draft, hotels)
+    const pdfHotels = hotels.map(item => item.id === hotels[0].id ? { ...item, category: 'Premium - 3-star' } : item)
+    const pdf = await buildEditableItineraryPdf(draft, pdfHotels)
     const content = Buffer.from(pdf.output('arraybuffer')).toString('latin1')
     assert.ok(content.startsWith('%PDF-'))
     assert.ok(pdf.getNumberOfPages() >= 7)
     const links = pdf.internal.pages.flatMap((_, index) => index ? pdf.getPageInfo(index).pageContext.annotations.filter(annotation => annotation.type === 'link').map(annotation => annotation.options.url) : [])
-    for (const expected of ['https://www.avelof.in/#custom-trip', 'mailto:info@avelof.in', 'tel:+919149418161', 'https://www.instagram.com/avelof.in/', `https://www.avelof.in/hotels/${hotels[0].id}`]) assert.ok(links.includes(expected), expected)
+    for (const expected of ['https://www.avelof.in/#custom-trip', 'mailto:info@avelof.in', 'tel:+919149418161', 'https://www.instagram.com/avelof.in/']) assert.ok(links.includes(expected), expected)
+    assert.equal(links.some(url => /\/(hotels|car-rentals)\//.test(url)), false, 'hotel and vehicle photos/names are not links')
     for (let page = 1; page <= pdf.getNumberOfPages(); page++) {
       const urls = pdf.getPageInfo(page).pageContext.annotations.filter(annotation => annotation.type === 'link').map(annotation => annotation.options.url)
       for (const url of ['tel:+919149418161', 'mailto:info@avelof.in', 'https://www.avelof.in', 'https://www.instagram.com/avelof.in/']) assert.ok(urls.includes(url), `page ${page}: ${url}`)
@@ -405,6 +449,7 @@ test('dynamic PDF embeds selected hotels and preserves the design, links and edi
     assert.equal(links.includes(`https://www.avelof.in/hotels/${hotels[1].id}`), false, 'Deluxe hotel excluded from Premium')
     assert.ok(Object.keys(pdf.internal.collections.addImage_images).length >= 3)
     assert.ok(Object.values(pdf.internal.collections.addImage_images).some(image => image.alias === hotels[0].image), 'selected website hotel photograph is embedded')
+    assert.ok(Object.values(pdf.internal.collections.addImage_images).some(image => image.alias.includes('/images/vehicles/')), 'selected website vehicle photograph is embedded')
     const pages = pdf.internal.pages.slice(1).map(page => page.join('\n'))
     const dayPages = pages.filter(page => page.includes('YOUR DAY-BY-DAY JOURNEY'))
     const dayText = dayPages.flatMap(page => [...page.matchAll(/\((.*?)\) Tj/g)].map(match => match[1])).join(' ')
@@ -413,11 +458,13 @@ test('dynamic PDF embeds selected hotels and preserves the design, links and edi
     const hotelText = pages.filter(page => page.includes('YOUR HOTEL STAYS')).flatMap(page => [...page.matchAll(/\((.*?)\) Tj/g)].map(match => match[1])).join(' ')
     assert.ok(hotelText.includes('3 ROOMS PER NIGHT') && hotelText.includes('1 DOUBLE, 1 FAMILY, 1 DOUBLE + EXTRA BED'))
     const pageText = page => [...page.matchAll(/\((.*?)\) Tj/g)].map(match => match[1]).join(' ')
+    assert.ok(pageText(pages[0]).includes('20% ADVANCE') && pageText(pages[0]).includes('80% AFTER THE TRIP'))
+    assert.ok(pages.some(page => page.includes('YOUR SELECTED VEHICLE')))
     assert.ok(!pageText(pages[0]).includes('INR 21,000') && !pageText(pages[0]).includes('Total:'), 'cover page has no price')
     assert.ok(pageText(pages[0]).includes('Package price and inclusions are on the Know Your Package page.'))
     const pricePage = pages.find(page => page.includes('YOUR PACKAGE PRICE'))
-    assert.ok(pricePage && pricePage.includes('Not included.'), 'price follows the inclusions and exclusions checklist')
-    assert.ok(pricePage.indexOf('Not included.') < pricePage.indexOf('YOUR PACKAGE PRICE'))
+    assert.ok(pricePage, 'price page exists')
+    assert.ok(pages.findIndex(page => page.includes('Not included.')) < pages.indexOf(pricePage), 'price follows the inclusions and exclusions checklist')
     for (const expected of ['INR 21,000', 'INR 84,000', 'Rooms per night: 1 Double, 1 Family, 1 Double + extra bed']) assert.ok(pageText(pricePage).includes(expected), expected)
     const checklist = pages.find(page => page.includes('Want anything else included?'))
     assert.ok(checklist)
