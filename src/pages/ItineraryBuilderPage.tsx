@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Download, Plus, RefreshCw, Share2, Trash2 } from 'l
 import { z } from 'zod'
 import { rentalCars } from '../data/catalog'
 import { getGuestDistribution, synchronizeActivityGuests } from '../data/itineraryBuilder'
+import { changeStayHotelTier, itineraryTierNames, stayHotelTier } from '../data/itineraryBuilder'
 import { destinationOptions } from '../data/destinationOptions'
 import { itineraryTerms } from '../data/itineraryTerms'
 import { changeArrivalPlan, changeItineraryMeals, createItineraryDraft, dayStart, destinationImages, eligibleStayHotels, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, stayDisplayName, suggestedOvernightForDestination, synchronizeItinerary, updateDayPlan, getPackagePricing, getActivitiesSummary } from '../data/itineraryBuilder'
@@ -181,7 +182,10 @@ export default function ItineraryBuilderPage() {
             <div className="itinerary-fields">
               <label>Package tier<select value={draft.tier} onChange={event => {
                 const tier = event.target.value as ItineraryDraft['tier']
-                edit({ ...draft, tier, hotelChoices: {}, hotelPhotos: {} })
+                const hotelChoices = Object.fromEntries(Object.entries(draft.hotelChoices).filter(([key]) => draft.hotelTiers?.[key]))
+                const retainedHotels = new Set(Object.values(hotelChoices).flat())
+                const hotelPhotos = Object.fromEntries(Object.entries(draft.hotelPhotos).filter(([id]) => retainedHotels.has(id)))
+                edit({ ...draft, tier, hotelChoices, hotelPhotos })
               }}><option value="deluxe">Comfort</option><option value="classic">Classic</option><option value="premium">Premium</option><option value="luxury">Luxury</option></select></label>
               <label>Package title<input maxLength={80} value={draft.title} onChange={event => edit({ ...draft, title: event.target.value })} /></label>
               <label>Number of days<input type="number" min={2} max={15} value={dayCountInput} onBlur={() => { if (dayCountInput.trim() && Number.isFinite(Number(dayCountInput))) setDayCountInput(String(Number(dayCountInput))) }} onChange={event => { setDayCountInput(event.target.value); const count = Number(event.target.value); if (Number.isInteger(count) && count >= 2 && count <= 15) edit(resizeItinerary(draft, count)) }} /></label>
@@ -250,20 +254,31 @@ export default function ItineraryBuilderPage() {
               </div>
             </fieldset>)}
           </section>
-          <section className="itinerary-editor-section"><h2>Hotel stays</h2><p>Hotel and houseboat fields follow each night's stay type above. Use the package category by default, enter a property name, or choose up to three website properties. Named stays remain subject to availability.</p>
+          <section className="itinerary-editor-section"><h2>Hotel stays</h2><p>Hotel and houseboat fields follow each night's stay type above. Start with the package category, or change the category for an individual location below. Enter a property name or choose up to three website properties. Named stays remain subject to availability; category changes do not automatically change the quoted price.</p>
             {!loaded && <p role="status">Loading website hotels...</p>}
             {itineraryStays(draft).map(stay => {
               const eligible = eligibleStayHotels(draft, hotels, stay.location, stay.propertyType)
               const selected = selectedStayHotels(draft, hotels, stay.location, stay.propertyType)
               const naming = draft.hotelNames[stay.key] ?? { useCategory: true, name: '' }
+              const overrideTier = draft.hotelTiers?.[stay.key]
+              const categoryName = itineraryTierNames[stayHotelTier(draft, stay.location, stay.propertyType)]
               return <fieldset key={stay.key} className="itinerary-day-editor"><legend>{stay.key} · {stay.nights} {stay.nights === 1 ? 'night' : 'nights'}</legend>
-                <label className="itinerary-checkbox"><input type="checkbox" checked={naming.useCategory} onChange={event => edit({ ...draft, hotelNames: { ...draft.hotelNames, [stay.key]: { ...naming, useCategory: event.target.checked } } })} />{stay.key}: use package category by default</label>
+                <label className="itinerary-checkbox"><input type="checkbox" checked={naming.useCategory && !overrideTier} onChange={event => {
+                  const hotelTiers = { ...draft.hotelTiers }
+                  if (event.target.checked) delete hotelTiers[stay.key]
+                  edit({ ...draft, hotelTiers, hotelNames: { ...draft.hotelNames, [stay.key]: { ...naming, useCategory: event.target.checked } } })
+                }} />{stay.key}: use package category by default</label>
                 <strong>{stayDisplayName(draft, stay.location, stay.propertyType)}</strong>
                 <label>{stay.location} {stay.propertyType.toLowerCase()} name (optional)<input maxLength={120} value={naming.name} onChange={event => edit({ ...draft, hotelNames: { ...draft.hotelNames, [stay.key]: { useCategory: !event.target.value.trim(), name: event.target.value } } })} placeholder={stayDisplayName({ ...draft, hotelNames: {} }, stay.location, stay.propertyType)} /></label>
-                <p>{naming.useCategory ? 'The PDF shows the package category. Choose website hotels below to include their photographs as examples.' : naming.name.trim() ? 'The PDF shows this name instead of unrelated website hotel photos.' : 'Selected website hotel photographs appear in the PDF; overnight stays show the package category.'}</p>
+                <p>{naming.useCategory ? `The PDF shows the ${categoryName} category for this stay. Choose website hotels below to include their photographs as examples.` : naming.name.trim() ? 'The PDF shows this name instead of unrelated website hotel photos.' : `Selected website hotel photographs appear in the PDF; overnight stays show the ${categoryName} category.`}</p>
                 {selected.length > 0 && <p>{selected.length} website {selected.length === 1 ? 'hotel photograph' : 'hotel photographs'} included in the PDF.</p>}
                 <details><summary>Choose from website {stay.propertyType === 'Houseboat' ? 'houseboats' : 'hotels'}</summary>
-                {!eligible.length && <p>No matching website hotels yet. The PDF uses the package category or your optional hotel name.</p>}
+                <div className="itinerary-hotel-categories" role="group" aria-label={`${stay.key} hotel categories`}>
+                  <button type="button" aria-pressed={!overrideTier} onClick={() => edit(changeStayHotelTier(draft, stay.key))}>Package default ({itineraryTierNames[draft.tier]})</button>
+                  {(['deluxe', 'classic', 'premium', 'luxury'] as const).map(tier => <button key={tier} type="button" aria-pressed={overrideTier === tier} onClick={() => edit(changeStayHotelTier(draft, stay.key, tier))}>Show {itineraryTierNames[tier]} {stay.propertyType === 'Houseboat' ? 'houseboats' : 'hotels'}</button>)}
+                </div>
+                <p>Showing {categoryName} stays in {stay.location}. Changing category resets this location's property selections and optional name only.</p>
+                {!eligible.length && <p>No matching {categoryName} website stays yet. Choose another category, or enter an optional property name above.</p>}
                 {eligible.map(hotel => {
                   const checked = selected.some(value => value.id === hotel.id)
                   return <div key={hotel.id} className="itinerary-hotel-option">

@@ -153,7 +153,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   text(`${data.advancePercent}% ADVANCE`, 18, 205, { size: 13, bold: true, color: yellow })
   text(`${100 - data.advancePercent}% AFTER THE TRIP`, 18, 212, { size: 10, bold: true, color: white })
   const category = tourPackages.find(trip => trip.id === data.tier)!.hotelStandard
-  ;[['HOTEL CATEGORY', accommodationIncluded ? category : 'Accommodation not included'], ['MEAL PLAN', mealPlan], ['SELECTED VEHICLE', `${data.transport}${cabIncluded ? '' : ' (not included)'}`]].forEach(([label, value], i) => {
+  ;[[Object.keys(data.hotelTiers ?? {}).length ? 'DEFAULT HOTEL CATEGORY' : 'HOTEL CATEGORY', accommodationIncluded ? category : 'Accommodation not included'], ['MEAL PLAN', mealPlan], ['SELECTED VEHICLE', `${data.transport}${cabIncluded ? '' : ' (not included)'}`]].forEach(([label, value], i) => {
     const x = 14 + i * 62
     rule(x, 220, 55)
     text(label, x, 227, { size: 7.5, bold: true, color: muted })

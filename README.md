@@ -692,6 +692,14 @@ Transport is restricted to the existing `rentalCars` website catalog, from sedan
 through Ertiga, Innova, Innova Crysta, the listed Tempo Traveller sizes, Urbania
 and bus. No extra/unlisted vehicle types are invented.
 
+In the admin builder's **Hotel stays** pickers, each location starts with the
+package hotel category. Use **Show Comfort / Classic / Premium / Luxury** to
+override that location and stay type only, or **Package default** to reset it.
+Category changes clear that location's selected properties and optional name;
+other stays are unchanged. Overrides and selected photos persist in local
+templates and apply to the PDF's overnight/category labels. The quoted price
+does not automatically change; review it before sharing an upgraded itinerary.
+
 Open **Choose package inclusions & exclusions** for the editable checklist.
 Hotel stays is first. The **Meal plan** dropdown offers breakfast and dinner,
 breakfast only, dinner only, or meals not included. It stays synchronized with

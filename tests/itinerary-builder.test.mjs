@@ -8,6 +8,7 @@ import { itineraryDraftSchema } from '../src/services/itineraryBuilderSchema.ts'
 import { itineraryTerms } from '../src/data/itineraryTerms.ts'
 import { buildEditableItineraryPdf } from '../src/services/builderItineraryPdf.ts'
 import { formatItineraryRouteLeg, itineraryRouteLegs, routeEstimate } from '../src/data/itineraryRoutes.ts'
+import { changeStayHotelTier } from '../src/data/itineraryBuilder.ts'
 
 const hotel = (id, location, category, propertyType = 'Hotel') => ({
   id, kind: 'hotel', registeredHotelId: 'AVELOF_HTL_10001SRG', location, category, propertyType,
@@ -22,6 +23,58 @@ const hotels = [
   hotel('10000000-0000-4000-8000-000000000005', 'Srinagar', 'Deluxe Houseboat', 'Houseboat'),
 ]
 const fresh = (tier = 'premium') => ({ ...createItineraryDraft(tier), guestName: 'Aisha Khan', roomsPerNight: 1, roomTypes: ['Double'], roomExtraBeds: [false] })
+
+test('stay categories override only their location, validate and reset to package defaults', () => {
+  const candidates = [
+    hotel('10000000-0000-4000-8000-000000000011', 'Srinagar', 'Classic - 3-star'),
+    hotel('10000000-0000-4000-8000-000000000012', 'Pahalgam', 'Classic - 3-star'),
+    hotel('10000000-0000-4000-8000-000000000013', 'Pahalgam', 'Premium - 3-star'),
+    hotel('10000000-0000-4000-8000-000000000014', 'Pahalgam', 'Comfort - 2-star'),
+  ]
+  let draft = fresh('classic')
+  draft.hotelChoices.Pahalgam = [candidates[1].id]
+  draft.hotelChoices.Srinagar = [candidates[0].id]
+  assert.deepEqual(eligibleStayHotels(draft, candidates, 'Pahalgam').map(h => h.id), [candidates[1].id])
+  draft = changeStayHotelTier(draft, 'Pahalgam', 'premium')
+  assert.equal(draft.tier, 'classic')
+  assert.deepEqual(draft.hotelChoices.Pahalgam, [])
+  assert.deepEqual(selectedStayHotels(draft, candidates, 'Srinagar').map(h => h.id), [candidates[0].id])
+  assert.deepEqual(eligibleStayHotels(draft, candidates, 'Pahalgam').map(h => h.id), [candidates[2].id])
+  assert.equal(stayDisplayName(draft, 'Pahalgam'), 'Premium hotel')
+  assert.equal(stayDisplayName(draft, 'Srinagar'), 'Classic hotel')
+  draft.hotelChoices.Pahalgam = [candidates[2].id]
+  const restored = itineraryDraftSchema.parse(JSON.parse(JSON.stringify(draft)))
+  assert.deepEqual(selectedStayHotels(restored, candidates, 'Pahalgam').map(h => h.id), [candidates[2].id])
+  assert.equal(itineraryDraftSchema.safeParse({ ...draft, hotelTiers: { Pahalgam: 'invalid' } }).success, false)
+  draft = changeStayHotelTier(draft, 'Pahalgam', 'deluxe')
+  assert.deepEqual(eligibleStayHotels(draft, candidates, 'Pahalgam').map(h => h.id), [candidates[3].id])
+  draft = changeStayHotelTier(draft, 'Pahalgam')
+  assert.deepEqual(eligibleStayHotels(draft, candidates, 'Pahalgam').map(h => h.id), [candidates[1].id])
+  assert.equal(stayDisplayName(draft, 'Pahalgam'), 'Classic hotel')
+  const houseboatDraft = changeStayHotelTier(draft, 'Srinagar (Houseboat)', 'luxury')
+  assert.equal(stayDisplayName(houseboatDraft, 'Srinagar', 'Houseboat'), 'Luxury houseboat')
+  assert.equal(stayDisplayName(houseboatDraft, 'Srinagar'), 'Classic hotel')
+  assert.equal(eligibleStayHotels(houseboatDraft, hotels, 'Srinagar', 'Houseboat')[0].category, 'Luxury Houseboat')
+})
+
+test('PDF shows upgraded stay categories and photographs without changing the package default', async () => {
+  const nativeFetch = globalThis.fetch
+  globalThis.fetch = async path => new Response(await readFile(new URL(`../public${path}`, import.meta.url)))
+  try {
+    let draft = updateDayPlan(resizeItinerary(fresh('classic'), 3), 1, { destination: 'Pahalgam', overnight: 'Pahalgam' })
+    draft = changeStayHotelTier(draft, 'Pahalgam', 'premium')
+    const upgraded = hotel('10000000-0000-4000-8000-000000000013', 'Pahalgam', 'Premium - 3-star')
+    draft.hotelChoices.Pahalgam = [upgraded.id]
+    const pdf = await buildEditableItineraryPdf(draft, [upgraded])
+    const output = pdf.internal.pages.slice(1).map(page => page.join('\n')).join('\n')
+    assert.ok(output.includes('DEFAULT HOTEL CATEGORY'))
+    assert.ok(output.includes('Premium hotel'))
+    assert.ok(output.includes('Classic hotel'))
+    assert.ok(output.includes(upgraded.name))
+    assert.ok(Object.values(pdf.internal.collections.addImage_images).some(image => image.alias === upgraded.image))
+    assert.equal(draft.tier, 'classic')
+  } finally { globalThis.fetch = nativeFetch }
+})
 
 test('pricing page lists activities without prices and shows accurate adult, child and package totals', async () => {
   const nativeFetch = globalThis.fetch

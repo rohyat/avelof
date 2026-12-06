@@ -339,6 +339,20 @@ export function resizeItinerary(draft: ItineraryDraft, count: number): Itinerary
   return synchronizeItinerary({ ...draft, days }, draft)
 }
 export const stayChoiceKey = (location: string, propertyType = 'Hotel') => propertyType === 'Hotel' ? location : `${location} (${propertyType})`
+export const itineraryTierNames: Record<ItineraryDraft['tier'], string> = { deluxe: 'Comfort', classic: 'Classic', premium: 'Premium', luxury: 'Luxury' }
+export function stayHotelTier(draft: ItineraryDraft, location: string, propertyType = 'Hotel') {
+  return draft.hotelTiers?.[stayChoiceKey(location, propertyType)] ?? draft.tier
+}
+export function changeStayHotelTier(draft: ItineraryDraft, key: string, tier?: ItineraryDraft['tier']): ItineraryDraft {
+  const hotelTiers = { ...draft.hotelTiers }
+  if (tier) hotelTiers[key] = tier
+  else delete hotelTiers[key]
+  return {
+    ...draft, hotelTiers,
+    hotelChoices: { ...draft.hotelChoices, [key]: [] },
+    hotelNames: { ...draft.hotelNames, [key]: { useCategory: true, name: '' } },
+  }
+}
 export function itineraryStays(draft: ItineraryDraft) {
   const counts = new Map<string, { key: string; location: string; propertyType: 'Hotel' | 'Houseboat'; nights: number; hotel: string }>()
   for (const day of draft.days) if (day.overnight) {
@@ -351,7 +365,7 @@ export function itineraryStays(draft: ItineraryDraft) {
 }
 export function eligibleStayHotels(draft: ItineraryDraft, hotels: Hotel[], location: string, propertyType: 'Hotel' | 'Houseboat' = 'Hotel') {
   if (propertyType === 'Houseboat' && location !== 'Srinagar') return []
-  return hotelsForPackageStay(hotels, draft.tier, { location, nights: 1, hotel: '', propertyType }, hotels.length)
+  return hotelsForPackageStay(hotels, stayHotelTier(draft, location, propertyType), { location, nights: 1, hotel: '', propertyType }, hotels.length)
 }
 export function itineraryPdfFilename(guestName: string) {
   return `AVELOF-${guestName.trim().replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '') || 'Guest'}-Itinerary.pdf`
@@ -365,9 +379,8 @@ export function selectedStayHotels(draft: ItineraryDraft, hotels: Hotel[], locat
 }
 export function stayDisplayName(draft: ItineraryDraft, location: string, propertyType: 'Hotel' | 'Houseboat' = 'Hotel') {
   const naming = draft.hotelNames[stayChoiceKey(location, propertyType)]
-  const tierNames: Record<ItineraryDraft['tier'], string> = { deluxe: 'Comfort', classic: 'Classic', premium: 'Premium', luxury: 'Luxury' }
   return naming && !naming.useCategory && naming.name.trim() ? naming.name.trim()
-    : `${tierNames[draft.tier]} ${propertyType.toLowerCase()}`
+    : `${itineraryTierNames[stayHotelTier(draft, location, propertyType)]} ${propertyType.toLowerCase()}`
 }
 export function destinationImages(name: string) {
   const place = destinationByName(name)

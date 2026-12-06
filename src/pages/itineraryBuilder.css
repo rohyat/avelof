@@ -27,6 +27,10 @@
 .itinerary-package-item input[type=checkbox] { flex-shrink: 0; width: 20px; height: 20px; }
 .itinerary-package-item > span { align-self: center; font-size: 13px; font-weight: 600; }
 .itinerary-hotel-option { display: grid; gap: 8px; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.itinerary-hotel-categories { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
+.itinerary-hotel-categories button { min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--forest); font: inherit; font-size: 12px; cursor: pointer; }
+.itinerary-hotel-categories button[aria-pressed=true] { background: var(--forest); color: var(--paper); }
+.itinerary-hotel-categories button:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; }
 .itinerary-builder-preview { position: sticky; top: 90px; display: grid; gap: 12px; min-width: 0; }
 .itinerary-builder-preview iframe { width: 100%; height: 76vh; border: 1px solid var(--line); border-radius: 6px; background: #e9e9e9; }
 .itinerary-builder .button { min-height: 44px; }

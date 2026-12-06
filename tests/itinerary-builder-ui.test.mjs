@@ -27,6 +27,59 @@ async function setup(page, authorized = true) {
     : { status: 401, json: { error: 'Sign in required.' } }))
 }
 
+test('each stay defaults to the package category and supports independent upgrades and resets', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 900 } })
+    await setup(page)
+    const stays = [
+      { ...property('00000000-0000-4000-8000-000000000011', 'Srinagar Classic Stay', 'Classic - 3-star'), location: 'Srinagar' },
+      { ...property('00000000-0000-4000-8000-000000000012', 'Pahalgam Classic Stay', 'Classic - 3-star'), location: 'Pahalgam' },
+      { ...property('00000000-0000-4000-8000-000000000013', 'Pahalgam Premium Stay', 'Premium - 3-star'), location: 'Pahalgam' },
+    ]
+    await page.route('**/api/hotels*', route => route.fulfill({ json: { hotels: stays, total: stays.length, page: 1, pageSize: 25 } }))
+    await page.goto(`${origin}/admin/panel/itineraries`, { waitUntil: 'domcontentloaded' })
+    await page.getByLabel('Guest name', { exact: true }).fill('Upgrade Test')
+    await page.getByLabel('Rooms per night', { exact: true }).fill('1')
+    await page.getByLabel('Package tier').selectOption('classic')
+    await page.getByLabel('Number of days').fill('3')
+    await page.getByLabel('Day 2 destination').selectOption('Pahalgam')
+    const srinagar = page.getByRole('group', { name: 'Srinagar · 1 night', exact: true })
+    const pahalgam = page.getByRole('group', { name: 'Pahalgam · 1 night', exact: true })
+    await srinagar.locator('summary').click()
+    await srinagar.getByRole('checkbox', { name: 'Srinagar Classic Stay · Classic - 3-star', exact: true }).check()
+    await pahalgam.locator('summary').click()
+    assert.equal(await pahalgam.getByRole('checkbox', { name: 'Pahalgam Classic Stay · Classic - 3-star', exact: true }).count(), 1)
+    assert.equal(await pahalgam.getByRole('checkbox', { name: 'Pahalgam Premium Stay · Premium - 3-star', exact: true }).count(), 0)
+    await pahalgam.getByRole('button', { name: 'Show Premium hotels', exact: true }).click()
+    await pahalgam.getByRole('checkbox', { name: 'Pahalgam Premium Stay · Premium - 3-star', exact: true }).check()
+    assert.equal(await pahalgam.getByText('Premium hotel', { exact: true }).count(), 1)
+    assert.equal(await srinagar.getByRole('checkbox', { name: 'Srinagar Classic Stay · Classic - 3-star', exact: true }).isChecked(), true)
+    assert.equal(await page.getByLabel('Package tier').inputValue(), 'classic')
+    await page.getByLabel('Template name', { exact: true }).fill('Mixed categories')
+    await page.getByRole('button', { name: 'Save as template', exact: true }).click()
+    await page.getByRole('button', { name: 'Open Mixed categories', exact: true }).waitFor()
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('avelof:itinerary-templates:v1')))
+    assert.equal(saved[0].draft.hotelTiers.Pahalgam, 'premium')
+    await page.getByLabel('Package tier').selectOption('luxury')
+    assert.equal(await pahalgam.getByRole('checkbox', { name: 'Pahalgam Premium Stay · Premium - 3-star', exact: true }).isChecked(), true)
+    assert.equal(await srinagar.getByText('Luxury hotel', { exact: true }).count(), 1)
+    page.once('dialog', dialog => dialog.accept())
+    await page.getByRole('button', { name: 'Open Mixed categories', exact: true }).click()
+    assert.equal(await page.getByLabel('Package tier').inputValue(), 'classic')
+    assert.equal(await pahalgam.getByRole('checkbox', { name: 'Pahalgam Premium Stay · Premium - 3-star', exact: true }).isChecked(), true)
+    await pahalgam.getByRole('button', { name: 'Show Comfort hotels', exact: true }).click()
+    assert.match(await pahalgam.innerText(), /No matching Comfort website stays/)
+    await pahalgam.getByRole('button', { name: 'Package default (Classic)', exact: true }).click()
+    assert.equal(await pahalgam.getByText('Classic hotel', { exact: true }).count(), 1)
+    assert.equal(await pahalgam.getByRole('checkbox', { name: 'Pahalgam Classic Stay · Classic - 3-star', exact: true }).isChecked(), false)
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+    }
+  } finally { await browser.close() }
+})
+
 test('cab quantities can be cleared and Gondola tickets follow adults and children', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   try {

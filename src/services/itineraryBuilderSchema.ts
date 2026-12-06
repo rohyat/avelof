@@ -30,6 +30,7 @@ const itineraryDraftObjectSchema = z.object({
   transport: shortText.max(60).refine(value => rentalCars.some(vehicle => vehicle.name === value), 'Choose a vehicle from the website list.'),
   days: z.array(itineraryDaySchema).min(2).max(15),
   hotelChoices: z.record(z.string().max(80), z.array(z.uuidv4()).max(3)),
+  hotelTiers: z.record(z.string().max(80), z.enum(['deluxe', 'classic', 'premium', 'luxury'])).optional(),
   hotelPhotos: z.record(z.uuidv4(), itineraryImageSchema),
   hotelNames: z.record(z.string().max(80), z.object({ useCategory: z.boolean(), name: z.string().trim().max(120) }).strict()),
   packageItems: z.array(z.object({ 
