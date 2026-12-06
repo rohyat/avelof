@@ -17,6 +17,8 @@ const hotels = [
 ]
 async function setup(page, authorized = true) {
   await page.route('**/api/itinerary-payment', route => route.fulfill({ json: { accountName: 'Test Owner', bankName: 'Test Bank', accountNumber: '123456789012', ifsc: 'TEST0123456', upiId: 'test@example' } }))
+  let receiptSequence = 1051
+  await page.route('**/api/receipt-sequence', route => route.fulfill({ json: { sequence: ++receiptSequence } }))
   await page.route('**/api/pricing*', route => route.fulfill({ json: { discountPercent: 23, version: 1 } }))
   await page.route('**/api/hotels*', route => route.fulfill({ json: {
     hotels: new URL(route.request().url()).searchParams.get('region') === 'Jammu' ? [] : hotels,
@@ -221,11 +223,12 @@ test('separate Payments section downloads private branded receipts and rejects o
     const writes = []
     page.on('request', request => { if (['POST', 'PATCH', 'PUT'].includes(request.method())) writes.push(request.url()) })
     await page.goto(`${origin}/admin/panel/payments`)
+    await page.getByLabel('Receipt date', { exact: true }).fill('2026-12-07')
     await page.getByLabel('Guest name', { exact: true }).fill('Receipt Guest')
     await page.getByLabel('Guest phone number', { exact: true }).fill('+91 9876543210')
     await page.getByLabel('Trip / package', { exact: true }).fill('Kashmir holiday')
     await page.getByLabel('Total payment (INR)', { exact: true }).fill('30000.30')
-    assert.equal(await page.getByLabel('Receipt number', { exact: true }).inputValue(), 'AVELOF-2026-1050')
+    assert.equal(await page.getByLabel('Receipt number', { exact: true }).inputValue(), 'Assigned on generation')
     await page.getByLabel('Payment received (INR)', { exact: true }).fill('10000.10')
     const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Payment receipt', exact: true }) }).last()
     assert.match(await section.innerText(), /Total payment\s+INR 30,000.30/)
@@ -235,12 +238,12 @@ test('separate Payments section downloads private branded receipts and rejects o
     await section.getByRole('status').filter({ hasText: 'Receipt ready' }).waitFor()
     const downloadPromise = page.waitForEvent('download')
     await page.getByRole('button', { name: 'Download payment receipt PDF', exact: true }).click()
-    assert.equal((await downloadPromise).suggestedFilename(), 'AVELOF-2026-1050.pdf')
-    assert.equal(await page.evaluate(() => localStorage.getItem('avelof:receipt-next-number:v1')), '1051')
+    assert.equal((await downloadPromise).suggestedFilename(), 'AVELOF-2026-1052.pdf')
+    assert.equal(await page.evaluate(() => localStorage.getItem('avelof:receipt-next-number:v1')), null)
     await page.getByLabel('Payment received (INR)', { exact: true }).fill('30001')
     await page.getByRole('button', { name: 'Generate payment receipt', exact: true }).click()
     await section.getByRole('alert').filter({ hasText: 'Received payment cannot exceed the total payment.' }).waitFor()
-    assert.deepEqual(writes, [])
+    assert.deepEqual(writes, [`${origin}/api/receipt-sequence`])
     page.once('dialog', dialog => dialog.accept())
     await page.goto(`${origin}/admin/panel/itineraries`)
     assert.equal(await page.getByRole('heading', { name: 'Payment receipt', exact: true }).count(), 0)
@@ -310,6 +313,7 @@ test('receipt screenshot stays private and direct sharing uses exact receipt and
     page.on('download', () => downloads++)
     page.on('request', request => { if (['POST', 'PUT', 'PATCH'].includes(request.method())) writes.push(request.url()) })
     await page.goto(`${origin}/admin/panel/payments`)
+    await page.getByLabel('Receipt date', { exact: true }).fill('2026-12-07')
     await page.getByLabel('Guest name', { exact: true }).fill('Share Guest')
     await page.getByLabel('Guest phone number', { exact: true }).fill('9876543210')
     await page.getByLabel('Trip / package', { exact: true }).fill('Kashmir trip')
@@ -322,11 +326,11 @@ test('receipt screenshot stays private and direct sharing uses exact receipt and
     await page.getByRole('button', { name: 'Generate payment receipt', exact: true }).click()
     await page.getByRole('button', { name: 'Share payment receipt PDF', exact: true }).click()
     await page.getByRole('status').filter({ hasText: 'Receipt exported' }).waitFor()
-    assert.deepEqual(await page.evaluate(() => globalThis.sharedPdfNames), ['AVELOF-2026-1050.pdf'])
+    assert.deepEqual(await page.evaluate(() => globalThis.sharedPdfNames), ['AVELOF-2026-1052.pdf'])
     assert.equal(downloads, 0)
     assert.ok(!await page.evaluate(() => JSON.stringify(localStorage).includes('data:image')))
     await page.getByRole('button', { name: 'New payment receipt', exact: true }).click()
-    assert.equal(await page.getByLabel('Receipt number', { exact: true }).inputValue(), 'AVELOF-2026-1051')
+    assert.equal(await page.getByLabel('Receipt number', { exact: true }).inputValue(), 'Assigned on generation')
     assert.equal(await page.getByRole('img', { name: 'Payment screenshot to include in receipt', exact: true }).count(), 0)
     await page.goto(`${origin}/admin/panel/itineraries`)
     await page.getByLabel('Guest name', { exact: true }).fill('Share Guest')
@@ -337,7 +341,53 @@ test('receipt screenshot stays private and direct sharing uses exact receipt and
     await page.getByRole('button', { name: 'Share itinerary PDF', exact: true }).click()
     assert.deepEqual(await page.evaluate(() => globalThis.sharedPdfNames), [filename])
     assert.equal(downloads, 0)
-    assert.deepEqual(writes, [])
+    assert.deepEqual(writes, [`${origin}/api/receipt-sequence`])
+  } finally { await browser.close() }
+})
+
+test('payment numbers survive cleared storage and new browser contexts, and reservation errors block PDF generation', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  let sequence = 1051
+  let failure = false
+  const reservations = []
+  try {
+    for (const year of [2026, 2026, 2027]) {
+      const page = await browser.newPage()
+      await setup(page)
+      await page.route('**/api/receipt-sequence', route => {
+        reservations.push({ method: route.request().method(), body: route.request().postData() })
+        return route.fulfill(failure
+          ? { status: 503, json: { error: 'Receipt numbering unavailable.' } }
+          : { json: { sequence: ++sequence } })
+      })
+      await page.goto(`${origin}/admin/panel/payments`)
+      await page.evaluate(() => {
+        localStorage.clear()
+        localStorage.setItem('avelof:receipt-next-number:v1', '1050')
+      })
+      await page.getByLabel('Receipt date', { exact: true }).fill(`${year}-12-07`)
+      await page.getByLabel('Guest name', { exact: true }).fill('Unique Receipt Guest')
+      await page.getByLabel('Guest phone number', { exact: true }).fill('9876543210')
+      await page.getByLabel('Trip / package', { exact: true }).fill('Kashmir trip')
+      await page.getByLabel('Total payment (INR)', { exact: true }).fill('30000')
+      failure = true
+      await page.getByRole('button', { name: 'Generate payment receipt', exact: true }).click()
+      await page.getByRole('alert').filter({ hasText: 'Receipt numbering unavailable.' }).waitFor()
+      assert.equal(await page.getByRole('button', { name: 'Download payment receipt PDF', exact: true }).count(), 0)
+      assert.equal(await page.getByLabel('Receipt number', { exact: true }).inputValue(), 'Assigned on generation')
+      failure = false
+      const number = `AVELOF-${year}-${sequence + 1}`
+      await page.getByRole('button', { name: 'Generate payment receipt', exact: true }).click()
+      await page.getByRole('status').filter({ hasText: `Receipt ready: ${number}.pdf` }).waitFor()
+      assert.equal(await page.getByLabel('Receipt number', { exact: true }).inputValue(), number)
+      page.once('dialog', dialog => dialog.accept())
+      await page.reload()
+      await page.getByLabel('Receipt number', { exact: true }).waitFor()
+      assert.equal(await page.getByLabel('Receipt number', { exact: true }).inputValue(), 'Assigned on generation')
+      await page.close()
+    }
+    assert.equal(sequence, 1054)
+    assert.deepEqual(reservations, Array.from({ length: 6 }, () => ({ method: 'POST', body: null })))
   } finally { await browser.close() }
 })
 

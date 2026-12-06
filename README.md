@@ -625,7 +625,8 @@ the PDF. Clearing or entering invalid numeric values blocks generation.
 Pending payment is calculated to the paisa; received amounts above the total
 are rejected. The requested advance percentage never counts as received money.
 Receipts are owner-entered records, not booking confirmations or tax invoices.
-No payment history or receipt data is uploaded or saved; download before leaving.
+No payment history, guest details or screenshots are uploaded or saved; only a
+shared numbering counter is stored server-side. Download before leaving.
 
 Payment totals are presented as blue (total), green (received) and orange
 (pending) cards in both the editor and PDF. An optional PNG/JPEG/WebP payment
@@ -633,11 +634,19 @@ screenshot (maximum 5 MB) is processed locally and placed beside the guest/payme
 details on page one, preserving the image's aspect ratio without cropping;
 it is never uploaded or saved in local storage. Generate the PDF first, then
 download or share it directly. The receipt number and filename match, e.g.
-`AVELOF-2026-1050.pdf`. A browser-local counter starts at 1050 and advances once
-for each successful generation, not for each download/share; cancelled sharing
-does not reuse a number. Tabs coordinate using Web Locks. Counter storage failures
-block generation. The counter is not a cross-device uniqueness guarantee:
-another browser/device or clearing browser data can repeat numbers.
+`AVELOF-2026-1052.pdf`. The owner-only `POST /api/receipt-sequence` endpoint
+atomically reserves the next number in D1 before building the PDF. Migration
+`0031_payment_receipt_sequence.sql` seeds the last issued number at 1051, preserving
+the previously issued 1050/1051; the first new number is 1052. Apply it using
+`npm run db:migrate:local` locally and `npm run db:migrate` for production before
+deploying. The counter is shared across tabs, browsers and devices, survives
+cleared browser storage, and does not reset when the receipt year changes.
+The draft shows "Assigned on generation" until reservation succeeds. Numbering
+failures block PDF generation with an explicit error; there is no local fallback.
+Failed requests or PDF generation can leave gaps, but reserved numbers are never
+reused. Downloads, shares and cancelled shares do not reserve another number.
+The endpoint receives no guest details, amounts or screenshots. Local verification
+does not migrate or deploy production.
 
 Both receipt and admin itinerary PDFs offer direct file sharing via the native
 device share sheet with the exact download filename. PDFs are prepared before the
