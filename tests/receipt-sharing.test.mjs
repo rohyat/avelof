@@ -1,22 +1,19 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFile } from 'node:fs/promises'
-import { nextReceiptSequence, receiptNumberFor, advanceReceiptSequence, receiptSequenceKey } from '../src/services/receiptSequence.ts'
+import { receiptNumberFor, receiptSequenceResultSchema } from '../src/services/receiptSequence.ts'
 import { pdfFile, sharePdf } from '../src/services/pdfSharing.ts'
 import { buildPaymentReceiptPdf } from '../src/services/paymentReceipt.ts'
 
-test('local numbering starts at 1050, persists increments and rejects corrupt or conflicting counters', () => {
-  const values = new Map()
-  const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) }
-  assert.equal(nextReceiptSequence(storage), 1050)
+test('receipt numbers retain the AVELOF prefix and validate server-issued sequences', () => {
   assert.equal(receiptNumberFor(2026, 1050), 'AVELOF-2026-1050')
-  advanceReceiptSequence(storage, 1050)
-  assert.equal(nextReceiptSequence(storage), 1051)
-  assert.throws(() => advanceReceiptSequence(storage, 1050), /another tab/)
-  for (const value of ['bad', '0', '1050.5', '9007199254740992']) {
-    values.set(receiptSequenceKey, value)
-    assert.throws(() => nextReceiptSequence(storage), /invalid/)
+  assert.equal(receiptNumberFor(2026, 1052), 'AVELOF-2026-1052')
+  assert.equal(receiptNumberFor(2027, 1053), 'AVELOF-2027-1053')
+  assert.deepEqual(receiptSequenceResultSchema.parse({ sequence: 1052 }), { sequence: 1052 })
+  for (const sequence of ['1052', 1051, 1052.5, Number.MAX_SAFE_INTEGER + 1, NaN]) {
+    assert.equal(receiptSequenceResultSchema.safeParse({ sequence }).success, false)
   }
+  for (const [year, sequence] of [[NaN, 1052], [2026, 1052.5], [2026, Number.MAX_SAFE_INTEGER + 1]]) assert.throws(() => receiptNumberFor(year, sequence))
 })
 test('file sharing uses the exact PDF filename, treats cancellation normally and surfaces unsupported/failing shares', async () => {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator')

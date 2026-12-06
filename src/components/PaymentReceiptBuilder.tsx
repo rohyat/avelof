@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Download, FileCheck2, ImagePlus, ReceiptText, Share2, ShieldCheck, Users, Wallet } from 'lucide-react'
 import { buildPaymentReceiptPdf, paymentReceiptFilename, paymentReceiptSchema, perPersonPricingSchema, receiptBalance, receiptTotalForPersons } from '../services/paymentReceipt'
-import { advanceReceiptSequence, nextReceiptSequence, receiptNumberFor } from '../services/receiptSequence'
+import { receiptNumberFor, receiptSequenceResultSchema } from '../services/receiptSequence'
+import { requestHotel } from '../services/hotelService'
 import { readReceiptScreenshot } from '../services/receiptScreenshot'
 import { canSharePdf, downloadPdf, pdfFile, sharePdf } from '../services/pdfSharing'
 
@@ -26,14 +27,7 @@ export default function PaymentReceiptBuilder() {
   const [screenshot, setScreenshot] = useState<string | undefined>()
   const [imageBusy, setImageBusy] = useState(false)
   const [generated, setGenerated] = useState<{ file: File; fingerprint: string; number: string; url: string } | null>(null)
-  const [counter, setCounter] = useState(() => {
-    try { return { value: nextReceiptSequence(localStorage), error: '' } }
-    catch (failure) {
-      console.error('Receipt numbering failed', failure)
-      return { value: 1050, error: failure instanceof Error ? failure.message : 'Could not read local receipt numbering.' }
-    }
-  })
-  const receiptNumber = receiptNumberFor(Number(receiptDate.slice(0, 4)), counter.value)
+  const receiptNumber = 'Assigned on generation'
   const pricing = perPersonPricingSchema.safeParse({ pricePerPerson: pricePerPerson.trim() ? Number(pricePerPerson) : NaN, persons: persons.trim() ? Number(persons) : NaN })
   const input = { guestName, guestPhone, title, total: pricingMode === 'per-person' ? pricing.success ? receiptTotalForPersons(pricing.data.pricePerPerson, pricing.data.persons) : NaN : total.trim() ? Number(total) : NaN, received: received.trim() ? Number(received) : NaN, receiptNumber, receiptDate, paymentMethod, transactionReference, screenshot,
     perPersonPricing: pricingMode === 'per-person' && pricing.success ? pricing.data : undefined }
@@ -55,17 +49,12 @@ export default function PaymentReceiptBuilder() {
     if (!validation.success) { setError(validation.error.issues[0]?.message ?? 'Check the receipt details.'); return }
     setBusy(true); setError('')
     try {
-      if (!navigator.locks) throw new Error('This browser cannot safely coordinate local receipt numbering. Use a current browser on HTTPS.')
-      await navigator.locks.request('avelof-receipt-number', async () => {
-        const sequence = nextReceiptSequence(localStorage)
-        const number = receiptNumberFor(Number(receiptDate.slice(0, 4)), sequence)
-        const pdf = await buildPaymentReceiptPdf({ ...validation.data, receiptNumber: number })
-        const file = pdfFile(pdf.output('blob'), paymentReceiptFilename(number))
-        advanceReceiptSequence(localStorage, sequence)
-        setCounter({ value: sequence + 1, error: '' })
-        setGenerated({ file, fingerprint, number, url: URL.createObjectURL(file) })
-        setDownloaded('')
-      })
+      const { sequence } = receiptSequenceResultSchema.parse(await requestHotel('/api/receipt-sequence', 'POST'))
+      const number = receiptNumberFor(Number(receiptDate.slice(0, 4)), sequence)
+      const pdf = await buildPaymentReceiptPdf({ ...validation.data, receiptNumber: number })
+      const file = pdfFile(pdf.output('blob'), paymentReceiptFilename(number))
+      setGenerated({ file, fingerprint, number, url: URL.createObjectURL(file) })
+      setDownloaded('')
     } catch (failure) {
       console.error('Payment receipt generation failed', failure)
       setError(failure instanceof Error ? failure.message : 'Could not generate the payment receipt. Please retry.')
@@ -94,18 +83,13 @@ export default function PaymentReceiptBuilder() {
     setGuestName(''); setGuestPhone(''); setTitle(''); setTotal(''); setReceived('0')
     setPricingMode('total'); setPricePerPerson(''); setPersons('2')
     setTransactionReference(''); setScreenshot(undefined); setGenerated(null); setDownloaded(''); setError('')
-    try { setCounter({ value: nextReceiptSequence(localStorage), error: '' }) }
-    catch (failure) {
-      console.error('Receipt numbering failed', failure)
-      setCounter(current => ({ ...current, error: failure instanceof Error ? failure.message : 'Could not read local receipt numbering.' }))
-    }
   }
 
   return <section className="payment-workspace" aria-labelledby="payment-receipt-title">
     <header className="payment-workspace-heading">
       <div className="payment-heading-icon"><ReceiptText size={28} /></div>
       <div><p className="eyebrow">PAYMENTS, MADE CLEAR</p><h2 id="payment-receipt-title">Payment receipt</h2><p>A polished record for every journey. Add your guest, record the payment and prepare a branded PDF.</p></div>
-      <span className="payment-private-badge"><ShieldCheck size={16} /> Browser-only &amp; private</span>
+      <span className="payment-private-badge"><ShieldCheck size={16} /> Guest details stay private</span>
     </header>
     <div className="payment-workspace-grid">
       <fieldset className="receipt-fields payment-form" disabled={busy || imageBusy}>
@@ -116,7 +100,7 @@ export default function PaymentReceiptBuilder() {
             <label>Guest name<input maxLength={60} autoComplete="off" placeholder="Guest's full name" value={guestName} onChange={event => setGuestName(event.target.value)} /></label>
             <label>Guest phone number<input type="tel" maxLength={25} autoComplete="off" placeholder="+91 98765 43210" value={guestPhone} onChange={event => setGuestPhone(event.target.value)} /></label>
             <label className="payment-full-width">Trip / package<input maxLength={80} placeholder="e.g. Kashmir family holiday" value={title} onChange={event => setTitle(event.target.value)} /></label>
-            <label>Receipt number<input readOnly value={current?.number ?? (counter.error ? '' : receiptNumber)} /></label>
+            <label>Receipt number<input readOnly value={current?.number ?? receiptNumber} /></label>
             <label>Receipt date<input type="date" value={receiptDate} onChange={event => setReceiptDate(event.target.value)} /></label>
           </div>
         </section>
@@ -147,7 +131,7 @@ export default function PaymentReceiptBuilder() {
         </section>
       </fieldset>
       <aside className="payment-overview" aria-label="Receipt overview">
-        <div className="payment-overview-heading"><FileCheck2 size={23} /><div><h3>Your receipt overview</h3><p>{current?.number ?? (counter.error ? 'Numbering unavailable' : receiptNumber)}</p></div><span>{current ? 'Ready' : 'Draft'}</span></div>
+        <div className="payment-overview-heading"><FileCheck2 size={23} /><div><h3>Your receipt overview</h3><p>{current?.number ?? receiptNumber}</p></div><span>{current ? 'Ready' : 'Draft'}</span></div>
         <div className="payment-guest-summary"><strong>{guestName || 'Guest name'}</strong><span>{title || 'Your trip / package'}</span><span>{guestPhone || 'Guest phone number'}</span></div>
         <div className="receipt-summary" aria-live="polite">
           <div className="receipt-total"><span>Total payment</span><strong>{amountsValid ? money(input.total) : 'Enter amount'}</strong></div>
@@ -157,7 +141,7 @@ export default function PaymentReceiptBuilder() {
         {amountsValid && input.total > 0 && <div className="payment-progress"><label htmlFor="payment-progress">Received {Math.round(input.received / input.total * 100)}% of total</label><progress id="payment-progress" value={input.received} max={input.total} /></div>}
         {screenshot && <div className="payment-evidence-preview"><span>Attached payment screenshot</span><img className="receipt-screenshot" src={screenshot} alt="Payment screenshot to include in receipt" /></div>}
         <div className="payment-export">
-          {(error || counter.error) && <p className="enquiry-error" role="alert">{error || counter.error}</p>}
+          {error && <p className="enquiry-error" role="alert">{error}</p>}
           {!current && <button type="button" className="button button-dark" disabled={busy || imageBusy} onClick={generate}><FileCheck2 size={18} />{busy ? 'Building receipt...' : 'Generate payment receipt'}</button>}
           {current && <>
             <p role="status">Receipt ready: {current.file.name}</p>
@@ -169,7 +153,7 @@ export default function PaymentReceiptBuilder() {
           {downloaded === fingerprint && <p role="status">Receipt exported. No payment history is stored.</p>}
           <button type="button" className="text-link" disabled={busy || imageBusy} onClick={startNew}>New payment receipt</button>
         </div>
-        <p className="payment-fine-print">An owner-entered payment record, not a booking confirmation or tax invoice. Receipt numbers advance on generation and stay in this browser; clearing browser data or using another device can repeat numbers.</p>
+        <p className="payment-fine-print">An owner-entered payment record, not a booking confirmation or tax invoice. Receipt numbers are reserved centrally on generation, across browsers and devices. Failed generation may skip a number; numbers are never reused. Guest details and screenshots stay in your browser.</p>
       </aside>
     </div>
   </section>
