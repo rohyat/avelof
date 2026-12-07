@@ -717,13 +717,19 @@ the independent breakfast/dinner checks; optional lunch remains separate and
 the cover's meal summary reflects all selected meals. Each checked item appears only
 under Included in the PDF, and every unchecked item appears only under Not
 included. The list covers private cab, pickup/drop, sightseeing, tolls, Shikara,
-separate Pahalgam ABC union cabs, bad-weather
-chain vehicles, Sonamarg-Zojila union cabs, Gondola tickets, optional activities
+separate Pahalgam ABC union cabs, Tangmarg-Gulmarg and Sonamarg chain
+vehicles, Sonamarg-Zojila union cabs, Gondola tickets, optional activities
 at each destination, one combined winter boots/jackets/sweaters option, lunch,
-and flights/travel insurance. Heating, Gulmarg/Tangmarg union transfers and
-personal expenses are not in the default list. Edit wording, remove items that do
+and flights/travel insurance. Heating and personal expenses are not in the
+default list. Edit wording, remove items that do
 not apply, or add custom items (up to 40 total). Unchecking accommodation or the
 private cab also updates the cover/hotel wording so it does not promise them.
+Selected activity rates are INR 2,500 per Pahalgam union cab, INR 3,000 per
+Tangmarg-Gulmarg or Sonamarg chain vehicle, INR 5,000 per Sonamarg-Zojila cab,
+and INR 700 per winter clothing set. Gondola Phase 1 is INR 800 and Phase 2 is
+INR 1,000 per ticket; selecting both adds INR 1,800 per person. Quantities are
+editable and multiply these rates. Gondola tickets initially follow the guest
+count until manually changed. Saved templates use the current activity rates.
 
 Stays default to a checked **Use package category** option: Deluxe hotel,
 Premium hotel or Luxury hotel (and the corresponding houseboat category).

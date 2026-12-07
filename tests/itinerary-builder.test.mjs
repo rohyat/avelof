@@ -439,8 +439,34 @@ test('Gondola counts all adults and children and legacy chain vehicles remain vi
   draft.packageItems = draft.packageItems.map(item => item.id === 'gondola'
     ? { ...item, included: true, quantity: 1, childOptions: item.childOptions.map(option => ({ ...option, selected: option.id === 'gondola-phase1' })) }
     : item.id === 'chain-vehicle' ? { ...item, included: true, pricePerUnit: undefined, quantity: 2 } : item)
-  assert.equal(getPackagePricing(draft).activityTotal, 9900)
-  assert.equal(getPackagePricing({ ...draft, numAdults: undefined }).activityTotal, 9900)
+  assert.equal(getPackagePricing(draft).activityTotal, 10000)
+  assert.equal(getPackagePricing({ ...draft, numAdults: undefined }).activityTotal, 10000)
+})
+
+test('activity rates and gondola phases multiply by their quantities', () => {
+  const draft = fresh()
+  draft.travellers = 2
+  for (const [id, rate] of [['pahalgam-union', 2500], ['chain-vehicle', 3000], ['sonamarg-chain', 3000], ['zojila-union', 5000], ['winter-clothing', 700]]) {
+    const item = draft.packageItems.find(value => value.id === id)
+    item.included = true
+    item.quantity = 3
+    item.pricePerUnit = 1
+    assert.equal(getPackagePricing(draft).activityTotal, rate * 3, id)
+    item.included = false
+  }
+  const gondola = draft.packageItems.find(item => item.id === 'gondola')
+  gondola.included = true
+  gondola.childOptions = gondola.childOptions.map(option => ({ ...option }))
+  gondola.childOptions[0].selected = true
+  assert.equal(getPackagePricing(draft).activityTotal, 1600)
+  gondola.childOptions[1].selected = true
+  assert.equal(getPackagePricing(draft).activityTotal, 3600)
+  gondola.childOptions[0].selected = false
+  assert.equal(getPackagePricing(draft).activityTotal, 2000)
+  gondola.quantity = 3
+  gondola.quantityManual = true
+  assert.equal(getPackagePricing(draft).activityTotal, 3000)
+  assert.ok(itineraryDraftSchema.safeParse(draft).success)
 })
 
 test('PDF retains chain vehicles, auto-counted Gondola tickets, payment highlight and non-clickable photos', async () => {
@@ -460,8 +486,9 @@ test('PDF retains chain vehicles, auto-counted Gondola tickets, payment highligh
     const pages = pdf.internal.pages.slice(1).map(page => page.join('\n'))
     assert.ok(pages[0].includes('20% ADVANCE') && pages[0].includes('80% AFTER THE TRIP'))
     const activityPage = pages.find(page => page.includes('SELECTED ACTIVITIES'))
-    assert.ok(activityPage.includes('Chain vehicle in Gulmarg') && activityPage.includes('Qty 2'))
+    assert.ok(activityPage.includes('Chain vehicles from Tangmarg to Gulmarg') && activityPage.includes('Qty 2'))
     assert.ok(activityPage.includes('Gulmarg Gondola tickets') && activityPage.includes('Qty 5'))
+    assert.ok(activityPage.includes('INR 10,000'))
     const images = Object.values(pdf.internal.collections.addImage_images)
     assert.ok(images.some(image => image.alias === hotels[0].image))
     assert.ok(images.some(image => image.alias === rentalCars[0].image))
@@ -653,7 +680,7 @@ test('hotel names default to tier categories and custom names never borrow unrel
 
 test('simplified checklist and meal dropdown remain synchronized without changing lunch or custom wording', () => {
   let draft = fresh()
-  assert.equal(draft.packageItems.length, 18)
+  assert.equal(draft.packageItems.length, 17)
   assert.equal(draft.packageItems[0].label, 'Hotel stays')
   assert.equal(draft.packageItems.filter(item => /boots|jackets|sweaters/i.test(item.label)).length, 1)
   for (const id of ['heating', 'gulmarg-union', 'personal', 'jackets', 'sweaters']) assert.equal(draft.packageItems.some(item => item.id === id), false)

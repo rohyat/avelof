@@ -39,6 +39,7 @@ const itineraryDraftObjectSchema = z.object({
     included: z.boolean(),
     pricePerUnit: z.number().min(0).optional(), // internal price, not shown to user
     quantity: z.number().int().min(0).max(100).optional().default(1), // for union cabs, gondola options, etc
+    quantityManual: z.boolean().optional(),
     childOptions: z.array(z.object({
       id: z.string().min(1).max(80),
       label: shortText,

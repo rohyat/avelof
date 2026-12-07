@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowDown, ArrowUp, Download, Plus, RefreshCw, Share2, Trash2 } from 'lucide-react'
 import { z } from 'zod'
 import { rentalCars } from '../data/catalog'
-import { getGuestDistribution, synchronizeActivityGuests } from '../data/itineraryBuilder'
+import { getGuestDistribution, gondolaPhasePrices, itineraryPackageItems, synchronizeActivityGuests } from '../data/itineraryBuilder'
 import { changeStayHotelTier, itineraryTierNames, stayHotelTier } from '../data/itineraryBuilder'
 import { destinationOptions } from '../data/destinationOptions'
 import { itineraryTerms } from '../data/itineraryTerms'
@@ -96,12 +96,12 @@ export default function ItineraryBuilderPage() {
   }
   function changeQuantity(id: string, value: string) {
     setQuantityInputs(current => ({ ...current, [id]: value }))
-    if (value.trim()) edit({ ...draft, packageItems: draft.packageItems.map(item => item.id === id ? { ...item, quantity: Number(value) } : item) })
+    if (value.trim()) edit({ ...draft, packageItems: draft.packageItems.map(item => item.id === id ? { ...item, quantity: Number(value), ...(id === 'gondola' ? { quantityManual: true } : {}) } : item) })
   }
   function normalizeQuantity(id: string) {
     if (quantityInputs[id] !== '') return
     setQuantityInputs(current => ({ ...current, [id]: '1' }))
-    edit({ ...draft, packageItems: draft.packageItems.map(item => item.id === id ? { ...item, quantity: 1 } : item) })
+    edit({ ...draft, packageItems: draft.packageItems.map(item => item.id === id ? { ...item, quantity: 1, ...(id === 'gondola' ? { quantityManual: true } : {}) } : item) })
   }
   function changeDay(index: number, patch: Partial<BuilderDay>) {
     edit(updateDayPlan(draft, index, patch))
@@ -134,6 +134,10 @@ export default function ItineraryBuilderPage() {
     openDraft(createItineraryDraft(draft.tier))
   }
   function openDraft(next: ItineraryDraft) {
+    if (!next.packageItems.some(item => item.id === 'sonamarg-chain') && next.packageItems.length < 40) {
+      const item = itineraryPackageItems.find(value => value.id === 'sonamarg-chain')!
+      next = { ...next, packageItems: [...next.packageItems, { ...item }] }
+    }
     next = synchronizeActivityGuests(next)
     setQuantityInputs({})
     setDraft(next); setDayCountInput(String(next.days.length)); setDownloadedFingerprint('')
@@ -302,22 +306,23 @@ export default function ItineraryBuilderPage() {
                 <label className="sr-only" htmlFor={`package-item-${item.id}`}>Edit item {index + 1} wording</label>
                 <input id={`package-item-${item.id}`} maxLength={160} value={item.label} onChange={event => edit({ ...draft, packageItems: draft.packageItems.map(value => value.id === item.id ? { ...value, label: event.target.value } : value) })} />
                 <span>{item.included ? 'Included' : 'Excluded'}</span>
-                {item.included && (item.id === 'pahalgam-union' || item.id === 'zojila-union' || item.id === 'chain-vehicle') && <div className="itinerary-quantity-control">
-                  <label htmlFor={`qty-${item.id}`}>How many {item.id === 'pahalgam-union' || item.id === 'zojila-union' || item.id === 'chain-vehicle' ? 'cabs' : 'cabs'} needed:</label>
+                {item.included && ['pahalgam-union', 'zojila-union', 'chain-vehicle', 'sonamarg-chain', 'winter-clothing'].includes(item.id) && <div className="itinerary-quantity-control">
+                  <label htmlFor={`qty-${item.id}`}>{item.id === 'winter-clothing' ? 'Number of clothing sets' : 'Number of vehicles'}</label>
                   <input type="number" id={`qty-${item.id}`} min={1} max={100} value={quantityInputs[item.id] ?? String(item.quantity ?? 1)} onChange={event => changeQuantity(item.id, event.target.value)} onBlur={() => normalizeQuantity(item.id)} />
+                  <span>INR {item.pricePerUnit?.toLocaleString('en-IN')} {item.id === 'winter-clothing' ? 'per set' : 'per vehicle'}</span>
                 </div>}
                 {item.included && item.id === 'gondola' && item.childOptions && <div className="itinerary-gondola-options">
                   <label className="itinerary-checkbox">
                     <input type="checkbox" checked={item.childOptions.find(o => o.id === 'gondola-phase1')?.selected ?? false} onChange={event => edit({ ...draft, packageItems: draft.packageItems.map(value => value.id === item.id && value.childOptions ? { ...value, childOptions: value.childOptions.map(opt => opt.id === 'gondola-phase1' ? { ...opt, selected: event.target.checked } : opt) } : value) })} />
-                    Phase 1 only
+                    Phase 1 (INR {gondolaPhasePrices.phase1.toLocaleString('en-IN')} per person)
                   </label>
                   <label className="itinerary-checkbox">
-                    <input type="checkbox" checked={item.childOptions.find(o => o.id === 'gondola-phase2')?.selected ?? false} onChange={event => edit({ ...draft, packageItems: draft.packageItems.map(value => value.id === item.id && value.childOptions ? { ...value, childOptions: value.childOptions.map(opt => opt.id === 'gondola-phase2' ? { ...opt, selected: event.target.checked } : opt.id === 'gondola-phase1' && event.target.checked ? { ...opt, selected: true } : opt) } : value) })} />
-                    Phase 2 (includes Phase 1)
+                    <input type="checkbox" checked={item.childOptions.find(o => o.id === 'gondola-phase2')?.selected ?? false} onChange={event => edit({ ...draft, packageItems: draft.packageItems.map(value => value.id === item.id && value.childOptions ? { ...value, childOptions: value.childOptions.map(opt => opt.id === 'gondola-phase2' ? { ...opt, selected: event.target.checked } : opt) } : value) })} />
+                    Phase 2 (INR {gondolaPhasePrices.phase2.toLocaleString('en-IN')} per person)
                   </label>
                   <div className="itinerary-quantity-control">
                     <label htmlFor={`qty-${item.id}`}>Number of Gondola guests</label>
-                    <input type="number" id={`qty-${item.id}`} value={getGuestDistribution(draft).total} readOnly />
+                    <input type="number" id={`qty-${item.id}`} min={1} max={100} value={quantityInputs[item.id] ?? String(item.quantity ?? getGuestDistribution(draft).total)} onChange={event => changeQuantity(item.id, event.target.value)} onBlur={() => normalizeQuantity(item.id)} />
                   </div>
                 </div>}
                 <button type="button" className="button button-outline" aria-label={`Remove item ${index + 1}`} disabled={draft.packageItems.length <= 1} onClick={() => edit({ ...draft, packageItems: draft.packageItems.filter(value => value.id !== item.id) })}><Trash2 size={16} /></button>

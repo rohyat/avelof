@@ -11,6 +11,7 @@ export const itineraryTips = [
   { title: 'Winter essentials', detail: 'Pack sweaters, warm jackets, gloves and sturdy shoes with good grip.' },
   { title: 'Documents', detail: 'Carry a valid government-issued photo ID for each guest and your travel confirmations.' },
 ]
+export const gondolaPhasePrices = { phase1: 800, phase2: 1000 }
 export const itineraryPackageItems = [
   { id: 'accommodation', label: 'Hotel stays', included: true, quantity: 1 },
   { id: 'breakfast', label: 'Breakfast', included: true, quantity: 1 },
@@ -20,15 +21,16 @@ export const itineraryPackageItems = [
   { id: 'sightseeing', label: 'Transfers and sightseeing as per itinerary', included: true, quantity: 1 },
   { id: 'tolls', label: 'Toll taxes', included: true, quantity: 1 },
   { id: 'shikara', label: 'Complementary one-hour Shikara ride', included: true, quantity: 1 },
-  { id: 'pahalgam-union', label: 'Pahalgam union cabs for Aru Valley, Betaab Valley and Chandanwari', included: false, pricePerUnit: 2700, quantity: 1 },
-  { id: 'chain-vehicle', label: 'Chain vehicle in Gulmarg during bad weather', included: false, pricePerUnit: 2700, quantity: 1 },
+  { id: 'pahalgam-union', label: 'Pahalgam union cabs for Aru Valley, Betaab Valley and Chandanwari', included: false, pricePerUnit: 2500, quantity: 1 },
+  { id: 'chain-vehicle', label: 'Chain vehicles from Tangmarg to Gulmarg', included: false, pricePerUnit: 3000, quantity: 1 },
+  { id: 'sonamarg-chain', label: 'Chain vehicles in Sonamarg', included: false, pricePerUnit: 3000, quantity: 1 },
   { id: 'zojila-union', label: 'Sonamarg union cabs for Zojila Pass', included: false, pricePerUnit: 5000, quantity: 1 },
-  { id: 'gondola', label: 'Gulmarg Gondola tickets', included: false, pricePerUnit: 900, quantity: 1, childOptions: [
-    { id: 'gondola-phase1', label: 'Phase 1', price: 900, selected: false },
-    { id: 'gondola-phase2', label: 'Phase 2 (includes Phase 1)', price: 1000, selected: false },
+  { id: 'gondola', label: 'Gulmarg Gondola tickets', included: false, pricePerUnit: gondolaPhasePrices.phase1, quantity: 1, childOptions: [
+    { id: 'gondola-phase1', label: 'Phase 1', price: gondolaPhasePrices.phase1, selected: false },
+    { id: 'gondola-phase2', label: 'Phase 2', price: gondolaPhasePrices.phase2, selected: false },
   ] },
   { id: 'optional-activities', label: 'Optional activities in Sonamarg, Gulmarg and Pahalgam', included: false, quantity: 1 },
-  { id: 'winter-clothing', label: 'Winter boots, jackets and sweaters', included: false, quantity: 1 },
+  { id: 'winter-clothing', label: 'Winter boots, jackets and sweaters', included: false, pricePerUnit: 700, quantity: 1 },
   { id: 'lunch', label: 'Lunch', included: false, quantity: 1 },
   { id: 'flights', label: 'Flights and travel insurance', included: false, quantity: 1 },
 ]
@@ -63,8 +65,9 @@ export function synchronizeActivityGuests(draft: ItineraryDraft): ItineraryDraft
       const defaults = itineraryPackageItems.find(value => value.id === item.id)
       return {
         ...item,
-        ...(defaults?.pricePerUnit !== undefined && item.pricePerUnit === undefined ? { pricePerUnit: defaults.pricePerUnit } : {}),
-        ...(item.id === 'gondola' ? { quantity, childOptions: item.childOptions ?? itineraryPackageItems.find(value => value.id === 'gondola')!.childOptions } : {}),
+        ...(defaults?.pricePerUnit !== undefined ? { pricePerUnit: defaults.pricePerUnit } : {}),
+        ...(item.id === 'chain-vehicle' && item.label === 'Chain vehicle in Gulmarg during bad weather' ? { label: defaults!.label } : {}),
+        ...(item.id === 'gondola' ? { quantity: item.quantityManual ? item.quantity : quantity, childOptions: item.childOptions ?? itineraryPackageItems.find(value => value.id === 'gondola')!.childOptions } : {}),
       }
     }),
   }
@@ -78,7 +81,7 @@ export function calculateActivityPrice(item: ItineraryDraft['packageItems'][numb
     const selectedPhase1 = item.childOptions.find(opt => opt.id === 'gondola-phase1')?.selected
     if (!selectedPhase1 && !selectedPhase2) return 0
     
-    const phasePrice = selectedPhase2 ? 1000 : 900 // Phase 2 price (1000) or Phase 1 price (900)
+    const phasePrice = (selectedPhase1 ? gondolaPhasePrices.phase1 : 0) + (selectedPhase2 ? gondolaPhasePrices.phase2 : 0)
     const quantity = item.quantity ?? 1
     return phasePrice * quantity // Multiply by quantity for multiple tickets
   }
@@ -94,7 +97,8 @@ export function formatActivityDisplay(item: ItineraryDraft['packageItems'][numbe
   if (item.id === 'gondola' && item.childOptions && item.included) {
     const selectedPhase2 = item.childOptions.find(opt => opt.id === 'gondola-phase2')?.selected
     const selectedPhase1 = item.childOptions.find(opt => opt.id === 'gondola-phase1')?.selected
-    if (selectedPhase2) return { label: 'Phase 1 & 2' }
+    if (selectedPhase1 && selectedPhase2) return { label: 'Phase 1 & 2' }
+    if (selectedPhase2) return { label: 'Phase 2 only' }
     if (selectedPhase1) return { label: 'Phase 1 only' }
     return { label: item.label }
   }
@@ -201,7 +205,7 @@ export function getActivityLabels(draft: ItineraryDraft): string[] {
         const selectedPhase2 = item.childOptions.find(opt => opt.id === 'gondola-phase2')?.selected
         const selectedPhase1 = item.childOptions.find(opt => opt.id === 'gondola-phase1')?.selected
         if (!selectedPhase1 && !selectedPhase2) return null
-        const phase = selectedPhase2 ? 'Phase 2' : 'Phase 1'
+        const phase = selectedPhase1 && selectedPhase2 ? 'Phase 1 & 2' : selectedPhase2 ? 'Phase 2' : 'Phase 1'
         const quantity = item.quantity ?? 1
         return `${item.label} (${phase}, Qty ${quantity})`
       }
