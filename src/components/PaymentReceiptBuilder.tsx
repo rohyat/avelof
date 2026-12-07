@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Download, FileCheck2, ImagePlus, ReceiptText, Share2, ShieldCheck, Users, Wallet } from 'lucide-react'
 import { buildPaymentReceiptPdf, paymentReceiptFilename, paymentReceiptSchema, perPersonPricingSchema, receiptBalance, receiptTotalForPersons } from '../services/paymentReceipt'
 import { receiptNumberFor, receiptSequenceResultSchema } from '../services/receiptSequence'
@@ -27,6 +27,8 @@ export default function PaymentReceiptBuilder() {
   const [screenshot, setScreenshot] = useState<string | undefined>()
   const [imageBusy, setImageBusy] = useState(false)
   const [generated, setGenerated] = useState<{ file: File; fingerprint: string; number: string; url: string } | null>(null)
+  const [nextSequence, setNextSequence] = useState<number | null>(null)
+  const previewRequest = useRef(0)
   const receiptNumber = 'Assigned on generation'
   const pricing = perPersonPricingSchema.safeParse({ pricePerPerson: pricePerPerson.trim() ? Number(pricePerPerson) : NaN, persons: persons.trim() ? Number(persons) : NaN })
   const input = { guestName, guestPhone, title, total: pricingMode === 'per-person' ? pricing.success ? receiptTotalForPersons(pricing.data.pricePerPerson, pricing.data.persons) : NaN : total.trim() ? Number(total) : NaN, received: received.trim() ? Number(received) : NaN, receiptNumber, receiptDate, paymentMethod, transactionReference, screenshot,
@@ -37,6 +39,24 @@ export default function PaymentReceiptBuilder() {
   const current = generated?.fingerprint === fingerprint ? generated : null
   const amountsValid = Number.isFinite(input.total) && input.total >= 0 && Number.isFinite(input.received) && input.received >= 0 && input.received <= input.total
   const money = (value: number) => `INR ${value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  async function refreshNext() {
+    const request = ++previewRequest.current
+    try {
+      const { sequence } = receiptSequenceResultSchema.parse(await requestHotel('/api/receipt-sequence'))
+      if (request === previewRequest.current) setNextSequence(sequence)
+    } catch (failure) {
+      if (request === previewRequest.current) setNextSequence(null)
+      console.error('Receipt number preview failed', failure)
+    }
+  }
+  useEffect(() => {
+    const requests = previewRequest
+    let active = true
+    const refresh = () => { if (active) void refreshNext() }
+    queueMicrotask(refresh)
+    window.addEventListener('focus', refresh)
+    return () => { active = false; requests.current++; window.removeEventListener('focus', refresh) }
+  }, [])
   useEffect(() => () => { if (generated) URL.revokeObjectURL(generated.url) }, [generated])
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => { if (dirty) event.preventDefault() }
@@ -50,6 +70,8 @@ export default function PaymentReceiptBuilder() {
     setBusy(true); setError('')
     try {
       const { sequence } = receiptSequenceResultSchema.parse(await requestHotel('/api/receipt-sequence', 'POST'))
+      previewRequest.current++
+      setNextSequence(sequence < Number.MAX_SAFE_INTEGER ? sequence + 1 : null)
       const number = receiptNumberFor(Number(receiptDate.slice(0, 4)), sequence)
       const pdf = await buildPaymentReceiptPdf({ ...validation.data, receiptNumber: number })
       const file = pdfFile(pdf.output('blob'), paymentReceiptFilename(number))
@@ -83,6 +105,7 @@ export default function PaymentReceiptBuilder() {
     setGuestName(''); setGuestPhone(''); setTitle(''); setTotal(''); setReceived('0')
     setPricingMode('total'); setPricePerPerson(''); setPersons('2')
     setTransactionReference(''); setScreenshot(undefined); setGenerated(null); setDownloaded(''); setError('')
+    void refreshNext()
   }
 
   return <section className="payment-workspace" aria-labelledby="payment-receipt-title">
@@ -100,7 +123,7 @@ export default function PaymentReceiptBuilder() {
             <label>Guest name<input maxLength={60} autoComplete="off" placeholder="Guest's full name" value={guestName} onChange={event => setGuestName(event.target.value)} /></label>
             <label>Guest phone number<input type="tel" maxLength={25} autoComplete="off" placeholder="+91 98765 43210" value={guestPhone} onChange={event => setGuestPhone(event.target.value)} /></label>
             <label className="payment-full-width">Trip / package<input maxLength={80} placeholder="e.g. Kashmir family holiday" value={title} onChange={event => setTitle(event.target.value)} /></label>
-            <label>Receipt number<input readOnly value={current?.number ?? receiptNumber} /></label>
+            <label>Receipt number<input aria-label="Receipt number" readOnly value={current?.number ?? (nextSequence && /^\d{4}-/.test(receiptDate) ? receiptNumberFor(Number(receiptDate.slice(0, 4)), nextSequence) : 'Assigned on generation')} /><small>Next available number; assigned when generated.</small></label>
             <label>Receipt date<input type="date" value={receiptDate} onChange={event => setReceiptDate(event.target.value)} /></label>
           </div>
         </section>

@@ -641,7 +641,8 @@ the previously issued 1050/1051; the first new number is 1052. Apply it using
 `npm run db:migrate:local` locally and `npm run db:migrate` for production before
 deploying. The counter is shared across tabs, browsers and devices, survives
 cleared browser storage, and does not reset when the receipt year changes.
-The draft shows "Assigned on generation" until reservation succeeds. Numbering
+The draft previews the next available number via an owner-only read; another device
+may reserve it first, so the final number is assigned when generated. Numbering
 failures block PDF generation with an explicit error; there is no local fallback.
 Failed requests or PDF generation can leave gaps, but reserved numbers are never
 reused. Downloads, shares and cancelled shares do not reserve another number.
