@@ -64,10 +64,21 @@ test('unauthorized, cross-origin and unsupported requests cannot consume numbers
       [{ origin: 'https://other.test' }, 403],
       [{ origin: '' }, 403],
       [{ site: 'cross-site' }, 403],
-      [{ method: 'GET' }, 405],
+      [{ method: 'GET', anonymous: true }, 401],
       [{ method: 'DELETE' }, 405],
     ]) assert.equal((await reserve(owner, options)).status, status)
     assert.deepEqual(await (await reserve(owner)).json(), { sequence: 1052 })
+  } finally { DB.sqlite.close() }
+})
+
+test('reading the next number does not reserve it', async () => {
+  const DB = new ReceiptDatabase()
+  try {
+    const owner = await ownerEnv(DB)
+    assert.deepEqual(await (await reserve(owner, { method: 'GET' })).json(), { sequence: 1052 })
+    assert.deepEqual(await (await reserve(owner, { method: 'GET' })).json(), { sequence: 1052 })
+    assert.deepEqual(await (await reserve(owner)).json(), { sequence: 1052 })
+    assert.deepEqual(await (await reserve(owner, { method: 'GET' })).json(), { sequence: 1053 })
   } finally { DB.sqlite.close() }
 })
 

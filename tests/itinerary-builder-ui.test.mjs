@@ -17,7 +17,7 @@ const hotels = [
 ]
 async function setup(page, authorized = true) {
   let receiptSequence = 1051
-  await page.route('**/api/receipt-sequence', route => route.fulfill({ json: { sequence: ++receiptSequence } }))
+  await page.route('**/api/receipt-sequence', route => route.fulfill({ json: { sequence: route.request().method() === 'POST' ? ++receiptSequence : receiptSequence + 1 } }))
   await page.route('**/api/pricing*', route => route.fulfill({ json: { discountPercent: 23, version: 1 } }))
   await page.route('**/api/hotels*', route => route.fulfill({ json: {
     hotels: new URL(route.request().url()).searchParams.get('region') === 'Jammu' ? [] : hotels,
@@ -144,7 +144,9 @@ test('separate Payments section downloads private branded receipts and rejects o
     await page.getByLabel('Guest phone number', { exact: true }).fill('+91 9876543210')
     await page.getByLabel('Trip / package', { exact: true }).fill('Kashmir holiday')
     await page.getByLabel('Total payment (INR)', { exact: true }).fill('30000.30')
-    assert.equal(await page.getByLabel('Receipt number', { exact: true }).inputValue(), 'Assigned on generation')
+    await page.getByLabel('Receipt number', { exact: true }).waitFor()
+    await page.waitForFunction(() => document.querySelector('input[readonly]')?.value.includes('1052'))
+    assert.equal(await page.getByLabel('Receipt number', { exact: true }).inputValue(), 'AVELOF-2026-1052')
     await page.getByLabel('Payment received (INR)', { exact: true }).fill('10000.10')
     const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Payment receipt', exact: true }) }).last()
     assert.match(await section.innerText(), /Total payment\s+INR 30,000.30/)
@@ -271,6 +273,7 @@ test('payment numbers survive cleared storage and new browser contexts, and rese
       const page = await browser.newPage()
       await setup(page)
       await page.route('**/api/receipt-sequence', route => {
+        if (route.request().method() === 'GET') return route.fulfill({ json: { sequence: sequence + 1 } })
         reservations.push({ method: route.request().method(), body: route.request().postData() })
         return route.fulfill(failure
           ? { status: 503, json: { error: 'Receipt numbering unavailable.' } }
@@ -290,7 +293,7 @@ test('payment numbers survive cleared storage and new browser contexts, and rese
       await page.getByRole('button', { name: 'Generate payment receipt', exact: true }).click()
       await page.getByRole('alert').filter({ hasText: 'Receipt numbering unavailable.' }).waitFor()
       assert.equal(await page.getByRole('button', { name: 'Download payment receipt PDF', exact: true }).count(), 0)
-      assert.equal(await page.getByLabel('Receipt number', { exact: true }).inputValue(), 'Assigned on generation')
+      assert.equal(await page.getByLabel('Receipt number', { exact: true }).inputValue(), `AVELOF-${year}-${sequence + 1}`)
       failure = false
       const number = `AVELOF-${year}-${sequence + 1}`
       await page.getByRole('button', { name: 'Generate payment receipt', exact: true }).click()
@@ -299,7 +302,7 @@ test('payment numbers survive cleared storage and new browser contexts, and rese
       page.once('dialog', dialog => dialog.accept())
       await page.reload()
       await page.getByLabel('Receipt number', { exact: true }).waitFor()
-      assert.equal(await page.getByLabel('Receipt number', { exact: true }).inputValue(), 'Assigned on generation')
+      await page.waitForFunction(expected => [...document.querySelectorAll('input[readonly]')].some(input => input.value === expected), `AVELOF-${new Date().getFullYear()}-${sequence + 1}`)
       await page.close()
     }
     assert.equal(sequence, 1054)
