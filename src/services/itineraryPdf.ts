@@ -186,8 +186,8 @@ export async function buildBrandedItineraryPdf(data: ItineraryPdfData) {
   const drawWatermark = () => {
     pdf.setTextColor(243, 246, 242)
     pdf.setFont('helvetica', 'bold')
-    pdf.setFontSize(34)
-    pdf.text(business.name, pageWidth / 2, pageHeight / 2, { align: 'center', angle: -32 })
+    pdf.setFontSize(46)
+    pdf.text('www.avelof.in', pageWidth / 2, pageHeight / 2, { align: 'center', angle: 32 })
   }
 
   const startContentPage = () => {
@@ -434,7 +434,6 @@ export async function buildBrandedItineraryPdf(data: ItineraryPdfData) {
   paragraph(`Availability, final pricing, route access and included services are confirmed with AVELOF before booking. ${planningNote}`)
 
   pdf.addPage()
-  drawWatermark()
   drawHeader()
   pdf.setFillColor(...pale)
   pdf.roundedRect(margin, 77, pageWidth - margin * 2, 115, 8, 8, 'F')

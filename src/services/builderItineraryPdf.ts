@@ -477,6 +477,15 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   const pageCount = pdf.getNumberOfPages()
   for (let n = 1; n <= pageCount; n++) {
     pdf.setPage(n)
+    if (n > 1 && n < pageCount) {
+      pdf.saveGraphicsState()
+      pdf.setGState(pdf.GState({ opacity: 0.09 }))
+      pdf.setTextColor(forest[0], forest[1], forest[2])
+      pdf.setFont('helvetica', 'bold')
+      pdf.setFontSize(46)
+      pdf.text('www.avelof.in', 105, 148.5, { align: 'center', angle: 32 })
+      pdf.restoreGraphicsState()
+    }
     const color = n === pageCount ? white : muted
     rule(14, 274, 182, n === pageCount ? gold : pale)
     text(itineraryContact.name, 22, 280, { size: 7, bold: true, color })
