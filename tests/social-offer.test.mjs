@@ -5,7 +5,7 @@ import { business } from '../src/config.ts'
 
 const origin = process.env.AVELOF_HOTEL_TEST_URL || 'http://127.0.0.1:8792'
 
-test('extra 3% offer shows plain text with direct Instagram and Facebook links and no popup', async () => {
+test('social links remain available without an expired follow discount', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   const page = await browser.newPage()
   await page.route('**/api/pricing', (route) => route.fulfill({ json: { discountPercent: 23, version: 1 } }))
@@ -16,8 +16,8 @@ test('extra 3% offer shows plain text with direct Instagram and Facebook links a
       await page.setViewportSize({ width, height: 900 })
       await page.goto(`${origin}/tour-packages`)
       const offer = page.locator('.offer-social')
-      assert.match(await offer.textContent(), /Get extra 3% offFollow us on .*Instagram.*Facebook/)
-      assert.doesNotMatch(await offer.textContent(), /4%/)
+      assert.match(await offer.textContent(), /Stay connectedFollow us on .*Instagram.*Facebook/)
+      assert.doesNotMatch(await offer.textContent(), /3%|4%/)
       assert.equal(await offer.locator('details, summary, button').count(), 0, 'Offer has no expandable popup')
       assert.equal(await offer.locator('.offer-social-title').evaluate((element) => element.closest('a, button')), null, 'Offer title is not clickable')
       assert.equal(await offer.locator('.offer-social-icon').count(), 2)

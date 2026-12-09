@@ -121,7 +121,7 @@ export default function OfferBanner() {
     } as CSSProperties}><Snowflake size={12} strokeWidth={1.5} /></span>)}</div>
     <div className="offer-banner-heading"><div className="offer-heading-line"><Snowflake className="offer-winter-icon" size={28} aria-hidden="true" /><strong>Winter offers are live</strong></div><span className="offer-heading-subtitle">Flat {pricing.settings.discountPercent}% off on hotels and packages · 30% off on cabs</span><span className="offer-heading-subtitle">{hotelPackagePriceInclusions}</span>
       <div className="offer-social">
-        <span className="offer-social-title">Get extra 3% off</span>
+        <span className="offer-social-title">Stay connected</span>
         <span className="offer-social-follow">Follow us on <a href={business.instagram} target="_blank" rel="noopener noreferrer"><SocialIcon platform="instagram" /> Instagram<span className="sr-only"> (opens in a new tab)</span></a> + <a href={business.facebook} target="_blank" rel="noopener noreferrer"><SocialIcon platform="facebook" /> Facebook<span className="sr-only"> (opens in a new tab)</span></a></span>
       </div>
     </div>

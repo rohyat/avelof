@@ -511,15 +511,12 @@ do not currently affect ranking; admin ordering remains newest-first.
 The theme preference has no expiry in local storage and is retained between visits
 until changed or browser site data is cleared.
 
-The winter-offer banner includes “Get extra 3% off” for tour packages, with a
-visible “Follow us on Instagram + Facebook” prompt and both platform icons. Its
-mobile/small-tablet layout (up to 800px) places the centred social offer below the
+The winter-offer banner includes a “Follow us on Instagram + Facebook” prompt and
+both platform icons, without a follow-related discount. Its mobile/small-tablet
+layout (up to 800px) places the centred social links below the
 offer carousel and dots, with the heading and price-inclusion lines above.
-The large-screen layout keeps the social offer alongside the carousel. Its
-expandable panel links to the Instagram and Facebook pages in `src/config.ts`.
-Customers must follow both; AVELOF manually verifies eligibility and confirms the
-extra discount in the final quote. This promotion does not automatically change
-catalog prices, estimates, saved enquiries or PDF prices.
+The large-screen layout keeps the social links alongside the carousel. The links
+use the Instagram and Facebook pages in `src/config.ts`.
 
 The package comparison dialog keeps only a short travel-date/availability and
 enquiry notice above the feature comparison, without introductory paragraphs.
@@ -749,7 +746,7 @@ Optional property-name labels and category placeholders follow the selected
 Hotel/Houseboat type and overnight location.
 
 The final PDF contact page has phone, email, website and Instagram icons with
-clickable links, plus an Instagram QR code and the extra 3% off follow offer.
+clickable links, plus an Instagram QR code without a follow-related discount.
 The QR is generated locally from the configured business Instagram URL, with
 no third-party QR service or guest-data upload.
 Every PDF page footer includes clickable phone, email, website and Instagram

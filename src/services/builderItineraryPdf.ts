@@ -235,14 +235,16 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     }
     const photoX = cardOnPage === 1 ? 14 : 121
     const textX = cardOnPage === 1 ? 95 : 19
+    const photoHeight = Math.min(48, cardHeight)
+    const photoY = y + (cardHeight - photoHeight) / 2
     box(14, y, 182, cardHeight, white)
-    image(day.image, photoX, y, 75, cardHeight)
+    image(day.image, photoX, photoY, 75, photoHeight)
     if (['Jammu', 'Katra', 'Patnitop', 'Shiv Khori'].includes(day.destination)) {
-      box(photoX, y + cardHeight - 7, 75, 7, deep)
-      text('ILLUSTRATIVE KASHMIR SCENERY', photoX + 3, y + cardHeight - 2.3, { size: 6, bold: true, color: white })
+      box(photoX, photoY + photoHeight - 7, 75, 7, deep)
+      text('ILLUSTRATIVE KASHMIR SCENERY', photoX + 3, photoY + photoHeight - 2.3, { size: 6, bold: true, color: white })
     }
-    box(photoX + 4, y + 4, 16, 13, deep)
-    text(String(index + 1).padStart(2, '0'), photoX + 12, y + 13, { size: 17, serif: true, color: white, align: 'center' })
+    box(photoX + 4, photoY + 4, 16, 13, deep)
+    text(String(index + 1).padStart(2, '0'), photoX + 12, photoY + 13, { size: 17, serif: true, color: white, align: 'center' })
     text(`DAY ${String(index + 1).padStart(2, '0')} / ${day.dayType.toUpperCase()} DAY`, textX, y + 6, { size: 8, bold: true, color: gold })
     let cursor = y + 14
     cursor += text(day.title, textX, cursor, { size: 16, serif: true, color: forest, width: 95 }) + 2
@@ -546,8 +548,8 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     link(contact.label, contact.url, x + 9, y, 70, white, 10.5)
   })
   box(14, 225, 182, 38, forest, 2)
-  text('A LITTLE EXTRA FOR YOUR JOURNEY', 20, 233, { size: 7.5, bold: true, color: yellow })
-  text('Follow us. Get extra 3% off.', 20, 244, { size: 19, serif: true, color: white })
+  text('STAY CONNECTED', 20, 233, { size: 7.5, bold: true, color: yellow })
+  text('Follow our journey.', 20, 244, { size: 19, serif: true, color: white })
   link(`Instagram: ${business.instagramHandle}`, business.instagram, 20, 254, 118, yellow, 10)
   text('SCAN TO FOLLOW', 173, 223, { size: 7, bold: true, color: yellow, align: 'center' })
   drawQr(business.instagram, 156, 227, 34)
