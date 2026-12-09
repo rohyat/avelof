@@ -586,6 +586,27 @@ layouts, content, responsive sizing and booking selections against port 8791
 
 ### Private admin itinerary builder
 
+Each custom itinerary includes a payment-details page immediately before the final
+thank-you page. The admin-only `/api/itinerary-payment` endpoint reads the
+`ITINERARY_PAYMENT_DETAILS` Cloudflare Pages secret (a JSON object with string
+fields `accountName`, `bankName`, `accountNumber`, `ifsc`, and `upiId`).
+In Cloudflare, open the Pages project, select **Settings > Variables and Secrets**,
+and add a secret named `ITINERARY_PAYMENT_DETAILS` in the relevant environment.
+Its value must be a JSON object with string values in this shape (replace every
+placeholder privately in Cloudflare; do not commit or share the real values):
+
+```json
+{"accountName":"ACCOUNT HOLDER","bankName":"HDFC","accountNumber":"ACCOUNT NUMBER","ifsc":"IFSC CODE","upiId":"UPI ID"}
+```
+
+Use the uppercase IFSC code and digits only for the account number. Configure
+production and preview separately if both are needed. Redeploy after changing
+the secret. If it is missing or invalid, the admin builder cannot create a PDF
+and displays an error. The endpoint sends private no-store responses to signed-in
+admins; the generated PDF contains the full details and a UPI QR code without a
+pre-filled amount, so anyone receiving it can read and share them. Verify the
+recipient in a UPI app before use. Payment is not a booking confirmation.
+
 The separate **Payments** owner section (`/admin/panel/payments`) generates a
 branded downloadable payment receipt with AVELOF business/contact details,
 guest name and phone number, trip/package title, agreed total, receipt number

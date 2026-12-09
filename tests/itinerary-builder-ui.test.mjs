@@ -16,6 +16,7 @@ const hotels = [
   property('00000000-0000-4000-8000-000000000002', 'Sonamarg Deluxe Stay', 'Deluxe'),
 ]
 async function setup(page, authorized = true) {
+  await page.route('**/api/itinerary-payment', route => route.fulfill({ json: { accountName: 'Test Owner', bankName: 'Test Bank', accountNumber: '123456789012', ifsc: 'TEST0123456', upiId: 'test@example' } }))
   await page.route('**/api/pricing*', route => route.fulfill({ json: { discountPercent: 23, version: 1 } }))
   await page.route('**/api/hotels*', route => route.fulfill({ json: {
     hotels: new URL(route.request().url()).searchParams.get('region') === 'Jammu' ? [] : hotels,
@@ -26,6 +27,31 @@ async function setup(page, authorized = true) {
     ? { json: { authorized: true, storage: false } }
     : { status: 401, json: { error: 'Sign in required.' } }))
 }
+
+test('payment configuration errors block preview until retry succeeds', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  try {
+    const page = await browser.newPage()
+    await setup(page)
+    let configured = false
+    await page.route('**/api/itinerary-payment', route => route.fulfill(configured
+      ? { json: { accountName: 'Test Owner', bankName: 'HDFC', accountNumber: '123456789012', ifsc: 'TEST0123456', upiId: 'test@example' } }
+      : { status: 503, json: { error: 'Payment details not configured.' } }))
+    await page.goto(`${origin}/admin/panel/itineraries`)
+    await page.getByLabel('Guest name', { exact: true }).fill('Test Guest')
+    await page.getByLabel('Rooms per night', { exact: true }).fill('1')
+    await page.getByText('Could not load itinerary payment details.', { exact: false }).waitFor()
+    assert.equal(await page.getByRole('link', { name: 'Download itinerary PDF', exact: true }).count(), 0)
+    configured = true
+    await page.getByRole('button', { name: 'Retry preview' }).click()
+    await page.getByRole('link', { name: 'Download itinerary PDF', exact: true }).waitFor({ timeout: 30000 })
+    await page.getByLabel('Template name', { exact: true }).fill('Test template')
+    await page.getByRole('button', { name: 'Save as template', exact: true }).click()
+    const stored = await page.evaluate(() => JSON.stringify(localStorage))
+    assert.equal(stored.includes('test@example'), false)
+    assert.equal(stored.includes('123456789012'), false)
+  } finally { await browser.close() }
+})
 
 test('each stay defaults to the package category and supports independent upgrades and resets', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })

@@ -6,9 +6,12 @@ import { destinations, rentalCars } from '../src/data/catalog.ts'
 import { itineraryContact } from '../src/config.ts'
 import { itineraryDraftSchema } from '../src/services/itineraryBuilderSchema.ts'
 import { itineraryTerms } from '../src/data/itineraryTerms.ts'
-import { buildEditableItineraryPdf } from '../src/services/builderItineraryPdf.ts'
+import { buildEditableItineraryPdf as buildPdf } from '../src/services/builderItineraryPdf.ts'
 import { formatItineraryRouteLeg, itineraryRouteLegs, routeEstimate } from '../src/data/itineraryRoutes.ts'
 import { changeStayHotelTier } from '../src/data/itineraryBuilder.ts'
+
+const testPayment = { accountName: 'Test Owner', bankName: 'Test Bank', accountNumber: '123456789012', ifsc: 'TEST0123456', upiId: 'test@example' }
+const buildEditableItineraryPdf = (draft, hotels) => buildPdf(draft, hotels, undefined, testPayment)
 
 const hotel = (id, location, category, propertyType = 'Hotel') => ({
   id, kind: 'hotel', registeredHotelId: 'AVELOF_HTL_10001SRG', location, category, propertyType,
@@ -476,7 +479,7 @@ test('PDF retains chain vehicles, auto-counted Gondola tickets, payment highligh
 test('dynamic PDF embeds selected hotels and preserves the design, links and edited totals', async () => {
   const nativeFetch = globalThis.fetch
   globalThis.fetch = async path => {
-    assert.match(path, /^\/images\//)
+    assert.match(path, /^\/(?:images\/|app-icon-512\.png$)/)
     return new Response(await readFile(new URL(`../public${path}`, import.meta.url)))
   }
   try {

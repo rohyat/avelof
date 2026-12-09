@@ -9,6 +9,8 @@ import type { ItineraryDraft } from './itineraryBuilderSchema.ts'
 import type { Hotel } from '../types.ts'
 import { rentalCars, tourPackages } from '../data/catalog.ts'
 import { unionCabRefundNote } from '../data/unionCabs.ts'
+import { itineraryPaymentSchema, itineraryUpiUrl, loadItineraryPayment } from './itineraryPayment.ts'
+import type { ItineraryPayment } from './itineraryPayment.ts'
 import qrcode from 'qrcode-generator'
 
 const colors = {
@@ -18,11 +20,16 @@ const colors = {
 }
 const ascii = (value: string) => value.normalize('NFKD').replace(/₹/g, 'INR ').replace(/[·–—]/g, '-').replace(/[’‘]/g, "'").replace(/[^\x20-\x7e\n]/g, '')
 const money = (value: number) => `INR ${value.toLocaleString('en-IN')}`
+const avelofLogo = '/app-icon-512.png'
+const hdfcLogo = '/images/hdfc-bank.png'
+const upiLogo = '/images/upi.png'
+const paymentAppLogos = ['/images/phonepe.png', '/images/google-pay.png', '/images/paytm.png']
 const imageCache = new Map<string, Uint8Array>()
 
 /** Builds the actual document used by both admin preview and download. */
-export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: Hotel[], signal?: AbortSignal) {
+export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: Hotel[], signal?: AbortSignal, payment?: ItineraryPayment) {
   const data = itineraryDraftSchema.parse(synchronizeActivityGuests(input))
+  const itineraryPayment = payment ? itineraryPaymentSchema.parse(payment) : await loadItineraryPayment(signal)
   const { inclusions, exclusions, mealPlan } = itineraryPackageDetails(data)
   const accommodationIncluded = data.packageItems.some(item => item.id === 'accommodation' && item.included)
   const cabIncluded = data.packageItems.some(item => item.id === 'private-cab' && item.included)
@@ -32,12 +39,12 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   const stays = itineraryStays(data)
   const hotelGroups = stays.map(stay => ({ ...stay, hotels: selectedStayHotels(data, hotels, stay.location, stay.propertyType) }))
   const vehicle = rentalCars.find(item => item.name === data.transport)!
-  const paths = new Set([gallery.valleyRiver.image, gallery.houseboat.image, vehicle.image, ...data.days.map(day => day.image),
+  const paths = new Set([avelofLogo, hdfcLogo, upiLogo, ...paymentAppLogos, gallery.valleyRiver.image, gallery.houseboat.image, vehicle.image, ...data.days.map(day => day.image),
     ...hotelGroups.flatMap(group => group.hotels.map(hotel => data.hotelPhotos[hotel.id] ?? hotel.image))])
   await Promise.all([...paths].map(async path => {
     if (imageCache.has(path)) return
     const response = await fetch(path, { signal })
-    if (!response.ok) throw new Error(`Could not load itinerary photograph (${response.status}): ${path}`)
+    if (!response.ok) throw new Error(`Could not load itinerary image (${response.status}): ${path}`)
     const bytes = new Uint8Array(await response.arrayBuffer())
     pdf.getImageProperties(bytes)
     if (imageCache.size > 200) imageCache.clear()
@@ -64,12 +71,22 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     pdf.setFillColor(color[0], color[1], color[2])
     pdf.roundedRect(x, y, w, h, radius, radius, 'F')
   }
+  function drawQr(value: string, x: number, y: number, size: number) {
+    const qr = qrcode(0, 'M')
+    qr.addData(value); qr.make()
+    const moduleSize = size / (qr.getModuleCount() + 8)
+    box(x, y, size, size, white)
+    pdf.setFillColor(deep[0], deep[1], deep[2])
+    for (let row = 0; row < qr.getModuleCount(); row++) for (let col = 0; col < qr.getModuleCount(); col++) {
+      if (qr.isDark(row, col)) pdf.rect(x + (col + 4) * moduleSize, y + (row + 4) * moduleSize, moduleSize, moduleSize, 'F')
+    }
+  }
   function rule(x: number, y: number, width: number, color = gold) {
     pdf.setDrawColor(color[0], color[1], color[2]); pdf.setLineWidth(0.6); pdf.line(x, y, x + width, y)
   }
   function image(path: string, x: number, y: number, w: number, h: number) {
     const bytes = imageCache.get(path)
-    if (!bytes) throw new Error(`Itinerary photograph is unavailable: ${path}`)
+    if (!bytes) throw new Error(`Itinerary image is unavailable: ${path}`)
     const props = pdf.getImageProperties(bytes)
     const scale = Math.max(w / props.width, h / props.height)
     pdf.saveGraphicsState()
@@ -82,12 +99,13 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     rule(x, y + 1.5, Math.min(width, pdf.getTextWidth(ascii(label))), color)
     pdf.link(x, y - 5, width, 10, { url })
   }
-  function page(kicker: string, title: string, subtitle: string) {
+  function page(kicker: string, title: string, subtitle: string, showLogo = false) {
     pdf.addPage(); box(0, 0, 210, 297, paper)
-    text(business.name, 14, 18, { size: 17, bold: true, color: forest })
+    if (showLogo) image(avelofLogo, 14, 7, 13, 13)
+    text(business.name, showLogo ? 30 : 14, 18, { size: 17, bold: true, color: forest })
     text('BEYOND EXPECTATIONS', 196, 17, { size: 7.5, color: muted, align: 'right' })
     rule(14, 24, 182, pale)
-    text(kicker, 14, 36, { size: 8, bold: true, color: gold })
+    text(kicker, showLogo ? 21 : 14, 36, { size: 8, bold: true, color: gold })
     text(title, 14, 49, { size: 26, serif: true, color: forest })
     text(subtitle, 14, 58, { size: 9, color: muted, width: 182 })
   }
@@ -95,6 +113,37 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     pdf.setDrawColor(color[0], color[1], color[2]); pdf.setLineWidth(0.65)
     if (excluded) { pdf.line(x, y, x + 2.4, y + 2.4); pdf.line(x + 2.4, y, x, y + 2.4) }
     else { pdf.line(x, y + 1.2, x + 1, y + 2.3); pdf.line(x + 1, y + 2.3, x + 3.2, y - 0.6) }
+  }
+  function paymentIcon(kind: 'person' | 'id' | 'bank' | 'scan' | 'payment', x: number, y: number) {
+    pdf.saveGraphicsState()
+    pdf.setDrawColor(forest[0], forest[1], forest[2])
+    pdf.setLineWidth(0.35)
+    if (kind === 'person') {
+      pdf.circle(x + 2.5, y + 1.5, 1.2)
+      pdf.ellipse(x + 2.5, y + 4.7, 2, 1.4)
+    } else if (kind === 'bank') {
+      pdf.lines([[2.5, -1.6], [2.5, 1.6], [-5, 0]], x, y + 2)
+      pdf.line(x + 0.6, y + 5.2, x + 4.4, y + 5.2)
+      pdf.line(x + 1.3, y + 2.3, x + 1.3, y + 5)
+      pdf.line(x + 3.7, y + 2.3, x + 3.7, y + 5)
+    } else if (kind === 'scan') {
+      pdf.lines([[0, -1.5], [1.5, 0]], x, y + 1.5)
+      pdf.lines([[1.5, 0], [0, 1.5]], x + 3.5, y)
+      pdf.lines([[0, 1.5], [1.5, 0]], x, y + 3.5)
+      pdf.lines([[1.5, 0], [0, -1.5]], x + 3.5, y + 5)
+      pdf.line(x + 1, y + 2.5, x + 4, y + 2.5)
+    } else {
+      pdf.roundedRect(x, y, 5, 4.5, 0.5, 0.5)
+      if (kind === 'id') {
+        pdf.circle(x + 1.5, y + 1.5, 0.5)
+        pdf.line(x + 2.7, y + 1.5, x + 4.1, y + 1.5)
+        pdf.line(x + 1, y + 3, x + 4.1, y + 3)
+      } else {
+        pdf.line(x, y + 1.5, x + 5, y + 1.5)
+        pdf.line(x + 0.8, y + 3.4, x + 2.3, y + 3.4)
+      }
+    }
+    pdf.restoreGraphicsState()
   }
   const nights = data.days.length - 1
   const roomCounts = new Map<string, number>()
@@ -423,6 +472,43 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       y += text(term.detail, 19, y, { size: 9, width: 168, color: deep }) + 3
     }
   }
+  page('PAYMENT DETAILS', 'A personal touch.', 'Choose UPI or a bank transfer and verify the recipient before paying.', true)
+  paymentIcon('payment', 14, 32)
+  const paymentPageNumber = pdf.getNumberOfPages()
+  box(14, 69, 182, 99, pale, 3)
+  box(14, 69, 182, 2, forest)
+  const upiUrl = itineraryUpiUrl(itineraryPayment)
+  image(upiLogo, 22, 73, 24.3, 12)
+  paymentIcon('scan', 51, 78)
+  text('SCAN TO PAY', 58, 82, { size: 8, bold: true, color: muted })
+  drawQr(upiUrl, 22, 88, 59)
+  pdf.link(22, 88, 59, 59, { url: upiUrl })
+  paymentAppLogos.forEach((logo, index) => image(logo, 29 + index * 16, 150, 13, 13))
+  paymentIcon('person', 92, 78)
+  text('ACCOUNT HOLDER', 99, 83, { size: 8, bold: true, color: muted })
+  text(itineraryPayment.accountName, 92, 94, { size: 15, bold: true, color: forest, width: 94 })
+  paymentIcon('id', 92, 105)
+  text('UPI ID', 99, 109, { size: 8, bold: true, color: muted })
+  text(itineraryPayment.upiId, 92, 119, { size: 12, bold: true, color: forest, width: 94 })
+  text(`AVELOF is personally managed by its owner, ${itineraryPayment.accountName}.`, 92, 137, { size: 9, color: ink, width: 94 })
+  box(14, 177, 182, 62, white, 3)
+  box(14, 177, 2, 62, gold)
+  paymentIcon('bank', 22, 179)
+  text('BANK TRANSFER', 29, 184, { size: 8, bold: true, color: gold })
+  text(itineraryPayment.bankName, 22, 191, { size: 10, bold: true, color: forest })
+  if (/^hdfc(?: bank)?$/i.test(itineraryPayment.bankName)) image(hdfcLogo, 165, 179, 22.1, 14)
+  rule(22, 196, 166, pale)
+  paymentIcon('person', 22, 202)
+  text('Account holder', 29, 207, { size: 9, color: muted })
+  text(itineraryPayment.accountName, 82, 207, { size: 11, bold: true, color: forest })
+  paymentIcon('id', 22, 215)
+  text('Account number', 29, 219, { size: 9, color: muted })
+  text(itineraryPayment.accountNumber, 82, 219, { size: 11, bold: true, color: forest })
+  paymentIcon('bank', 22, 226)
+  text('IFSC code', 29, 231, { size: 9, color: muted })
+  text(itineraryPayment.ifsc, 82, 231, { size: 11, bold: true, color: forest })
+  text('Please verify the recipient details before paying. Payment does not confirm a booking.', 14, 253, { size: 9, color: muted, width: 182 })
+
   pdf.addPage(); box(0, 0, 210, 297, deep)
   image(gallery.houseboat.image, 0, 0, 210, 108)
   box(14, 14, 65, 29, deep)
@@ -464,14 +550,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   text('Follow us. Get extra 3% off.', 20, 244, { size: 19, serif: true, color: white })
   link(`Instagram: ${business.instagramHandle}`, business.instagram, 20, 254, 118, yellow, 10)
   text('SCAN TO FOLLOW', 173, 223, { size: 7, bold: true, color: yellow, align: 'center' })
-  const qr = qrcode(0, 'M')
-  qr.addData(business.instagram); qr.make()
-  const moduleSize = 34 / (qr.getModuleCount() + 8)
-  box(156, 227, 34, 34, white)
-  pdf.setFillColor(deep[0], deep[1], deep[2])
-  for (let row = 0; row < qr.getModuleCount(); row++) for (let col = 0; col < qr.getModuleCount(); col++) {
-    if (qr.isDark(row, col)) pdf.rect(156 + (col + 4) * moduleSize, 227 + (row + 4) * moduleSize, moduleSize, moduleSize, 'F')
-  }
+  drawQr(business.instagram, 156, 227, 34)
   pdf.link(156, 227, 34, 34, { url: business.instagram })
   link('Let us customize your Kashmir journey >', `${business.website}/#custom-trip`, 14, 269, 182, white, 10)
   const pageCount = pdf.getNumberOfPages()
@@ -486,6 +565,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       pdf.text('www.avelof.in', 105, 148.5, { align: 'center', angle: 32 })
       pdf.restoreGraphicsState()
     }
+    if (n === paymentPageNumber) drawQr(upiUrl, 22, 88, 59)
     const color = n === pageCount ? white : muted
     rule(14, 274, 182, n === pageCount ? gold : pale)
     text(itineraryContact.name, 22, 280, { size: 7, bold: true, color })
