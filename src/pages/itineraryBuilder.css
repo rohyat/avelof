@@ -36,6 +36,10 @@
 .itinerary-builder .button { min-height: 44px; }
 .itinerary-workspace > h1 { letter-spacing: -0.04em; }
 .itinerary-workspace > p { line-height: 1.7; }
+.itinerary-workspace .itinerary-validation { padding: 14px 16px; border: 1px solid #9a3e23; border-radius: 10px; background: #fff3e8; color: #72280f; font-size: 14px; line-height: 1.5; }
+.itinerary-validation ul { margin: 8px 0 0; padding-left: 20px; }
+.itinerary-validation a { color: #72280f; text-decoration: underline; overflow-wrap: anywhere; }
+.itinerary-workspace .itinerary-builder-preview .enquiry-error { color: #9a3e23; font-weight: 600; }
 .itinerary-workspace .itinerary-builder-toolbar { justify-content: space-between; padding-block: 22px 12px; }
 .itinerary-workspace-summary { display: flex; flex-wrap: wrap; gap: 8px; }
 .itinerary-workspace-summary span { background: var(--glacier); color: var(--forest); font-size: 12px; padding: 9px 13px; border-radius: 20px; text-transform: capitalize; }

@@ -28,6 +28,30 @@ async function setup(page, authorized = true) {
     : { status: 401, json: { error: 'Sign in required.' } }))
 }
 
+test('preview lists missing and invalid fields and generates when corrected', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 900 } })
+    await setup(page)
+    await page.goto(`${origin}/admin/panel/itineraries`)
+    const preview = page.getByRole('complementary', { name: 'PDF preview' })
+    await preview.getByText('PDF not ready. Complete these details:').waitFor()
+    await preview.getByRole('link', { name: /Guest name: Enter the guest name first/ }).waitFor()
+    await preview.getByRole('link', { name: /Rooms per night: Enter the number of rooms per night/ }).waitFor()
+    assert.equal(await preview.getByRole('link', { name: /Guest name/ }).getAttribute('href'), '#itinerary-guest')
+    assert.equal(await preview.getByRole('link', { name: /Rooms per night/ }).getAttribute('href'), '#itinerary-overview')
+    await page.getByLabel('Guest name', { exact: true }).fill('Test Guest')
+    await page.getByLabel('Rooms per night', { exact: true }).fill('1')
+    await page.getByRole('link', { name: 'Download itinerary PDF', exact: true }).waitFor({ timeout: 30000 })
+    await page.getByLabel('Day 2 description').fill('')
+    await preview.getByRole('link', { name: /Day 2 description:/ }).waitFor()
+    assert.equal(await preview.getByRole('link', { name: /Day 2 description:/ }).getAttribute('href'), '#itinerary-days')
+    assert.equal(await page.getByRole('link', { name: 'Download itinerary PDF', exact: true }).count(), 0)
+    await page.getByLabel('Day 2 description').fill('Return home after a wonderful trip.')
+    await page.getByRole('link', { name: 'Download itinerary PDF', exact: true }).waitFor({ timeout: 30000 })
+  } finally { await browser.close() }
+})
+
 test('payment configuration errors block preview until retry succeeds', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   try {

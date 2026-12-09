@@ -18,6 +18,8 @@ export function itineraryUpiUrl(payment: ItineraryPayment) {
 
 export async function loadItineraryPayment(signal?: AbortSignal): Promise<ItineraryPayment> {
   const response = await fetch('/api/itinerary-payment', { signal, cache: 'no-store' })
-  if (!response.ok) throw new Error('Could not load itinerary payment details. Check your admin session and payment configuration, then retry.')
+  if (response.status === 401) throw new Error('Could not load itinerary payment details. Your admin session has expired; sign in again and retry the preview.')
+  if (response.status === 503) throw new Error('Could not load itinerary payment details. Check the ITINERARY_PAYMENT_DETAILS Cloudflare secret, redeploy if needed, and retry the preview.')
+  if (!response.ok) throw new Error(`Could not load itinerary payment details (HTTP ${response.status}). Retry the preview.`)
   return itineraryPaymentSchema.parse(await response.json())
 }

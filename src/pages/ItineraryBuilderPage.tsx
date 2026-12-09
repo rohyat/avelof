@@ -10,6 +10,7 @@ import { itineraryTerms } from '../data/itineraryTerms'
 import { changeArrivalPlan, changeItineraryMeals, createItineraryDraft, dayStart, destinationImages, eligibleStayHotels, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, stayDisplayName, suggestedOvernightForDestination, synchronizeItinerary, updateDayPlan, getPackagePricing, getActivitiesSummary } from '../data/itineraryBuilder'
 import { formatItineraryRouteLeg, itineraryRouteLegs } from '../data/itineraryRoutes'
 import { itineraryDraftSchema, itineraryRoomTypes } from '../services/itineraryBuilderSchema'
+import { itineraryProblems } from '../services/itineraryValidation'
 import type { BuilderDay, ItineraryDraft, ItineraryRoomType } from '../services/itineraryBuilderSchema'
 import { HotelError, hotelErrorText, loadPublicHotels, requestHotel, toCatalogHotel } from '../services/hotelService'
 import type { Hotel } from '../types'
@@ -40,7 +41,10 @@ export default function ItineraryBuilderPage() {
   const dirty = initialFingerprint !== fingerprint && downloadedFingerprint !== fingerprint
   const validation = itineraryDraftSchema.safeParse(draft)
   const packageDetails = itineraryPackageDetails(draft)
-  const validationError = Number(dayCountInput) !== draft.days.length ? 'Enter a whole number of days between 2 and 15.' : [numberInputs.travellers, numberInputs.pricePerPerson, numberInputs.advancePercent].some(value => !value.trim()) ? 'Enter the number of guests, price per person and advance payment before downloading.' : validation.success ? '' : validation.error.issues[0]?.message ?? 'Check itinerary details.'
+  const problems = itineraryProblems(validation.success ? [] : validation.error.issues, {
+    dayCount: dayCountInput, dayCountValue: draft.days.length, travellers: numberInputs.travellers, advancePercent: numberInputs.advancePercent,
+  })
+  const validationError = problems.length > 0
 
   useEffect(() => {
     const controller = new AbortController()
@@ -160,6 +164,10 @@ export default function ItineraryBuilderPage() {
     {(!loaded || error) && <button className="button button-outline" onClick={() => { setError(''); setRevision(value => value + 1) }}><RefreshCw size={16} /> Retry loading</button>}
     {authorized && <>
       <p>Build a fresh journey or open a local template, update the guest details and download the AVELOF PDF. Only explicitly saved templates use this browser's local storage; nothing is saved to the database. Create receipts in <Link to="/admin/panel/payments">Payments</Link>.</p>
+      {validationError && <div className="itinerary-validation" role="status">
+        <strong>Complete these details to generate the PDF:</strong>
+        <ul>{problems.map(problem => <li key={`${problem.section}-${problem.message}`}><a href={`#${problem.section}`}>{problem.message}</a></li>)}</ul>
+      </div>}
       <div className="itinerary-builder-toolbar">
         <button className="button button-outline" onClick={startFresh}><Plus size={16} /> Start fresh</button>
         <div className="itinerary-workspace-summary"><span>{draft.days.length} days / {draft.days.length - 1} nights</span><span>{draft.travellers} guests</span><span>{draft.tier}</span></div>
@@ -254,7 +262,7 @@ export default function ItineraryBuilderPage() {
               </div>
             </fieldset>)}
           </section>
-          <section className="itinerary-editor-section"><h2>Hotel stays</h2><p>Hotel and houseboat fields follow each night's stay type above. Start with the package category, or change the category for an individual location below. Enter a property name or choose up to three website properties. Named stays remain subject to availability; category changes do not automatically change the quoted price.</p>
+          <section className="itinerary-editor-section" id="itinerary-hotels"><h2>Hotel stays</h2><p>Hotel and houseboat fields follow each night's stay type above. Start with the package category, or change the category for an individual location below. Enter a property name or choose up to three website properties. Named stays remain subject to availability; category changes do not automatically change the quoted price.</p>
             {!loaded && <p role="status">Loading website hotels...</p>}
             {itineraryStays(draft).map(stay => {
               const eligible = eligibleStayHotels(draft, hotels, stay.location, stay.propertyType)
@@ -290,7 +298,7 @@ export default function ItineraryBuilderPage() {
             })}
             <button type="button" className="button button-outline" onClick={() => { setLoaded(false); setRevision(value => value + 1) }}><RefreshCw size={16} /> Refresh website hotels</button>
           </section>
-          <section className="itinerary-editor-section"><h2>Inclusions & exclusions</h2>
+          <section className="itinerary-editor-section" id="itinerary-checklist"><h2>Inclusions & exclusions</h2>
             <p>Checked = included. Unchecked = excluded. Edit any item's wording or add your own.</p>
             <div className="itinerary-activities-note">
               <p><strong>Activities pricing:</strong> When you enable activities (union cabs, gondola phases), the quantities you specify are automatically calculated and added to the final price. The "Pricing breakdown" section below shows the cost with and without these activities.</p>
@@ -327,7 +335,7 @@ export default function ItineraryBuilderPage() {
             </details>
             <button type="button" className="button button-outline" onClick={() => edit({ ...draft, days: draft.days.map(day => ({ ...day, bullets: textLines(day.bullets.join('\n')) })) })}>Remove blank sightseeing lines</button>
           </section>
-          <section className="itinerary-editor-section"><h2>Before you travel</h2>{draft.tips.map((tip, index) => <div key={index} className="itinerary-day-editor"><label>Tip {index + 1} heading<input value={tip.title} maxLength={160} onChange={event => edit({ ...draft, tips: draft.tips.map((value, i) => i === index ? { ...value, title: event.target.value } : value) })} /></label><label>Tip {index + 1} advice<textarea value={tip.detail} maxLength={250} onChange={event => edit({ ...draft, tips: draft.tips.map((value, i) => i === index ? { ...value, detail: event.target.value } : value) })} /></label><button type="button" className="button button-outline" onClick={() => edit({ ...draft, tips: draft.tips.filter((_, i) => i !== index) })}>Remove tip</button></div>)}
+          <section className="itinerary-editor-section" id="itinerary-tips"><h2>Before you travel</h2>{draft.tips.map((tip, index) => <div key={index} className="itinerary-day-editor"><label>Tip {index + 1} heading<input value={tip.title} maxLength={160} onChange={event => edit({ ...draft, tips: draft.tips.map((value, i) => i === index ? { ...value, title: event.target.value } : value) })} /></label><label>Tip {index + 1} advice<textarea value={tip.detail} maxLength={250} onChange={event => edit({ ...draft, tips: draft.tips.map((value, i) => i === index ? { ...value, detail: event.target.value } : value) })} /></label><button type="button" className="button button-outline" onClick={() => edit({ ...draft, tips: draft.tips.filter((_, i) => i !== index) })}>Remove tip</button></div>)}
             <button type="button" className="button button-outline" disabled={draft.tips.length >= 8} onClick={() => edit({ ...draft, tips: [...draft.tips, { title: 'Travel tip', detail: 'Add your advice here.' }] })}>Add travel tip</button>
             <h3>Terms and conditions</h3>
             <p>These terms are included in every itinerary PDF, even if all travel tips are removed.</p>
@@ -361,7 +369,10 @@ export default function ItineraryBuilderPage() {
         <aside className="itinerary-builder-preview" id="itinerary-preview" aria-label="PDF preview">
           <h2>Live PDF preview</h2>
           <p>Same forest-green and gold design. Pages expand automatically for longer journeys and more hotel destinations.</p>
-          {validationError && <p className="enquiry-error" role="alert">{validationError}</p>}
+          {validationError && <div className="itinerary-validation" role="status">
+            <strong>PDF not ready. Complete these details:</strong>
+            <ul>{problems.map(problem => <li key={`${problem.section}-${problem.message}`}><a href={`#${problem.section}`}>{problem.message}</a></li>)}</ul>
+          </div>}
           {previewError && <p className="enquiry-error" role="alert">{previewError} <button type="button" onClick={() => setRevision(value => value + 1)}>Retry preview</button></p>}
           {(!previewCurrent || rendering) && !validationError && !previewError && <p role="status">{loaded ? 'Updating PDF preview...' : 'Waiting for hotel data...'}</p>}
           {previewCurrent && preview && <>

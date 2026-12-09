@@ -583,6 +583,10 @@ layouts, content, responsive sizing and booking selections against port 8791
 
 ### Private admin itinerary builder
 
+The editor and PDF preview list missing or invalid fields together, with links
+to the relevant sections. Payment-configuration and expired-session errors are
+shown separately; resolve those and retry before downloading or sharing a PDF.
+
 Leisure days after arrival stay at the previous night's location and suggest
 its local sightseeing highlights. Suggestions remain editable and are subject
 to available time, access and any separate activity or transfer arrangements.
