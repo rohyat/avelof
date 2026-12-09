@@ -28,6 +28,8 @@ export default function PaymentReceiptBuilder() {
   const [imageBusy, setImageBusy] = useState(false)
   const [generated, setGenerated] = useState<{ file: File; fingerprint: string; number: string; url: string } | null>(null)
   const [nextSequence, setNextSequence] = useState<number | null>(null)
+  const [newNextSequence, setNewNextSequence] = useState('')
+  const [counterMessage, setCounterMessage] = useState('')
   const previewRequest = useRef(0)
   const receiptNumber = 'Assigned on generation'
   const pricing = perPersonPricingSchema.safeParse({ pricePerPerson: pricePerPerson.trim() ? Number(pricePerPerson) : NaN, persons: persons.trim() ? Number(persons) : NaN })
@@ -82,6 +84,26 @@ export default function PaymentReceiptBuilder() {
       setError(failure instanceof Error ? failure.message : 'Could not generate the payment receipt. Please retry.')
     } finally { setBusy(false) }
   }
+  async function increaseNextSequence() {
+    const value = Number(newNextSequence)
+    if (!/^\d+$/.test(newNextSequence) || !Number.isSafeInteger(value) || nextSequence === null || value <= nextSequence) {
+      setCounterMessage('Enter a whole number higher than the current next receipt number.')
+      return
+    }
+    if (!window.confirm(`Set the next shared receipt number to ${value}? Skipped numbers cannot be reused.`)) return
+    setBusy(true); setCounterMessage('')
+    try {
+      const { sequence } = receiptSequenceResultSchema.parse(await requestHotel('/api/receipt-sequence', 'PATCH', { sequence: value }))
+      previewRequest.current++
+      setNextSequence(sequence)
+      setNewNextSequence('')
+      setCounterMessage(`Shared next receipt number updated to ${sequence}.`)
+    } catch (failure) {
+      console.error('Receipt number update failed', failure)
+      setCounterMessage(failure instanceof Error ? failure.message : 'Could not update the next receipt number.')
+      void refreshNext()
+    } finally { setBusy(false) }
+  }
   async function share() {
     if (!current || busy) return
     setBusy(true); setError('')
@@ -126,6 +148,13 @@ export default function PaymentReceiptBuilder() {
             <label>Receipt number<input aria-label="Receipt number" readOnly value={current?.number ?? (nextSequence && /^\d{4}-/.test(receiptDate) ? receiptNumberFor(Number(receiptDate.slice(0, 4)), nextSequence) : 'Assigned on generation')} /><small>Next available number; assigned when generated.</small></label>
             <label>Receipt date<input type="date" value={receiptDate} onChange={event => setReceiptDate(event.target.value)} /></label>
           </div>
+          <details>
+            <summary>Increase the shared next receipt number</summary>
+            <p>This applies to all devices. Numbers skipped here cannot be reused.</p>
+            <label>New next receipt number<input type="number" min={nextSequence === null ? 1053 : nextSequence + 1} max={Number.MAX_SAFE_INTEGER} step={1} value={newNextSequence} onChange={event => setNewNextSequence(event.target.value)} /></label>
+            <button type="button" className="button button-outline" disabled={busy || nextSequence === null} onClick={increaseNextSequence}>Update next receipt number</button>
+            {counterMessage && <p role="status">{counterMessage}</p>}
+          </details>
         </section>
         <section className="payment-form-card">
           <h3><Wallet size={19} /><span>02</span> Pricing &amp; payment</h3>

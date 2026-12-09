@@ -644,6 +644,9 @@ cleared browser storage, and does not reset when the receipt year changes.
 The draft previews the next available number via an owner-only read; another device
 may reserve it first, so the final number is assigned when generated. Numbering
 failures block PDF generation with an explicit error; there is no local fallback.
+The owner may increase the shared next number from the Payments page; the
+authenticated endpoint applies the change atomically and rejects equal or lower
+numbers. Increasing it permanently skips the intervening numbers.
 Failed requests or PDF generation can leave gaps, but reserved numbers are never
 reused. Downloads, shares and cancelled shares do not reserve another number.
 The endpoint receives no guest details, amounts or screenshots. Local verification
