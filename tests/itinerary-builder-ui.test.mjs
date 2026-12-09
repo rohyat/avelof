@@ -32,6 +32,10 @@ test('preview lists missing and invalid fields and generates when corrected', as
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 900 } })
+    const frameViolations = []
+    page.on('console', message => {
+      if (message.text().includes('frame-src') && message.text().includes('Content Security Policy')) frameViolations.push(message.text())
+    })
     await setup(page)
     await page.goto(`${origin}/admin/panel/itineraries`)
     const preview = page.getByRole('complementary', { name: 'PDF preview' })
@@ -43,6 +47,11 @@ test('preview lists missing and invalid fields and generates when corrected', as
     await page.getByLabel('Guest name', { exact: true }).fill('Test Guest')
     await page.getByLabel('Rooms per night', { exact: true }).fill('1')
     await page.getByRole('link', { name: 'Download itinerary PDF', exact: true }).waitFor({ timeout: 30000 })
+    await page.waitForFunction(() => {
+      const frame = document.querySelector('iframe[title="Itinerary PDF preview"]')
+      return frame?.contentWindow?.location.href.startsWith('blob:')
+    })
+    assert.deepEqual(frameViolations, [])
     await page.getByLabel('Day 2 description').fill('')
     await preview.getByRole('link', { name: /Day 2 description:/ }).waitFor()
     assert.equal(await preview.getByRole('link', { name: /Day 2 description:/ }).getAttribute('href'), '#itinerary-days')
