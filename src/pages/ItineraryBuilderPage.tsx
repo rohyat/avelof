@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowDown, ArrowUp, Download, Plus, RefreshCw, Share2, Trash2 } from 'lucide-react'
 import { z } from 'zod'
 import { rentalCars } from '../data/catalog'
-import { getGuestDistribution, synchronizeActivityGuests } from '../data/itineraryBuilder'
+import { getGuestDistribution, gondolaPhasePrices, synchronizeActivityGuests } from '../data/itineraryBuilder'
 import { changeStayHotelTier, itineraryTierNames, stayHotelTier } from '../data/itineraryBuilder'
 import { destinationOptions } from '../data/destinationOptions'
 import { itineraryTerms } from '../data/itineraryTerms'
@@ -303,17 +303,18 @@ export default function ItineraryBuilderPage() {
                 <input id={`package-item-${item.id}`} maxLength={160} value={item.label} onChange={event => edit({ ...draft, packageItems: draft.packageItems.map(value => value.id === item.id ? { ...value, label: event.target.value } : value) })} />
                 <span>{item.included ? 'Included' : 'Excluded'}</span>
                 {item.included && (item.id === 'pahalgam-union' || item.id === 'zojila-union' || item.id === 'chain-vehicle') && <div className="itinerary-quantity-control">
-                  <label htmlFor={`qty-${item.id}`}>How many {item.id === 'pahalgam-union' || item.id === 'zojila-union' || item.id === 'chain-vehicle' ? 'cabs' : 'cabs'} needed:</label>
+                  <label htmlFor={`qty-${item.id}`}>Number of vehicles</label>
                   <input type="number" id={`qty-${item.id}`} min={1} max={100} value={quantityInputs[item.id] ?? String(item.quantity ?? 1)} onChange={event => changeQuantity(item.id, event.target.value)} onBlur={() => normalizeQuantity(item.id)} />
+                  <span>INR {item.pricePerUnit?.toLocaleString('en-IN')} per vehicle</span>
                 </div>}
                 {item.included && item.id === 'gondola' && item.childOptions && <div className="itinerary-gondola-options">
                   <label className="itinerary-checkbox">
                     <input type="checkbox" checked={item.childOptions.find(o => o.id === 'gondola-phase1')?.selected ?? false} onChange={event => edit({ ...draft, packageItems: draft.packageItems.map(value => value.id === item.id && value.childOptions ? { ...value, childOptions: value.childOptions.map(opt => opt.id === 'gondola-phase1' ? { ...opt, selected: event.target.checked } : opt) } : value) })} />
-                    Phase 1 only
+                    Phase 1 (INR {gondolaPhasePrices.phase1.toLocaleString('en-IN')} per person)
                   </label>
                   <label className="itinerary-checkbox">
                     <input type="checkbox" checked={item.childOptions.find(o => o.id === 'gondola-phase2')?.selected ?? false} onChange={event => edit({ ...draft, packageItems: draft.packageItems.map(value => value.id === item.id && value.childOptions ? { ...value, childOptions: value.childOptions.map(opt => opt.id === 'gondola-phase2' ? { ...opt, selected: event.target.checked } : opt.id === 'gondola-phase1' && event.target.checked ? { ...opt, selected: true } : opt) } : value) })} />
-                    Phase 2 (includes Phase 1)
+                    Phase 1 &amp; 2 (INR {gondolaPhasePrices.phase2.toLocaleString('en-IN')} total per person)
                   </label>
                   <div className="itinerary-quantity-control">
                     <label htmlFor={`qty-${item.id}`}>Number of Gondola guests</label>
