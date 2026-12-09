@@ -583,6 +583,12 @@ layouts, content, responsive sizing and booking selections against port 8791
 
 ### Private admin itinerary builder
 
+Leisure days after arrival stay at the previous night's location and suggest
+its local sightseeing highlights. Suggestions remain editable and are subject
+to available time, access and any separate activity or transfer arrangements.
+The day-by-day PDF uses compact cards to fit three typical days per page;
+longer custom text expands onto additional pages rather than being clipped.
+
 Each custom itinerary includes a payment-details page immediately before the final
 thank-you page. The admin-only `/api/itinerary-payment` endpoint reads the
 `ITINERARY_PAYMENT_DETAILS` Cloudflare Pages secret (a JSON object with string

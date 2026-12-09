@@ -317,8 +317,15 @@ export function synchronizeItinerary(next: ItineraryDraft, previous: ItineraryDr
       day.title = index === 0 ? `Arrive in ${start} - Leisure day` : `Leisure day in ${start}`
       day.detail = start === 'Katra'
         ? `${index === 0 ? 'Arrive in Katra and check in. ' : ''}Enjoy time in Katra at your own pace; a Mata Vaishno Devi pilgrimage can be planned separately, subject to time and access.`
-        : `${index === 0 ? `Arrive in ${start} and check in. ` : ''}Enjoy a relaxed day in ${start} at your own pace. No outstation travel is planned.`
-      day.bullets = start === 'Katra' ? ['Time at leisure', 'Mata Vaishno Devi pilgrimage (optional)', 'Overnight in Katra'] : ['Relax at your stay', 'Explore locally at your own pace', `Overnight in ${start}`]
+        : `${index === 0 ? `Arrive in ${start} and check in. ` : ''}Explore ${start} at your own pace, subject to time and access. Activities and transfers may require separate arrangements.`
+      const place = destinationByName(start)
+      day.bullets = start === 'Katra'
+        ? ['Mata Vaishno Devi pilgrimage (optional)', 'Katra town', 'Pilgrimage preparations']
+        : start === 'Jammu'
+          ? ['Raghunath Temple', 'Bahu Fort', 'Bagh-e-Bahu']
+        : place
+          ? place.attractions.filter(attraction => start !== 'Sonamarg' || !['Zoji La', 'Alpine trekking country'].includes(attraction.name)).slice(0, 5).map(attraction => attraction.name === 'Tulip Garden' ? 'Tulip Garden (seasonal)' : attraction.name)
+          : content.bullets
     } else {
       const returns = day.overnight !== day.destination
       day.title = `${start === day.destination ? `Explore ${day.destination}` : `${start} to ${day.destination}`}${returns ? ` - Return to ${day.overnight}` : ''}`

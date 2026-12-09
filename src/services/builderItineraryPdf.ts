@@ -217,16 +217,17 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   let y = 0
   let cardOnPage = 0
   for (const [index, day] of data.days.entries()) {
-    const titleHeight = lines(day.title, 95, 16, false, true).length * 7.34
+    const titleHeight = lines(day.title, 95, 13, false, true).length * 13 * 0.3528 * 1.3
     const start = index === 0 ? data.arrivalLocation : data.days[index - 1].overnight
     const routeDetails = itineraryRouteLegs(start, day.destination, day.overnight, day.dayType).map(formatItineraryRouteLeg)
-    const routeHeight = routeDetails.reduce((sum, detail) => sum + lines(detail, 95, 8.5, true).length * 3.9 + 1, 0)
-    const detailHeight = lines(day.detail, 95, 11.5).length * 5.28
-    const bulletHeights = day.bullets.map(point => lines(`- ${point}`, 95, 10).length * 4.59)
+    const routeHeight = routeDetails.reduce((sum, detail) => sum + lines(detail, 95, 8, true).length * 8 * 0.3528 * 1.3 + 0.5, 0)
+    const detailHeight = lines(day.detail, 95, 9).length * 9 * 0.3528 * 1.3
+    const bulletHeights = day.bullets.map(point => lines(`- ${point}`, 95, 8.5).length * 8.5 * 0.3528 * 1.3)
     const roomLabel = accommodationIncluded && data.roomsPerNight !== null ? ` / ${roomSummary}` : ''
     const overnightLabel = day.overnight ? `OVERNIGHT / ${day.overnight} / ${stayDisplayName(data, day.overnight, day.overnightType)}${roomLabel}` : 'DEPARTURE / NO OVERNIGHT STAY'
-    const overnightRows = lines(overnightLabel, 95, 9, true).length
-    const cardHeight = Math.max(68, 29 + titleHeight + routeHeight + detailHeight + bulletHeights.reduce((a, b) => a + b, 0) + (overnightRows - 1) * 4.5)
+    const overnightRows = lines(overnightLabel, 95, 8.3, true).length
+    const overnightLineHeight = 8.3 * 0.3528 * 1.3
+    const cardHeight = Math.max(55, 11 + titleHeight + 1 + routeHeight + detailHeight + 1 + bulletHeights.reduce((a, b) => a + b, 0) + overnightRows * overnightLineHeight + 2)
     if (cardHeight > 196) throw new Error(`Day ${index + 1} has too much text for one page. Shorten its description or highlights.`)
     if (!cardOnPage || cardOnPage === 3 || y + cardHeight > 261) {
       page('YOUR DAY-BY-DAY JOURNEY', 'Arrive. Explore. Unwind.', 'A journey built around your chosen places.')
@@ -246,13 +247,13 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     box(photoX + 4, photoY + 4, 16, 13, deep)
     text(String(index + 1).padStart(2, '0'), photoX + 12, photoY + 13, { size: 17, serif: true, color: white, align: 'center' })
     text(`DAY ${String(index + 1).padStart(2, '0')} / ${day.dayType.toUpperCase()} DAY`, textX, y + 6, { size: 8, bold: true, color: gold })
-    let cursor = y + 14
-    cursor += text(day.title, textX, cursor, { size: 16, serif: true, color: forest, width: 95 }) + 2
-    for (const routeDetail of routeDetails) cursor += text(routeDetail, textX, cursor, { size: 8.5, bold: true, color: forest, width: 95 }) + 1
-    cursor += text(day.detail, textX, cursor, { size: 11.5, width: 95, color: deep }) + 2
-    for (const point of day.bullets) cursor += text(`- ${point}`, textX, cursor, { size: 10, width: 95 })
-    text(overnightLabel, textX, y + cardHeight - 4 - (overnightRows - 1) * 4.5, { size: 9, bold: true, color: forest, width: 95 })
-    y += cardHeight + 4; cardOnPage++
+    let cursor = y + 11
+    cursor += text(day.title, textX, cursor, { size: 13, serif: true, color: forest, width: 95 }) + 1
+    for (const routeDetail of routeDetails) cursor += text(routeDetail, textX, cursor, { size: 8, bold: true, color: forest, width: 95 }) + 0.5
+    cursor += text(day.detail, textX, cursor, { size: 9, width: 95, color: deep }) + 1
+    for (const point of day.bullets) cursor += text(`- ${point}`, textX, cursor, { size: 8.5, width: 95 })
+    text(overnightLabel, textX, y + cardHeight - 3 - (overnightRows - 1) * overnightLineHeight, { size: 8.3, bold: true, color: forest, width: 95 })
+    y += cardHeight + 3; cardOnPage++
   }
   y = 300
   for (const group of hotelGroups) {

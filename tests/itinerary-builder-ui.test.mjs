@@ -53,6 +53,31 @@ test('payment configuration errors block preview until retry succeeds', async ()
   } finally { await browser.close() }
 })
 
+test('leisure sightseeing follows the previous overnight and remains editable', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  try {
+    const page = await browser.newPage()
+    await setup(page)
+    await page.goto(`${origin}/admin/panel/itineraries`)
+    await page.getByLabel('Number of days').fill('4')
+    await page.getByLabel('Day 2 type').selectOption('Leisure')
+    const sights = page.getByLabel('Day 2 sightseeing (one per line, up to 5)')
+    assert.match(await sights.inputValue(), /Dal Lake/)
+    assert.match(await sights.inputValue(), /Mughal gardens/)
+    assert.match(await sights.inputValue(), /Hazratbal/)
+    await page.getByLabel('Day 2 type').selectOption('Travel')
+    await page.getByLabel('Day 2 destination').selectOption('Sonamarg')
+    await page.getByLabel('Day 2 overnight').selectOption('Sonamarg')
+    await page.getByLabel('Day 3 type').selectOption('Leisure')
+    const nextSights = page.getByLabel('Day 3 sightseeing (one per line, up to 5)')
+    assert.match(await nextSights.inputValue(), /Thajiwas area/)
+    assert.match(await nextSights.inputValue(), /Sind River/)
+    assert.match(await nextSights.inputValue(), /Sonamarg meadow/)
+    await nextSights.fill('A custom sightseeing plan')
+    assert.equal(await nextSights.inputValue(), 'A custom sightseeing plan')
+  } finally { await browser.close() }
+})
+
 test('each stay defaults to the package category and supports independent upgrades and resets', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   try {
@@ -469,6 +494,7 @@ test('fresh guest-named itineraries support 15 days, Jammu endpoints, Srinagar h
     await page.getByLabel('Day 1 destination').selectOption('Srinagar')
     assert.match(await page.getByLabel('Day 1 sightseeing (one per line, up to 5)').inputValue(), /Dal Lake/)
     await page.getByLabel('Day 1 type').selectOption('Leisure')
+    assert.match(await page.getByLabel('Day 1 sightseeing (one per line, up to 5)').inputValue(), /Bahu Fort/)
     assert.doesNotMatch(await page.getByLabel('Day 1 sightseeing (one per line, up to 5)').inputValue(), /Dal Lake|Sind River/)
     await page.getByLabel('Day 1 type').selectOption('Travel')
     await page.getByLabel('Day 1 destination').selectOption('Sonamarg')
