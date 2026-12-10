@@ -19,6 +19,7 @@ import { canSharePdf, pdfFile, sharePdf } from '../services/pdfSharing'
 import './itineraryBuilder.css'
 
 const textLines = (value: string) => value.split('\n').map(line => line.trim()).filter(Boolean)
+const vehicleItemIds = ['chain-vehicle', 'sonamarg-chain', 'pahalgam-union']
 
 export default function ItineraryBuilderPage() {
   const [draft, setDraft] = useState<ItineraryDraft>(() => synchronizeActivityGuests(createItineraryDraft()))
@@ -41,6 +42,9 @@ export default function ItineraryBuilderPage() {
   const dirty = initialFingerprint !== fingerprint && downloadedFingerprint !== fingerprint
   const validation = itineraryDraftSchema.safeParse(draft)
   const packageDetails = itineraryPackageDetails(draft)
+  const firstVehicleIndex = draft.packageItems.findIndex(item => vehicleItemIds.includes(item.id))
+  const checklistItems = draft.packageItems.filter(item => !vehicleItemIds.includes(item.id))
+  if (firstVehicleIndex >= 0) checklistItems.splice(firstVehicleIndex, 0, ...vehicleItemIds.flatMap(id => draft.packageItems.filter(item => item.id === id)))
   const problems = itineraryProblems(validation.success ? [] : validation.error.issues, {
     dayCount: dayCountInput, dayCountValue: draft.days.length, travellers: numberInputs.travellers, advancePercent: numberInputs.advancePercent,
   })
@@ -309,7 +313,7 @@ export default function ItineraryBuilderPage() {
             </div>
             <details className="itinerary-package-checklist">
               <summary>Choose package inclusions & exclusions ({packageDetails.inclusions.length} included / {packageDetails.exclusions.length} excluded)</summary>
-              <div className="itinerary-package-items">{draft.packageItems.map((item, index) => <div key={item.id} className="itinerary-package-item">
+              <div className="itinerary-package-items">{checklistItems.map((item, index) => <div key={item.id} className="itinerary-package-item">
                 <label className="itinerary-checkbox"><input type="checkbox" checked={item.included} onChange={event => edit({ ...draft, packageItems: draft.packageItems.map(value => value.id === item.id ? { ...value, included: event.target.checked } : value) })} />{item.label || `Item ${index + 1}`}</label>
                 <label className="sr-only" htmlFor={`package-item-${item.id}`}>Edit item {index + 1} wording</label>
                 <input id={`package-item-${item.id}`} maxLength={160} value={item.label} onChange={event => edit({ ...draft, packageItems: draft.packageItems.map(value => value.id === item.id ? { ...value, label: event.target.value } : value) })} />

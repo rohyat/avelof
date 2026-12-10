@@ -496,6 +496,22 @@ test('PDF retains chain vehicles, auto-counted Gondola tickets, payment highligh
   } finally { globalThis.fetch = nativeFetch }
 })
 
+test('payment and final-page QR codes have clickable prompts and destinations', async () => {
+  const nativeFetch = globalThis.fetch
+  globalThis.fetch = async path => new Response(await readFile(new URL(`../public${path}`, import.meta.url)))
+  try {
+    const pdf = await buildEditableItineraryPdf(resizeItinerary(fresh(), 6), [])
+    const finalPage = pdf.internal.pages[pdf.getNumberOfPages()].join('\n')
+    const finalUrls = pdf.getPageInfo(pdf.getNumberOfPages()).pageContext.annotations.filter(annotation => annotation.type === 'link').map(annotation => annotation.options.url)
+    assert.ok(finalPage.includes('CLICK FOR INSTAGRAM') && finalPage.includes('CLICK FOR WEBSITE'))
+    assert.ok(finalUrls.filter(url => url === 'https://www.avelof.in').length >= 3, 'website QR links to the website')
+    assert.ok(finalUrls.filter(url => url === 'https://www.instagram.com/avelof.in/').length >= 4, 'Instagram QR links to Instagram')
+    const paymentPage = pdf.internal.pages.findIndex(page => page?.join('\n').includes('CLICK TO PAY'))
+    assert.ok(paymentPage > 0, 'payment QR has a click prompt')
+    assert.ok(pdf.getPageInfo(paymentPage).pageContext.annotations.some(annotation => annotation.type === 'link' && annotation.options.url.startsWith('upi://pay?')), 'payment QR links to UPI')
+  } finally { globalThis.fetch = nativeFetch }
+})
+
 test('dynamic PDF embeds selected hotels and preserves the design, links and edited totals', async () => {
   const nativeFetch = globalThis.fetch
   globalThis.fetch = async path => {

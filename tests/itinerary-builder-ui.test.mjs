@@ -210,6 +210,17 @@ test('older itinerary templates gain Sonamarg chain vehicles and updated snowfal
     const page = await browser.newPage()
     await setup(page)
     await page.goto(`${origin}/admin/panel/itineraries`)
+    const assertVehicleOrder = async () => {
+      const labels = await page.locator('.itinerary-package-item > label:first-child').allTextContents()
+      const first = labels.indexOf('Chain vehicles from Tangmarg to Gulmarg during snowfall')
+      assert.ok(first >= 0)
+      assert.deepEqual(labels.slice(first, first + 3), [
+        'Chain vehicles from Tangmarg to Gulmarg during snowfall',
+        'Chain vehicles in Sonamarg during snowfall',
+        'Pahalgam union cabs for Aru Valley, Betaab Valley and Chandanwari',
+      ])
+    }
+    await assertVehicleOrder()
     await page.getByLabel('Guest name', { exact: true }).fill('Template Guest')
     await page.getByLabel('Rooms per night', { exact: true }).fill('1')
     await page.getByLabel('Template name', { exact: true }).fill('Old plan')
@@ -221,15 +232,17 @@ test('older itinerary templates gain Sonamarg chain vehicles and updated snowfal
       const draft = templates[0].draft
       draft.packageItems = draft.packageItems.filter(item => item.id !== 'sonamarg-chain')
       const chain = draft.packageItems.find(item => item.id === 'chain-vehicle')
-      Object.assign(chain, { label: 'Chain vehicle in Gulmarg during bad weather', included: true })
+      Object.assign(chain, { label: 'Chain vehicle in Gulmarg during bad weather', included: true, quantity: 2 })
       localStorage.setItem(key, JSON.stringify(templates))
     })
     page.on('dialog', dialog => dialog.accept())
     await page.reload()
     await page.getByRole('button', { name: 'Open Old plan', exact: true }).click()
     await page.locator('.itinerary-package-checklist summary').click()
+    await assertVehicleOrder()
     assert.equal(await page.getByRole('checkbox', { name: 'Chain vehicles from Tangmarg to Gulmarg during snowfall', exact: true }).count(), 1)
     assert.equal(await page.getByRole('checkbox', { name: 'Chain vehicles in Sonamarg during snowfall', exact: true }).count(), 1)
+    assert.equal(await page.locator('#qty-chain-vehicle').inputValue(), '2')
   } finally { await browser.close() }
 })
 
