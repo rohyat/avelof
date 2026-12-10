@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { arrivalDay, changeArrivalPlan, changeItineraryMeals, createItineraryDraft, destinationDay, destinationImages, eligibleStayHotels, getPackagePricing, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, stayDisplayName, suggestedOvernightForDestination, synchronizeItinerary, updateDayPlan } from '../src/data/itineraryBuilder.ts'
+import { arrivalDay, changeArrivalPlan, changeItineraryMeals, createItineraryDraft, destinationDay, destinationImages, eligibleStayHotels, getPackagePricing, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, stayDisplayName, suggestedOvernightForDestination, synchronizeActivityGuests, synchronizeItinerary, updateDayPlan } from '../src/data/itineraryBuilder.ts'
 import { destinations, rentalCars } from '../src/data/catalog.ts'
 import { itineraryContact } from '../src/config.ts'
 import { itineraryDraftSchema } from '../src/services/itineraryBuilderSchema.ts'
@@ -444,6 +444,26 @@ test('Gondola counts all adults and children and legacy chain vehicles remain vi
     : item.id === 'chain-vehicle' ? { ...item, included: true, pricePerUnit: undefined, quantity: 2 } : item)
   assert.equal(getPackagePricing(draft).activityTotal, 9900)
   assert.equal(getPackagePricing({ ...draft, numAdults: undefined }).activityTotal, 9900)
+})
+
+test('snowfall chain vehicles are optional at INR 3,000 and old labels are updated', () => {
+  const draft = fresh()
+  const sonamargChain = draft.packageItems.find(item => item.id === 'sonamarg-chain')
+  assert.equal(sonamargChain.label, 'Chain vehicles in Sonamarg during snowfall')
+  assert.equal(sonamargChain.pricePerUnit, 3000)
+  sonamargChain.included = true
+  sonamargChain.quantity = 2
+  assert.equal(getPackagePricing(draft).activityTotal, 6000)
+
+  const legacy = {
+    ...draft,
+    packageItems: draft.packageItems.map(item => item.id === 'chain-vehicle'
+      ? { ...item, label: 'Chain vehicle in Gulmarg during bad weather' }
+      : item.id === 'sonamarg-chain' ? { ...item, label: 'Chain vehicles in Sonamarg' } : item),
+  }
+  const updated = synchronizeActivityGuests(legacy)
+  assert.equal(updated.packageItems.find(item => item.id === 'chain-vehicle').label, 'Chain vehicles from Tangmarg to Gulmarg during snowfall')
+  assert.equal(updated.packageItems.find(item => item.id === 'sonamarg-chain').label, 'Chain vehicles in Sonamarg during snowfall')
 })
 
 test('PDF retains chain vehicles, auto-counted Gondola tickets, payment highlight and non-clickable photos', async () => {

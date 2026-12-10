@@ -177,7 +177,7 @@ test('cab quantities can be cleared and Gondola tickets follow adults and childr
     await page.getByLabel('Number of adults', { exact: true }).fill('3')
     await page.getByLabel('Number of children (7-15 years)', { exact: true }).fill('2')
     await page.locator('.itinerary-package-checklist summary').click()
-    await page.getByRole('checkbox', { name: 'Chain vehicle in Gulmarg during bad weather', exact: true }).check()
+    await page.getByRole('checkbox', { name: 'Chain vehicles from Tangmarg to Gulmarg during snowfall', exact: true }).check()
     const quantity = page.locator('#qty-chain-vehicle')
     assert.equal(await quantity.inputValue(), '1')
     await quantity.fill('')
@@ -187,6 +187,10 @@ test('cab quantities can be cleared and Gondola tickets follow adults and childr
     await quantity.fill('')
     await quantity.blur()
     assert.equal(await quantity.inputValue(), '1')
+    await page.getByRole('checkbox', { name: 'Chain vehicles in Sonamarg during snowfall', exact: true }).check()
+    const sonamargQuantity = page.locator('#qty-sonamarg-chain')
+    assert.equal(await sonamargQuantity.inputValue(), '1')
+    assert.equal(await page.getByText('INR 3,000 per vehicle', { exact: true }).count(), 2)
     await page.getByRole('checkbox', { name: 'Gulmarg Gondola tickets', exact: true }).check()
     const tickets = page.getByLabel('Number of Gondola guests', { exact: true })
     assert.equal(await tickets.inputValue(), '5')
@@ -197,6 +201,35 @@ test('cab quantities can be cleared and Gondola tickets follow adults and childr
       await page.setViewportSize({ width, height: 900 })
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
     }
+  } finally { await browser.close() }
+})
+
+test('older itinerary templates gain Sonamarg chain vehicles and updated snowfall labels', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  try {
+    const page = await browser.newPage()
+    await setup(page)
+    await page.goto(`${origin}/admin/panel/itineraries`)
+    await page.getByLabel('Guest name', { exact: true }).fill('Template Guest')
+    await page.getByLabel('Rooms per night', { exact: true }).fill('1')
+    await page.getByLabel('Template name', { exact: true }).fill('Old plan')
+    await page.getByRole('button', { name: 'Save as template', exact: true }).click()
+    await page.getByRole('status').filter({ hasText: 'Template saved in this browser only' }).waitFor()
+    await page.evaluate(() => {
+      const key = 'avelof:itinerary-templates:v1'
+      const templates = JSON.parse(localStorage.getItem(key))
+      const draft = templates[0].draft
+      draft.packageItems = draft.packageItems.filter(item => item.id !== 'sonamarg-chain')
+      const chain = draft.packageItems.find(item => item.id === 'chain-vehicle')
+      Object.assign(chain, { label: 'Chain vehicle in Gulmarg during bad weather', included: true })
+      localStorage.setItem(key, JSON.stringify(templates))
+    })
+    page.on('dialog', dialog => dialog.accept())
+    await page.reload()
+    await page.getByRole('button', { name: 'Open Old plan', exact: true }).click()
+    await page.locator('.itinerary-package-checklist summary').click()
+    assert.equal(await page.getByRole('checkbox', { name: 'Chain vehicles from Tangmarg to Gulmarg during snowfall', exact: true }).count(), 1)
+    assert.equal(await page.getByRole('checkbox', { name: 'Chain vehicles in Sonamarg during snowfall', exact: true }).count(), 1)
   } finally { await browser.close() }
 })
 

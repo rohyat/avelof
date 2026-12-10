@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowDown, ArrowUp, Download, Plus, RefreshCw, Share2, Trash2 } from 'lucide-react'
 import { z } from 'zod'
 import { rentalCars } from '../data/catalog'
-import { getGuestDistribution, gondolaPhasePrices, synchronizeActivityGuests } from '../data/itineraryBuilder'
+import { getGuestDistribution, gondolaPhasePrices, itineraryPackageItems, synchronizeActivityGuests } from '../data/itineraryBuilder'
 import { changeStayHotelTier, itineraryTierNames, stayHotelTier } from '../data/itineraryBuilder'
 import { destinationOptions } from '../data/destinationOptions'
 import { itineraryTerms } from '../data/itineraryTerms'
@@ -138,6 +138,10 @@ export default function ItineraryBuilderPage() {
     openDraft(createItineraryDraft(draft.tier))
   }
   function openDraft(next: ItineraryDraft) {
+    if (!next.packageItems.some(item => item.id === 'sonamarg-chain') && next.packageItems.length < 40) {
+      const item = itineraryPackageItems.find(value => value.id === 'sonamarg-chain')!
+      next = { ...next, packageItems: [...next.packageItems, { ...item }] }
+    }
     next = synchronizeActivityGuests(next)
     setQuantityInputs({})
     setDraft(next); setDayCountInput(String(next.days.length)); setDownloadedFingerprint('')
@@ -310,7 +314,7 @@ export default function ItineraryBuilderPage() {
                 <label className="sr-only" htmlFor={`package-item-${item.id}`}>Edit item {index + 1} wording</label>
                 <input id={`package-item-${item.id}`} maxLength={160} value={item.label} onChange={event => edit({ ...draft, packageItems: draft.packageItems.map(value => value.id === item.id ? { ...value, label: event.target.value } : value) })} />
                 <span>{item.included ? 'Included' : 'Excluded'}</span>
-                {item.included && (item.id === 'pahalgam-union' || item.id === 'zojila-union' || item.id === 'chain-vehicle') && <div className="itinerary-quantity-control">
+                {item.included && (item.id === 'pahalgam-union' || item.id === 'zojila-union' || item.id === 'chain-vehicle' || item.id === 'sonamarg-chain') && <div className="itinerary-quantity-control">
                   <label htmlFor={`qty-${item.id}`}>Number of vehicles</label>
                   <input type="number" id={`qty-${item.id}`} min={1} max={100} value={quantityInputs[item.id] ?? String(item.quantity ?? 1)} onChange={event => changeQuantity(item.id, event.target.value)} onBlur={() => normalizeQuantity(item.id)} />
                   <span>INR {item.pricePerUnit?.toLocaleString('en-IN')} per vehicle</span>

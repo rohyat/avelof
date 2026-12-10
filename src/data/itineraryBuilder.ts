@@ -22,7 +22,8 @@ export const itineraryPackageItems = [
   { id: 'tolls', label: 'Toll taxes', included: true, quantity: 1 },
   { id: 'shikara', label: 'Complementary one-hour Shikara ride', included: true, quantity: 1 },
   { id: 'pahalgam-union', label: 'Pahalgam union cabs for Aru Valley, Betaab Valley and Chandanwari', included: false, pricePerUnit: 2700, quantity: 1 },
-  { id: 'chain-vehicle', label: 'Chain vehicles from Tangmarg to Gulmarg', included: false, pricePerUnit: 3000, quantity: 1 },
+  { id: 'chain-vehicle', label: 'Chain vehicles from Tangmarg to Gulmarg during snowfall', included: false, pricePerUnit: 3000, quantity: 1 },
+  { id: 'sonamarg-chain', label: 'Chain vehicles in Sonamarg during snowfall', included: false, pricePerUnit: 3000, quantity: 1 },
   { id: 'zojila-union', label: 'Sonamarg union cabs for Zojila Pass', included: false, pricePerUnit: 5000, quantity: 1 },
   { id: 'gondola', label: 'Gulmarg Gondola tickets', included: false, pricePerUnit: gondolaPhasePrices.phase1, quantity: 1, childOptions: [
     { id: 'gondola-phase1', label: 'Phase 1', price: gondolaPhasePrices.phase1, selected: false },
@@ -67,7 +68,8 @@ export function synchronizeActivityGuests(draft: ItineraryDraft): ItineraryDraft
         ...(['pahalgam-union', 'chain-vehicle', 'gondola'].includes(item.id) && defaults?.pricePerUnit !== undefined
           ? { pricePerUnit: defaults.pricePerUnit }
           : defaults?.pricePerUnit !== undefined && item.pricePerUnit === undefined ? { pricePerUnit: defaults.pricePerUnit } : {}),
-        ...(item.id === 'chain-vehicle' && ['Chain vehicle in Gulmarg during bad weather', 'Changed vehicles in Gulmarg during bad weather'].includes(item.label) ? { label: defaults!.label } : {}),
+        ...(item.id === 'chain-vehicle' && ['Chain vehicles from Tangmarg to Gulmarg', 'Chain vehicle in Gulmarg during bad weather', 'Changed vehicles in Gulmarg during bad weather'].includes(item.label) ? { label: defaults!.label } : {}),
+        ...(item.id === 'sonamarg-chain' && item.label === 'Chain vehicles in Sonamarg' ? { label: defaults!.label } : {}),
         ...(item.id === 'gondola' ? {
           quantity,
           childOptions: (item.childOptions ?? itineraryPackageItems.find(value => value.id === 'gondola')!.childOptions)?.map(option => ({
