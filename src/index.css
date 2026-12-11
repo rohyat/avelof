@@ -154,6 +154,7 @@ img { display: block; max-width: 100%; }
 .page-width { width: min(1200px, calc(100% - 72px)); margin-inline: auto; }
 .home-destinations { padding-block: 16px; }
 .home-destination-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; max-width: 248px; margin-inline: auto; }
+.home-destination-grid-wide { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 420px; }
 .home-destination-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 112px; padding: 12px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--ivory); color: var(--ink); text-align: center; }
 .home-destination-card:not(:disabled):hover { border-color: var(--forest); background: var(--glacier); }
 .home-destination-card[aria-current="page"], .home-destination-card[aria-current="page"]:hover { background: #18594e; border-color: #18594e; color: #fff; box-shadow: 0 0 0 2px var(--ivory), 0 0 0 3px #18594e; }
@@ -164,6 +165,16 @@ img { display: block; max-width: 100%; }
 .home-destination-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--glacier); color: var(--forest); }
 .home-destination-card:disabled .home-destination-icon { color: var(--muted); }
 .home-destination-name { font-weight: 700; font-size: 15px; }
+.home-destination-card-himachal { position: relative; background: #eef1f0; border-color: #cdd5d2; color: #687773; }
+.home-destination-coming-soon { position: absolute; top: 8px; right: 0; left: 0; color: #a87835; font-size: 7px; font-weight: 700; letter-spacing: .08em; text-align: center; }
+.home-destination-card-himachal { cursor: not-allowed; }
+.home-destination-card-himachal:hover { border-color: #b7c2be; background: #e7ecea; color: #687773; box-shadow: 0 2px 8px rgba(61, 76, 71, .1); }
+.home-destination-card-himachal .home-destination-icon { background: #dfe6e3; color: #687773; }
+.home-destination-card-himachal:hover .home-destination-icon { background: #d8e1dd; border: 1px solid #b7c2be; color: #566862; box-shadow: 0 0 0 3px #e7ecea; }
+.home-destination-place { position: absolute; right: 0; bottom: 12px; left: 0; display: grid; justify-items: center; color: var(--muted); font-size: 11px; font-weight: 600; pointer-events: none; }
+.home-destination-place-item { grid-area: 1 / 1; display: flex; align-items: center; gap: 4px; opacity: 0; animation: home-place-cycle 6.6s var(--place-delay) infinite; }
+@keyframes home-place-cycle { 0%, 27% { opacity: 0; transform: translateX(28px); } 6%, 21% { opacity: 1; transform: translateX(0); } 33%, 100% { opacity: 0; transform: translateX(-28px); } }
+@media (prefers-reduced-motion: reduce) { .home-destination-place-item { animation: none; } .home-destination-place-item:first-child { opacity: 1; } }
 .home-destination-status { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11px; }
 @media (min-width: 601px) {
   .home-destination-card { aspect-ratio: 1; min-height: 0; padding: 8px 4px; }
@@ -174,6 +185,7 @@ img { display: block; max-width: 100%; }
 @media (max-width: 600px) {
   .home-destinations { width: calc(100% - 24px); padding-block: 12px; }
   .home-destination-grid { gap: 18px; max-width: 178px; }
+  .home-destination-grid-wide { max-width: 348px; }
   .home-destination-card { aspect-ratio: 1; min-height: 0; padding: 3px 1px; gap: 2px; }
   .home-destination-icon { width: 22px; height: 22px; flex-shrink: 0; }
   .home-destination-icon svg { width: 18px; height: 18px; }
