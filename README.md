@@ -12,12 +12,14 @@ npm run dev
 Create a production build with `npm run build`. Run the configured linter with `npm run lint`.
 
 The shareable `/trip-enquiry` page is a separate, mobile-first Kashmir preference
-journey for WhatsApp and Instagram messages. Guests browse places one at a time,
-choose stay styles per place, and request vehicles, eligible local union cabs and
+journey for WhatsApp and Instagram messages. Guests select places from visual cards,
+choose one stay style for the trip, and request vehicles, eligible local union cabs and
 activities. Guests choose one of the current and next five months, or enter exact
 travel dates. Choices remain in page memory; the page does not submit them to D1.
+Travellers are counted as adults (16+), children aged 7–15, and children under 7;
+the page states that children below 7 are complimentary.
 After one minute on the same step, a dismissible WhatsApp help link appears.
-The timer resets on navigation (including individual stay and exact-date choices).
+The timer resets on navigation (including the exact-date choice).
 The link opens a generic message that the guest must send; it does not share
 their in-progress answers.
 The final link opens a prefilled WhatsApp message to the number in `src/config.ts`;
@@ -28,9 +30,11 @@ Stay preferences show 2-star for Budget-friendly, 3- to 4-star for Premium and
 4- to 5-star for Luxury; classification and availability require confirmation.
 The locally stored budget-room example comes from an approved two-star listing
 and the luxury-room example from an approved four-star listing. Neither promises
-that property or its amenities. Destinations are browsed one at a time, with
-selection and arrow controls above the photo. Vehicle cards depend on the total
-number of travellers, including children: 1–3 see Sedan/Innova/Crysta, 4–6 see
+that property or its amenities. Srinagar, Gulmarg, Pahalgam and Sonamarg appear
+first; Srinagar is selected by default but can be removed. More destination
+cards, including Doodhpathri, can be expanded. Guests can
+tap the photo or Add area to select a place. Vehicle cards depend on the total
+number of travellers, including children under 7: 1–3 see Sedan/Innova/Crysta, 4–6 see
 Ertiga/Innova/Crysta, 7–12 see Tempo Travellers and Urbania, and larger groups
 see fitting listed group vehicles or help arranging multiple vehicles. A stay
 choice expresses a preference rather than an overnight reservation.

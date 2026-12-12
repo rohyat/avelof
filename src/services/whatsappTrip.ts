@@ -10,8 +10,9 @@ export interface WhatsAppTrip {
   dateChoice: string
   adults: number
   children: number
+  youngChildren: number
   placeIds: string[]
-  stays: Record<string, TripStayStyle>
+  stay: TripStayStyle | ''
   activityIds: string[]
   helpWithActivities: boolean
   vehicleId: string
@@ -21,12 +22,7 @@ export interface WhatsAppTrip {
 
 export function formatWhatsAppTrip(trip: WhatsAppTrip) {
   const places = destinationOptions.filter((place) => trip.placeIds.includes(place.id))
-  const stays = places.map((place) => {
-    const choice = trip.stays[place.id]
-    const style = tripStayStyles.find((option) => option.id === choice)
-    const label = style ? `${style.name} (${style.stars})` : 'Help me decide'
-    return `- ${place.name}: ${label}`
-  })
+  const stay = tripStayStyles.find((option) => option.id === trip.stay)
   const activities = activitiesForPlaces(trip.placeIds).filter((activity) => trip.activityIds.includes(activity.id))
   const cabOptions = whatsappCabOptions(trip.placeIds)
   const cabs = cabOptions.filter((option) => trip.unionCabIds.includes(option.id))
@@ -35,11 +31,10 @@ export function formatWhatsAppTrip(trip: WhatsAppTrip) {
     'Hello AVELOF! Please help me plan my Kashmir trip.',
     '',
     `Dates: ${trip.dateChoice === 'exact' ? `${trip.startDate} to ${trip.endDate}` : `Around ${formatTripMonth(trip.dateChoice)} (exact dates to be confirmed)`}`,
-    `Travellers: ${trip.adults} adult(s), ${trip.children} child(ren)`,
+    `Travellers: ${trip.adults} adult(s) (16+), ${trip.children} child(ren) (7–15), ${trip.youngChildren} child(ren) under 7`,
     `Places: ${places.map((place) => place.name).join(', ')}`,
     '',
-    'Stay preferences:',
-    ...stays,
+    `Stay preference for the trip: ${stay ? `${stay.name} (${stay.stars})` : 'Help me decide'}`,
     '',
     `Vehicle: ${vehicle?.name ?? 'Help me choose'}`,
     ...(cabOptions.length ? [`Local cabs / chain vehicles: ${cabs.length ? cabs.map((cab) => cab.label).join('; ') : 'None requested'}`] : []),

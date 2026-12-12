@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { chromium } from 'playwright'
+import { chromium, webkit } from 'playwright'
 
 const origin = process.env.AVELOF_TRIP_TEST_URL || 'http://127.0.0.1:8793'
 
@@ -10,19 +10,176 @@ async function assertMobileFits(page) {
   await page.setViewportSize({ width: 390, height: 844 })
 }
 
-async function assertControlsAboveCard(page, previous, select, next, card) {
-  const boxes = await Promise.all([
-    page.getByRole('button', { name: previous }).boundingBox(),
-    page.getByRole('button', { name: select }).boundingBox(),
-    page.getByRole('button', { name: next }).boundingBox(),
-    page.locator(card).boundingBox(),
-  ])
-  for (const box of boxes.slice(0, 3)) {
-    assert.ok(box.y + box.height <= boxes[3].y)
-  }
-  assert.ok(Math.abs(boxes[0].y - boxes[1].y) < 1)
-  assert.ok(Math.abs(boxes[1].y - boxes[2].y) < 1)
+function placeCard(page, name) {
+  return page.locator('.wa-trip-place-card').filter({ has: page.locator('.wa-trip-place-card-name', { hasText: new RegExp(`^${name}$`) }) })
 }
+
+async function setTravellerCount(page, label, value) {
+  const count = page.getByLabel(`${label} total`)
+  let current = Number(await count.innerText())
+  while (current !== value) {
+    const change = current < value ? 1 : -1
+    await page.getByRole('button', { name: `${change > 0 ? 'Add' : 'Remove'} ${label}`, exact: true }).click()
+    current += change
+  }
+}
+
+test('traveller counters include complimentary young children in vehicles and the message', async () => {
+  const browser = await webkit.launch({ headless: true })
+  const page = await browser.newPage({ viewport: { width: 320, height: 844 }, isMobile: true, hasTouch: true })
+  try {
+    await page.goto(`${origin}/trip-enquiry`)
+    await page.locator('.wa-trip-month').first().tap()
+    assert.ok(await page.getByText('Children below 7 years are complimentary.').isVisible())
+    assert.ok(await page.getByText('7 to 15 years').isVisible())
+    assert.ok(await page.getByText('16 years and above').isVisible())
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+    const rows = await page.locator('.wa-trip-traveller-row').evaluateAll((items) => items.map((item) => item.getBoundingClientRect().y))
+    assert.ok(rows[0] < rows[1] && rows[1] < rows[2])
+    assert.ok(await page.getByRole('button', { name: 'Remove Children under 7' }).isDisabled())
+    await page.getByRole('button', { name: 'Remove Adults' }).tap()
+    assert.ok(await page.getByRole('button', { name: 'Remove Adults' }).isDisabled())
+    await page.getByRole('button', { name: 'Add Adults' }).tap()
+    await page.getByRole('button', { name: 'Add Children', exact: true }).tap()
+    await page.getByRole('button', { name: 'Add Children under 7' }).tap()
+    await page.getByRole('button', { name: 'Continue' }).tap()
+    await page.getByRole('button', { name: 'Continue' }).tap()
+    await page.getByRole('button', { name: /I'm not sure/ }).tap()
+    await page.getByRole('button', { name: 'Continue to vehicles' }).tap()
+    assert.ok(await page.getByText('Choose a vehicle for 4 travellers', { exact: false }).isVisible())
+    assert.deepEqual(await page.locator('.wa-trip-vehicle strong').allTextContents(), ['Maruti Suzuki Ertiga', 'Toyota Innova', 'Toyota Innova Crysta'])
+    await page.getByRole('button', { name: 'Continue' }).tap()
+    await page.getByRole('button', { name: 'Help me decide activities later' }).tap()
+    const message = new URL(await page.getByRole('link', { name: 'Send your requirements on WhatsApp' }).getAttribute('href')).searchParams.get('text')
+    assert.ok(message.includes('2 adult(s) (16+), 1 child(ren) (7–15), 1 child(ren) under 7'))
+    assert.ok(message.includes('Places: Srinagar'))
+  } finally {
+    await browser.close()
+  }
+})
+
+test('traveller counters enforce the 100-person limit across age groups', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  const page = await browser.newPage()
+  try {
+    await page.goto(`${origin}/trip-enquiry`)
+    await page.locator('.wa-trip-month').first().click()
+    await setTravellerCount(page, 'Adults', 99)
+    await page.getByRole('button', { name: 'Add Children under 7' }).click()
+    for (const label of ['Adults', 'Children', 'Children under 7']) {
+      assert.ok(await page.getByRole('button', { name: `Add ${label}`, exact: true }).isDisabled())
+    }
+    await page.getByRole('button', { name: 'Remove Children under 7' }).click()
+    assert.ok(await page.getByRole('button', { name: 'Add Children', exact: true }).isEnabled())
+  } finally {
+    await browser.close()
+  }
+})
+
+test('place cards show four choices and preserve extra selections through navigation', async () => {
+  const browser = await webkit.launch({ headless: true })
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  try {
+    await page.goto(`${origin}/trip-enquiry`)
+    await page.locator('.wa-trip-month').first().click()
+    await page.getByRole('button', { name: 'Continue' }).click()
+    assert.deepEqual(await page.locator('.wa-trip-place-card-name').allTextContents(), ['Srinagar', 'Gulmarg', 'Pahalgam', 'Sonamarg'])
+    assert.equal(await placeCard(page, 'Srinagar').getAttribute('aria-pressed'), 'true')
+    for (const name of ['Gulmarg', 'Pahalgam', 'Sonamarg']) assert.equal(await placeCard(page, name).getAttribute('aria-pressed'), 'false')
+    assert.equal((await page.locator('.wa-trip-selection').innerText()).trim(), 'Your places: Srinagar')
+    assert.equal(await page.getByRole('button', { name: 'Next place' }).count(), 0)
+    for (const width of [320, 375, 390, 430, 768]) {
+      await page.setViewportSize({ width, height: 844 })
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+      const positions = await page.locator('.wa-trip-place-card').evaluateAll((cards) => cards.map((card) => {
+        const rect = card.getBoundingClientRect()
+        return { x: rect.x, y: rect.y, width: rect.width }
+      }))
+      assert.equal(positions.length, 4)
+      assert.ok(Math.abs(positions[0].y - positions[1].y) < 1)
+      assert.ok(positions[1].x >= positions[0].x + positions[0].width)
+      const addArea = await placeCard(page, 'Srinagar').locator('.wa-trip-place-card-status').boundingBox()
+      assert.ok(addArea.height >= 44)
+    }
+    await placeCard(page, 'Srinagar').locator('.wa-trip-place-card-status').tap()
+    assert.equal(await placeCard(page, 'Srinagar').getAttribute('aria-pressed'), 'false')
+    await page.getByRole('button', { name: 'Continue' }).click()
+    assert.ok(await page.getByRole('alert').innerText().then((text) => text.includes('at least one place')))
+    await placeCard(page, 'Srinagar').locator('img').tap()
+    assert.equal(await placeCard(page, 'Srinagar').getAttribute('aria-pressed'), 'true')
+    assert.equal((await placeCard(page, 'Srinagar').locator('.wa-trip-place-card-status').innerText()).trim(), 'Added')
+    await placeCard(page, 'Srinagar').locator('img').tap()
+    const more = page.getByRole('button', { name: 'More places', exact: true })
+    assert.equal(await more.getAttribute('aria-expanded'), 'false')
+    await more.click()
+    assert.equal(await page.getByRole('button', { name: 'Show fewer places' }).getAttribute('aria-expanded'), 'true')
+    await placeCard(page, 'Doodhpathri').locator('.wa-trip-place-card-status').tap()
+    await placeCard(page, 'Yusmarg').click()
+    await page.getByRole('button', { name: 'Show fewer places' }).click()
+    assert.ok((await page.locator('.wa-trip-selection').innerText()).includes('Yusmarg'))
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await page.getByRole('button', { name: 'Back' }).click()
+    assert.equal(await placeCard(page, 'Srinagar').getAttribute('aria-pressed'), 'false')
+    assert.ok((await page.locator('.wa-trip-selection').innerText()).includes('Doodhpathri'))
+    await page.getByRole('button', { name: 'More places' }).click()
+    assert.equal(await placeCard(page, 'Doodhpathri').getAttribute('aria-pressed'), 'true')
+    assert.equal(await placeCard(page, 'Yusmarg').getAttribute('aria-pressed'), 'true')
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await page.getByRole('button', { name: /I'm not sure/ }).click()
+    await page.getByRole('button', { name: 'Continue to vehicles' }).click()
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await page.getByRole('button', { name: 'Help me decide activities later' }).click()
+    const message = new URL(await page.getByRole('link', { name: 'Send your requirements on WhatsApp' }).getAttribute('href')).searchParams.get('text')
+    assert.ok(message.includes('Places: Doodhpathri, Yusmarg'))
+  } finally {
+    await browser.close()
+  }
+})
+
+test('one stay choice covers all places and photos fill square frames on mobile WebKit', async () => {
+  const browser = await webkit.launch({ headless: true })
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  try {
+    await page.goto(`${origin}/trip-enquiry`)
+    await page.locator('.wa-trip-month').first().click()
+    await page.getByRole('button', { name: 'Continue' }).click()
+    for (const place of ['Gulmarg', 'Pahalgam']) await placeCard(page, place).click()
+    await page.getByRole('button', { name: 'Continue' }).click()
+    assert.ok(await page.getByText('Choose one stay style for your trip.', { exact: false }).isVisible())
+    for (const width of [320, 375, 390, 430, 768]) {
+      await page.setViewportSize({ width, height: 844 })
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+      const photos = await page.locator('.wa-trip-stays .wa-trip-stay > img').evaluateAll((images) => images.map((image) => {
+        const box = image.getBoundingClientRect()
+        return { width: box.width, height: box.height, fit: getComputedStyle(image).objectFit, loaded: image.complete && image.naturalWidth > 0 }
+      }))
+      assert.equal(photos.length, 3)
+      for (const photo of photos) {
+        assert.ok(Math.abs(photo.width - photo.height) < 1, `${width}px: ${photo.width} x ${photo.height}`)
+        assert.equal(photo.fit, 'cover')
+        assert.ok(photo.loaded)
+      }
+    }
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: 'Continue to vehicles' }).click()
+    assert.ok(await page.getByRole('alert').innerText().then((text) => text.includes('choose a stay option')))
+    await page.getByRole('button', { name: /Premium A premium feel/ }).click()
+    await page.getByRole('button', { name: 'Continue to vehicles' }).click()
+    await page.getByRole('heading', { name: /How would you\s*like to travel/ }).waitFor()
+    await page.getByRole('button', { name: 'Back' }).click()
+    assert.equal(await page.getByRole('button', { name: /Premium A premium feel/ }).getAttribute('aria-pressed'), 'true')
+    await page.getByRole('button', { name: 'Continue to vehicles' }).click()
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await page.getByRole('button', { name: 'Help me decide activities later' }).click()
+    const message = new URL(await page.getByRole('link', { name: 'Send your requirements on WhatsApp' }).getAttribute('href')).searchParams.get('text')
+    assert.ok(message.includes('Places: Srinagar, Gulmarg, Pahalgam'))
+    assert.ok(message.includes('Stay preference for the trip: Premium (3-star to 4-star hotels)'))
+    assert.equal((message.match(/Stay preference/g) || []).length, 1)
+  } finally {
+    await browser.close()
+  }
+})
 
 test('WhatsApp help appears after one minute on a question and resets on navigation', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
@@ -84,22 +241,20 @@ test('mobile WhatsApp trip enquiry keeps choices local and formats the complete 
     assert.ok(await page.locator('.wa-trip-welcome-photo img').evaluate((img) => img.complete && img.naturalWidth > 0))
     await page.getByRole('button', { name: 'January 2027' }).click()
     assert.ok(await page.getByRole('heading', { name: /Who's coming/ }).isVisible())
-    await page.getByLabel('Adults', { exact: true }).fill('3')
-    await page.getByLabel('Children', { exact: true }).fill('1')
+    await setTravellerCount(page, 'Adults', 3)
+    await setTravellerCount(page, 'Children', 1)
     await page.getByRole('button', { name: 'Continue' }).click()
+    await placeCard(page, 'Srinagar').click()
     await page.getByRole('button', { name: 'Continue' }).click()
     assert.ok(await page.getByRole('alert').isVisible())
-    assert.ok(await page.getByRole('heading', { name: 'Srinagar', exact: true }).isVisible())
-    assert.ok(await page.locator('.wa-trip-place img').evaluate((img) => img.complete && img.naturalWidth > 0))
+    assert.ok(await placeCard(page, 'Srinagar').isVisible())
+    assert.ok(await placeCard(page, 'Srinagar').locator('img').evaluate((img) => img.complete && img.naturalWidth > 0))
     await assertMobileFits(page)
-    await assertControlsAboveCard(page, 'Previous place', 'Add this place', 'Next place', '.wa-trip-place')
-    await page.getByRole('button', { name: 'Add this place' }).click()
-    await page.getByRole('button', { name: 'Next place' }).click()
-    assert.ok(await page.getByRole('heading', { name: 'Gulmarg', exact: true }).isVisible())
-    await page.getByRole('button', { name: 'Add this place' }).click()
+    await placeCard(page, 'Srinagar').click()
+    await placeCard(page, 'Gulmarg').click()
     await page.getByRole('button', { name: 'Continue' }).click()
     await assertMobileFits(page)
-    await page.getByRole('button', { name: 'Next place' }).click()
+    await page.getByRole('button', { name: 'Continue to vehicles' }).click()
     assert.ok(await page.getByRole('alert').isVisible())
     const premium = page.getByRole('button', { name: /Premium A premium feel/ })
     assert.ok(await premium.getByText('MOST SELLING').isVisible())
@@ -114,10 +269,8 @@ test('mobile WhatsApp trip enquiry keeps choices local and formats the complete 
     assert.ok(await budget.locator('img').evaluate((img) => img.complete && img.naturalWidth > 0))
     assert.ok(await luxury.locator('img').evaluate((img) => img.complete && img.naturalWidth > 0))
     await premium.click()
-    await page.getByRole('button', { name: 'Next place' }).click()
     assert.equal(await page.getByRole('button', { name: /Day trip/ }).count(), 0)
-    await page.getByRole('button', { name: /Budget-friendly A practical stay/ }).click()
-    await page.getByRole('button', { name: 'Continue' }).click()
+    await page.getByRole('button', { name: 'Continue to vehicles' }).click()
     await assertMobileFits(page)
     assert.equal(await page.locator('.wa-trip-vehicle').count(), 3)
     const ertiga = page.getByRole('button', { name: /Maruti Suzuki Ertiga/ })
@@ -139,7 +292,7 @@ test('mobile WhatsApp trip enquiry keeps choices local and formats the complete 
     assert.equal(url.host, 'wa.me')
     assert.equal(url.pathname, '/919149418161')
     const message = url.searchParams.get('text')
-    for (const part of ['Around January 2027 (exact dates to be confirmed)', '3 adult(s), 1 child(ren)', 'Srinagar: Premium', 'Gulmarg: Budget-friendly', 'Maruti Suzuki Ertiga', 'chain vehicles or local union cabs in Gulmarg', 'Dal Lake shikara ride', 'Gulmarg Gondola ride', 'A quiet room, please.', 'not a confirmed booking']) assert.ok(message.includes(part), part)
+    for (const part of ['Around January 2027 (exact dates to be confirmed)', '3 adult(s) (16+), 1 child(ren) (7–15), 0 child(ren) under 7', 'Places: Srinagar, Gulmarg', 'Stay preference for the trip: Premium (3-star to 4-star hotels)', 'Maruti Suzuki Ertiga', 'chain vehicles or local union cabs in Gulmarg', 'Dal Lake shikara ride', 'Gulmarg Gondola ride', 'A quiet room, please.', 'not a confirmed booking']) assert.ok(message.includes(part), part)
     for (const width of [320, 390, 768, 1024]) {
       await page.setViewportSize({ width, height: 844 })
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
@@ -157,14 +310,10 @@ test('removing a destination removes its dependent preferences', async () => {
     await page.goto(`${origin}/trip-enquiry`)
     await page.locator('.wa-trip-month').first().click()
     await page.getByRole('button', { name: 'Continue' }).click()
-    await page.getByRole('button', { name: 'Add this place' }).click()
-    await page.getByRole('button', { name: 'Next place' }).click()
-    await page.getByRole('button', { name: 'Add this place' }).click()
+    await placeCard(page, 'Gulmarg').click()
     await page.getByRole('button', { name: 'Continue' }).click()
     await page.getByRole('button', { name: /Luxury More comfort/ }).click()
-    await page.getByRole('button', { name: 'Next place' }).click()
-    await page.getByRole('button', { name: /Budget-friendly A practical stay/ }).click()
-    await page.getByRole('button', { name: 'Continue' }).click()
+    await page.getByRole('button', { name: 'Continue to vehicles' }).click()
     await page.getByRole('button', { name: 'Continue' }).click()
     await page.getByLabel(/Ask about chain vehicles or local union cabs in Gulmarg/).check()
     await page.getByRole('button', { name: 'Continue' }).click()
@@ -173,11 +322,10 @@ test('removing a destination removes its dependent preferences', async () => {
     await page.getByRole('button', { name: 'Back' }).click()
     await page.getByRole('button', { name: 'Back' }).click()
     await page.getByRole('button', { name: 'Back' }).click()
-    await page.getByRole('button', { name: 'Back' }).click()
-    await page.getByRole('button', { name: 'Added to my trip' }).click()
+    await placeCard(page, 'Gulmarg').click()
     await page.getByRole('button', { name: 'Continue' }).click()
     assert.ok(await page.getByRole('button', { name: /Luxury More comfort/ }).getAttribute('aria-pressed') === 'true')
-    await page.getByRole('button', { name: 'Continue' }).click()
+    await page.getByRole('button', { name: 'Continue to vehicles' }).click()
     await page.getByRole('button', { name: 'Continue' }).click()
     assert.ok(await page.getByRole('heading', { name: /A little more adventure/ }).isVisible())
     assert.equal(await page.getByRole('progressbar').getAttribute('aria-valuemax'), '7')
@@ -189,6 +337,7 @@ test('removing a destination removes its dependent preferences', async () => {
     await page.getByRole('button', { name: 'Review my trip' }).click()
     const message = new URL(await page.getByRole('link', { name: 'Send your requirements on WhatsApp' }).getAttribute('href')).searchParams.get('text')
     assert.ok(!message.includes('Gulmarg'))
+    assert.ok(message.includes('Stay preference for the trip: Luxury'))
     assert.ok(!message.includes('Local cabs / chain vehicles'))
   } finally {
     await browser.close()
@@ -213,10 +362,9 @@ test('exact dates are required, editable and sent instead of an earlier selected
     await page.getByLabel('Departure date').fill('2027-06-10')
     await page.getByRole('button', { name: 'Continue' }).click()
     await page.getByRole('button', { name: 'Continue' }).click()
-    await page.getByRole('button', { name: 'Add this place' }).click()
     await page.getByRole('button', { name: 'Continue' }).click()
     await page.getByRole('button', { name: /I'm not sure/ }).click()
-    await page.getByRole('button', { name: 'Continue' }).click()
+    await page.getByRole('button', { name: 'Continue to vehicles' }).click()
     await page.getByRole('button', { name: 'Continue' }).click()
     await page.getByRole('button', { name: 'Review my trip' }).click()
     const message = new URL(await page.getByRole('link', { name: 'Send your requirements on WhatsApp' }).getAttribute('href')).searchParams.get('text')
@@ -234,17 +382,12 @@ test('combined snow transport and deciding activities later stay accurate', asyn
     await page.goto(`${origin}/trip-enquiry`)
     await page.locator('.wa-trip-month').first().click()
     await page.getByRole('button', { name: 'Continue' }).click()
-    await page.getByRole('button', { name: 'Next place' }).click()
-    await page.getByRole('button', { name: 'Add this place' }).click()
+    await placeCard(page, 'Gulmarg').click()
     assert.ok(await page.locator('.wa-trip-selection').innerText().then((text) => text.includes('Gulmarg')))
-    for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Next place' }).click()
-    assert.ok(await page.getByRole('heading', { name: 'Sonamarg', exact: true }).isVisible())
-    await page.getByRole('button', { name: 'Add this place' }).click()
+    await placeCard(page, 'Sonamarg').click()
     await page.getByRole('button', { name: 'Continue' }).click()
     await page.getByRole('button', { name: /I'm not sure/ }).click()
-    await page.getByRole('button', { name: 'Next place' }).click()
-    await page.getByRole('button', { name: /I'm not sure/ }).click()
-    await page.getByRole('button', { name: 'Continue' }).click()
+    await page.getByRole('button', { name: 'Continue to vehicles' }).click()
     assert.equal(await page.locator('.wa-trip-vehicle').count(), 3)
     await page.getByRole('button', { name: 'Continue' }).click()
     await page.getByLabel(/chain vehicles or local union cabs in Gulmarg and Sonamarg/).check()
@@ -271,13 +414,10 @@ test('local-cab step is shown for Pahalgam and omitted for an unrelated place', 
     await page.goto(`${origin}/trip-enquiry`)
     await page.locator('.wa-trip-month').first().click()
     await page.getByRole('button', { name: 'Continue' }).click()
-    await page.getByRole('button', { name: 'Next place' }).click()
-    await page.getByRole('button', { name: 'Next place' }).click()
-    assert.ok(await page.getByRole('heading', { name: 'Pahalgam', exact: true }).isVisible())
-    await page.getByRole('button', { name: 'Add this place' }).click()
+    await placeCard(page, 'Pahalgam').click()
     await page.getByRole('button', { name: 'Continue' }).click()
     await page.getByRole('button', { name: /I'm not sure/ }).click()
-    await page.getByRole('button', { name: 'Continue' }).click()
+    await page.getByRole('button', { name: 'Continue to vehicles' }).click()
     await page.getByRole('button', { name: 'Continue' }).click()
     assert.ok(await page.getByLabel(/local union cab in Pahalgam/).isVisible())
     assert.equal(await page.getByRole('progressbar').getAttribute('aria-valuemax'), '8')
@@ -299,10 +439,9 @@ test('vehicle cards follow group size and stale selections are cleared when trav
     await page.goto(`${origin}/trip-enquiry`)
     await page.locator('.wa-trip-month').first().click()
     await page.getByRole('button', { name: 'Continue' }).click()
-    await page.getByRole('button', { name: 'Add this place' }).click()
     await page.getByRole('button', { name: 'Continue' }).click()
     await page.getByRole('button', { name: /I'm not sure/ }).click()
-    await page.getByRole('button', { name: 'Continue' }).click()
+    await page.getByRole('button', { name: 'Continue to vehicles' }).click()
     assert.deepEqual(await names(), ['Comfort Sedan', 'Toyota Innova', 'Toyota Innova Crysta'])
     await page.getByRole('button', { name: /Comfort Sedan/ }).click()
 
@@ -310,11 +449,11 @@ test('vehicle cards follow group size and stale selections are cleared when trav
       await page.getByRole('button', { name: 'Back' }).click()
       await page.getByRole('button', { name: 'Back' }).click()
       await page.getByRole('button', { name: 'Back' }).click()
-      await page.getByLabel('Adults', { exact: true }).fill(String(adults))
-      await page.getByLabel('Children', { exact: true }).fill(String(children))
+      await setTravellerCount(page, 'Adults', adults)
+      await setTravellerCount(page, 'Children', children)
       await page.getByRole('button', { name: 'Continue' }).click()
       await page.getByRole('button', { name: 'Continue' }).click()
-      await page.getByRole('button', { name: 'Continue' }).click()
+      await page.getByRole('button', { name: 'Continue to vehicles' }).click()
       await assertMobileFits(page)
     }
 
@@ -342,7 +481,7 @@ test('vehicle cards follow group size and stale selections are cleared when trav
     await page.getByRole('button', { name: 'Continue' }).click()
     await page.getByRole('button', { name: 'Help me decide activities later' }).click()
     const message = new URL(await page.getByRole('link', { name: 'Send your requirements on WhatsApp' }).getAttribute('href')).searchParams.get('text')
-    assert.ok(message.includes('27 adult(s), 0 child(ren)'))
+    assert.ok(message.includes('27 adult(s) (16+), 0 child(ren) (7–15), 0 child(ren) under 7'))
     assert.ok(message.includes('Vehicle: Help me choose'))
     assert.ok(!message.includes('Comfort Sedan'))
   } finally {
