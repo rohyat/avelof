@@ -172,7 +172,7 @@ img { display: block; max-width: 100%; }
 .home-destination-card-himachal .home-destination-icon { background: #dfe6e3; color: #687773; }
 .home-destination-card-himachal:hover .home-destination-icon { background: #d8e1dd; border: 1px solid #b7c2be; color: #566862; box-shadow: 0 0 0 3px #e7ecea; }
 .home-destination-place { position: absolute; right: 0; bottom: 12px; left: 0; display: grid; justify-items: center; color: var(--muted); font-size: 11px; font-weight: 600; pointer-events: none; }
-.home-destination-place-item { grid-area: 1 / 1; display: flex; align-items: center; gap: 4px; opacity: 0; animation: home-place-cycle 6.6s var(--place-delay) infinite; }
+.home-destination-place-item { grid-area: 1 / 1; display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; opacity: 0; animation: home-place-cycle 6.6s var(--place-delay) infinite; }
 @keyframes home-place-cycle { 0%, 27% { opacity: 0; transform: translateX(28px); } 6%, 21% { opacity: 1; transform: translateX(0); } 33%, 100% { opacity: 0; transform: translateX(-28px); } }
 @media (prefers-reduced-motion: reduce) { .home-destination-place-item { animation: none; } .home-destination-place-item:first-child { opacity: 1; } }
 .home-destination-status { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11px; }
