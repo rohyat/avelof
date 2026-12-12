@@ -205,7 +205,6 @@ img { display: block; max-width: 100%; }
 .offer-heading-subtitle { padding-left: 36px; font-size: 11px; line-height: 1.3; }
 .offer-heading-line + .offer-heading-subtitle { color: #ffe0ad; font-weight: 600; }
 .offer-social { min-width: 0; width: 100%; margin-top: 4px; padding-left: 36px; }
-.offer-social-title { display: block; width: fit-content; color: #ffe0ad; font-size: 12px; font-weight: 700; }
 .offer-social-follow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; color: #e0edf5; font-size: 11px; font-weight: 500; }
 .offer-social-follow a { display: inline-flex; align-items: center; gap: 4px; color: #fff; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .offer-social-follow a:hover { color: #ffe0ad; }
@@ -214,7 +213,6 @@ img { display: block; max-width: 100%; }
   .offer-banner-heading { display: contents; }
   .offer-carousel { order: 1; }
   .offer-social { order: 2; padding-left: 0; margin-top: 2px; padding-bottom: 6px; text-align: center; }
-  .offer-social-title { margin-inline: auto; }
   .offer-social-follow { justify-content: center; }
 }
 .offer-carousel { min-width: 0; }

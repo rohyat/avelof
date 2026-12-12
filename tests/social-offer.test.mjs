@@ -16,10 +16,10 @@ test('social links remain available without an expired follow discount', async (
       await page.setViewportSize({ width, height: 900 })
       await page.goto(`${origin}/tour-packages`)
       const offer = page.locator('.offer-social')
-      assert.match(await offer.textContent(), /Stay connectedFollow us on .*Instagram.*Facebook/)
+      assert.match(await offer.textContent(), /Follow us on .*Instagram.*Facebook/)
+      assert.doesNotMatch(await offer.textContent(), /Stay connected/)
       assert.doesNotMatch(await offer.textContent(), /3%|4%/)
       assert.equal(await offer.locator('details, summary, button').count(), 0, 'Offer has no expandable popup')
-      assert.equal(await offer.locator('.offer-social-title').evaluate((element) => element.closest('a, button')), null, 'Offer title is not clickable')
       assert.equal(await offer.locator('.offer-social-icon').count(), 2)
       const links = offer.getByRole('link')
       assert.equal(await links.count(), 2)
@@ -31,13 +31,13 @@ test('social links remain available without an expired follow discount', async (
       }
       const carousel = await page.locator('.offer-carousel').boundingBox()
       const offerBox = await offer.boundingBox()
-      const title = await offer.locator('.offer-social-title').boundingBox()
+      const follow = await offer.locator('.offer-social-follow').boundingBox()
       if (width <= 800) {
         const dots = await page.locator('.offer-controls').boundingBox()
         assert.ok(offerBox.y >= dots.y + dots.height)
-        assert.ok(Math.abs(title.x + title.width / 2 - width / 2) < 1, 'Extra offer is centred below the carousel')
+        assert.ok(Math.abs(follow.x + follow.width / 2 - width / 2) < 1, 'Social links are centred below the carousel')
       } else {
-        assert.ok(title.x + title.width <= carousel.x, 'Desktop extra offer stays beside the carousel')
+        assert.ok(follow.x + follow.width <= carousel.x, 'Desktop social links stay beside the carousel')
       }
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
     }
