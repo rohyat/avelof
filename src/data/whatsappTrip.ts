@@ -1,6 +1,12 @@
 import { kashmirPhotoGallery } from './kashmirPhotoGallery'
 import { rentalCars } from './catalog'
 
+export const tripPlacePhotoOverrides: Readonly<Record<string, string>> = {
+  manasbal: '/images/destinations/srinagar-preview.webp',
+  wular: '/images/destinations/ladakh-pangong-shore-user.jpg',
+  'kokernag-achabal-verinag': '/images/destinations/pahalgam-preview.webp',
+}
+
 export const tripStayStyles = [
   {
     id: 'budget',

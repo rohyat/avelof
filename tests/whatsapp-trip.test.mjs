@@ -28,7 +28,7 @@ test('traveller counters include complimentary young children in vehicles and th
   const browser = await webkit.launch({ headless: true })
   const page = await browser.newPage({ viewport: { width: 320, height: 844 }, isMobile: true, hasTouch: true })
   try {
-    await page.goto(`${origin}/trip-enquiry`)
+    await page.goto(`${origin}/kashmir-trip-enquiry`)
     await page.locator('.wa-trip-month').first().tap()
     assert.ok(await page.getByText('Children below 7 years are complimentary.').isVisible())
     assert.ok(await page.getByText('7 to 15 years').isVisible())
@@ -62,7 +62,7 @@ test('traveller counters enforce the 100-person limit across age groups', async 
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   const page = await browser.newPage()
   try {
-    await page.goto(`${origin}/trip-enquiry`)
+    await page.goto(`${origin}/kashmir-trip-enquiry`)
     await page.locator('.wa-trip-month').first().click()
     await setTravellerCount(page, 'Adults', 99)
     await page.getByRole('button', { name: 'Add Children under 7' }).click()
@@ -80,7 +80,7 @@ test('place cards show four choices and preserve extra selections through naviga
   const browser = await webkit.launch({ headless: true })
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   try {
-    await page.goto(`${origin}/trip-enquiry`)
+    await page.goto(`${origin}/kashmir-trip-enquiry`)
     await page.locator('.wa-trip-month').first().click()
     await page.getByRole('button', { name: 'Continue' }).click()
     assert.deepEqual(await page.locator('.wa-trip-place-card-name').allTextContents(), ['Srinagar', 'Gulmarg', 'Pahalgam', 'Sonamarg'])
@@ -113,6 +113,11 @@ test('place cards show four choices and preserve extra selections through naviga
     assert.equal(await more.getAttribute('aria-expanded'), 'false')
     await more.click()
     assert.equal(await page.getByRole('button', { name: 'Show fewer places' }).getAttribute('aria-expanded'), 'true')
+    const photos = await page.locator('.wa-trip-place-card img').evaluateAll((images) => images.map((image) => ({ src: image.getAttribute('src'), loaded: image.complete && image.naturalWidth > 0 })))
+    assert.equal(photos.length, 12)
+    assert.equal(new Set(photos.map((photo) => photo.src)).size, photos.length)
+    assert.ok(photos.every((photo) => photo.loaded))
+    assert.ok(await page.getByText('Images are travel inspiration, not necessarily photographs of the named places. Locations and conditions may differ.').isVisible())
     await placeCard(page, 'Doodhpathri').locator('.wa-trip-place-card-status').tap()
     await placeCard(page, 'Yusmarg').click()
     await page.getByRole('button', { name: 'Show fewer places' }).click()
@@ -140,7 +145,7 @@ test('one stay choice covers all places and photos fill square frames on mobile 
   const browser = await webkit.launch({ headless: true })
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   try {
-    await page.goto(`${origin}/trip-enquiry`)
+    await page.goto(`${origin}/kashmir-trip-enquiry`)
     await page.locator('.wa-trip-month').first().click()
     await page.getByRole('button', { name: 'Continue' }).click()
     for (const place of ['Gulmarg', 'Pahalgam']) await placeCard(page, place).click()
@@ -186,7 +191,7 @@ test('WhatsApp help appears after one minute on a question and resets on navigat
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
   try {
     await page.clock.install({ time: new Date('2026-12-12T12:00:00') })
-    await page.goto(`${origin}/trip-enquiry`)
+    await page.goto(`${origin}/kashmir-trip-enquiry`)
     await page.locator('.wa-trip-month').first().waitFor()
     const help = page.getByRole('link', { name: 'Chat with us on WhatsApp' })
     assert.equal(await help.count(), 0)
@@ -227,7 +232,7 @@ test('mobile WhatsApp trip enquiry keeps choices local and formats the complete 
   page.on('request', (request) => { if (new URL(request.url()).pathname.startsWith('/api/')) apiRequests.push(request.url()) })
   try {
     await page.clock.setFixedTime(new Date('2026-12-12T12:00:00'))
-    await page.goto(`${origin}/trip-enquiry`)
+    await page.goto(`${origin}/kashmir-trip-enquiry`)
     await page.locator('.wa-trip-month').first().waitFor()
     await assertMobileFits(page)
     const helpLink = page.getByRole('link', { name: 'Chat with us on WhatsApp' })
@@ -307,7 +312,7 @@ test('removing a destination removes its dependent preferences', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
   try {
-    await page.goto(`${origin}/trip-enquiry`)
+    await page.goto(`${origin}/kashmir-trip-enquiry`)
     await page.locator('.wa-trip-month').first().click()
     await page.getByRole('button', { name: 'Continue' }).click()
     await placeCard(page, 'Gulmarg').click()
@@ -349,7 +354,7 @@ test('exact dates are required, editable and sent instead of an earlier selected
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
   try {
     await page.clock.setFixedTime(new Date('2026-12-12T12:00:00'))
-    await page.goto(`${origin}/trip-enquiry`)
+    await page.goto(`${origin}/kashmir-trip-enquiry`)
     await page.getByRole('button', { name: 'January 2027' }).click()
     await page.getByRole('button', { name: 'Back' }).click()
     await page.getByRole('button', { name: /I have exact dates/ }).click()
@@ -379,7 +384,7 @@ test('combined snow transport and deciding activities later stay accurate', asyn
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true })
   try {
-    await page.goto(`${origin}/trip-enquiry`)
+    await page.goto(`${origin}/kashmir-trip-enquiry`)
     await page.locator('.wa-trip-month').first().click()
     await page.getByRole('button', { name: 'Continue' }).click()
     await placeCard(page, 'Gulmarg').click()
@@ -411,7 +416,7 @@ test('local-cab step is shown for Pahalgam and omitted for an unrelated place', 
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
   try {
-    await page.goto(`${origin}/trip-enquiry`)
+    await page.goto(`${origin}/kashmir-trip-enquiry`)
     await page.locator('.wa-trip-month').first().click()
     await page.getByRole('button', { name: 'Continue' }).click()
     await placeCard(page, 'Pahalgam').click()
@@ -436,7 +441,7 @@ test('vehicle cards follow group size and stale selections are cleared when trav
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
   const names = async () => page.locator('.wa-trip-vehicle strong').allTextContents()
   try {
-    await page.goto(`${origin}/trip-enquiry`)
+    await page.goto(`${origin}/kashmir-trip-enquiry`)
     await page.locator('.wa-trip-month').first().click()
     await page.getByRole('button', { name: 'Continue' }).click()
     await page.getByRole('button', { name: 'Continue' }).click()

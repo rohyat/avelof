@@ -22,7 +22,7 @@ export const providedDestinationPhotos = {
   gulmarg: kashmirPhotoGallery.snowLodge.image,
   gurez: kashmirPhotoGallery.snowyVillage.image,
   sonamarg: kashmirPhotoGallery.snowyPeaks.image,
-  yusmarg: kashmirPhotoGallery.meadow.image,
+  yusmarg: '/images/destinations/homepage-background.jpg',
   doodhpathri: kashmirPhotoGallery.meadow.image,
   greatLakesTrek: kashmirPhotoGallery.snowyPeaks.image,
 }

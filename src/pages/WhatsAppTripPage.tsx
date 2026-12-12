@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Check, MapPin, Minus, Plus, Sparkles, X } from '
 import WhatsAppIcon from '../components/WhatsAppIcon'
 import { activitiesForPlaces, activityAvailabilityNote } from '../data/activities'
 import { destinationOptions } from '../data/destinationOptions'
-import { tripStayStyles, whatsappCabOptions, whatsappVehiclesForTravellers, type TripStayStyle } from '../data/whatsappTrip'
+import { tripPlacePhotoOverrides, tripStayStyles, whatsappCabOptions, whatsappVehiclesForTravellers, type TripStayStyle } from '../data/whatsappTrip'
 import { formatTripMonth, formatWhatsAppTrip, whatsAppTripHelpUrl, whatsAppTripUrl, type WhatsAppTrip } from '../services/whatsappTrip'
 import { kashmirPhotoGallery } from '../data/kashmirPhotoGallery'
 import './whatsappTrip.css'
@@ -198,14 +198,14 @@ export default function WhatsAppTripPage() {
             {[...featuredPlaces, ...(showMorePlaces ? morePlaces : [])].map((place) => {
               const selected = trip.placeIds.includes(place.id)
               return <button key={place.id} type="button" className={`wa-trip-place-card ${selected ? 'selected' : ''}`} aria-pressed={selected} onClick={() => togglePlace(place.id)}>
-                <img src={place.image} alt="" />
+                <img src={tripPlacePhotoOverrides[place.id] ?? place.image} alt="" />
                 <span className="wa-trip-place-card-name">{place.name}</span>
                 <span className="wa-trip-place-card-status">{selected ? <><Check size={19} aria-hidden="true" /> Added</> : <><Plus size={19} aria-hidden="true" /> Add</>}</span>
               </button>
             })}
           </div>
           {morePlaces.length > 0 && <button type="button" className="wa-trip-more-places" aria-expanded={showMorePlaces} onClick={() => setShowMorePlaces((shown) => !shown)}>{showMorePlaces ? 'Show fewer places' : 'More places'}</button>}
-          <p className="wa-trip-caption">Images are travel inspiration, not a promise of the exact view or conditions.</p>
+          <p className="wa-trip-caption">Images are travel inspiration, not necessarily photographs of the named places. Locations and conditions may differ.</p>
         </>}
 
         {step === 3 && <>

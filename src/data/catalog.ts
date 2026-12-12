@@ -230,7 +230,7 @@ export const destinations: Destination[] = [
     attractions: [{ name: 'Doodhpathri meadow', detail: 'Open grassland for gentle walks and a picnic.' }, { name: 'Shaliganga River', detail: 'A walk down to river scenery; wear shoes with grip.' }, { name: 'Tangnar', detail: 'Forest and meadow stops on the approach road.' }, { name: 'Forested slopes', detail: 'Enjoy the wooded edges of the meadow from accessible paths, without venturing onto unfamiliar trails.' }, { name: 'Valley viewpoints', detail: 'Pause for rolling meadow and mountain views where roadside stopping is safe and permitted.' }],
   },
   {
-    id: 'yusmarg', name: 'Yusmarg', aliases: ['USMRG', 'Yousmarg', 'Yusmarg'], image: suppliedPhotos.yusmarg, photoIsUserProvided: true, count: 'Meadow & forest',
+    id: 'yusmarg', name: 'Yusmarg', aliases: ['USMRG', 'Yousmarg', 'Yusmarg'], image: suppliedPhotos.yusmarg, count: 'Meadow & forest',
     distance: '45-50 km', travelTime: '1.5-2.5 hours', maxDriveHours: 2.5,
     detail: 'A quieter meadow escape with forest walks and longer trails for guests who want time outdoors.',
     suggestedVisit: 'Full day', season: 'Late spring-autumn',

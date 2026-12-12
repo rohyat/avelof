@@ -11,7 +11,7 @@ npm run dev
 
 Create a production build with `npm run build`. Run the configured linter with `npm run lint`.
 
-The shareable `/trip-enquiry` page is a separate, mobile-first Kashmir preference
+The shareable `/kashmir-trip-enquiry` page is a separate, mobile-first Kashmir preference
 journey for WhatsApp and Instagram messages. Guests select places from visual cards,
 choose one stay style for the trip, and request vehicles, eligible local union cabs and
 activities. Guests choose one of the current and next five months, or enter exact
@@ -22,6 +22,9 @@ After one minute on the same step, a dismissible WhatsApp help link appears.
 The timer resets on navigation (including the exact-date choice).
 The link opens a generic message that the guest must send; it does not share
 their in-progress answers.
+The previous `/trip-enquiry` path redirects to the new path. The intended public
+address is `https://web.avelof.in/kashmir-trip-enquiry`; the hostname must be
+connected to the Cloudflare Pages project and DNS before it can work.
 The final link opens a prefilled WhatsApp message to the number in `src/config.ts`;
 the guest must send it themselves. It does not confirm receipt or a booking.
 Instagram replies and automatic distribution of the link require a separate Meta
@@ -33,8 +36,9 @@ and the luxury-room example from an approved four-star listing. Neither promises
 that property or its amenities. Srinagar, Gulmarg, Pahalgam and Sonamarg appear
 first; Srinagar is selected by default but can be removed. More destination
 cards, including Doodhpathri, can be expanded. Guests can
-tap the photo or Add area to select a place. Vehicle cards depend on the total
-number of travellers, including children under 7: 1–3 see Sedan/Innova/Crysta, 4–6 see
+tap the photo or Add area to select a place. Yusmarg uses a different, illustrative
+landscape from Doodhpathri; its exact location has not been verified. Vehicle cards
+depend on the total number of travellers, including children under 7: 1–3 see Sedan/Innova/Crysta, 4–6 see
 Ertiga/Innova/Crysta, 7–12 see Tempo Travellers and Urbania, and larger groups
 see fitting listed group vehicles or help arranging multiple vehicles. A stay
 choice expresses a preference rather than an overnight reservation.

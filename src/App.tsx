@@ -44,7 +44,8 @@ export default function App() {
   return (
       <Suspense fallback={<LoadingFallback />}>
         <Routes>
-          <Route path="trip-enquiry" element={<WhatsAppTripPage />} />
+          <Route path="kashmir-trip-enquiry" element={<WhatsAppTripPage />} />
+          <Route path="trip-enquiry" element={<Navigate to="/kashmir-trip-enquiry" replace />} />
           <Route element={<PricingProvider><MaintenanceRedirect maintenanceMode={maintenanceMode}><SiteLayout maintenanceMode={maintenanceMode} /></MaintenanceRedirect></PricingProvider>}>
             <Route index element={<HomePage />} />
             <Route path="ladakh" element={<LadakhPage />} />

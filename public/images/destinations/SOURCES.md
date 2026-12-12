@@ -66,6 +66,15 @@ unchanged.
 
 ## Existing images
 
+Yusmarg uses `homepage-background.jpg` as an illustrative forest and river
+landscape, distinct from Doodhpathri's meadow image. Its exact location has not
+been verified and it is not presented as a verified photograph of Yusmarg.
+The trip enquiry uses `srinagar-preview.webp` for Manasbal, the owner-supplied
+`ladakh-pangong-shore-user.jpg` for Wular, and `pahalgam-preview.webp` for the
+southern springs loop as distinct illustrations, not photos of those destinations.
+The Pangong image depicts Ladakh, not Wular. All trip enquiry place images are
+presented as travel inspiration rather than verified destination photography.
+
 `ladakh-river-canyon-user.jpg` is the photo supplied by the site owner in chat
 on 17 November 2026 for the Ladakh homepage, subsequently moved to the
 Kashmir to Ladakh Journey package. It is an optimised JPEG copy;
