@@ -1,5 +1,16 @@
 # Destination Preview Images
 
+## Trip enquiry budget-room example
+
+`budget-room-example.jpg` is a local copy of photo 3 from the publicly approved
+Hotel Star of Kashmir listing (`Comfort - 2-star`). It is used as an example of
+a budget-room style, not a promise of that hotel, room or its facilities. The
+owner requested using a photo from this listing for the enquiry page.
+
+`luxury-room-example.jpg` is a local copy of photo 4 from the publicly approved
+Hotel twin towers by defoy listing (`Classic - 4-star`). It is a room-style
+example, not a promise of that hotel, room, minibar or other facilities.
+
 ## Owner-supplied motorcycle photos
 
 Four motorcycle photographs supplied on 17 November 2026 are optimised JPEG

@@ -32,6 +32,7 @@ const RegionalHotelsPage = lazy(() => import('./pages/RegionalHotelsPage'))
 const HotelComparisonPage = lazy(() => import('./pages/HotelComparisonPage'))
 const ItineraryBuilderPage = lazy(() => import('./pages/ItineraryBuilderPage'))
 const PaymentsPage = lazy(() => import('./pages/PaymentsPage'))
+const WhatsAppTripPage = lazy(() => import('./pages/WhatsAppTripPage'))
 
 import { ladakhPages } from './data/ladakh'
 
@@ -41,10 +42,10 @@ export default function App() {
   const maintenanceMode = false // Set to false to remove banner
   
   return (
-    <PricingProvider>
       <Suspense fallback={<LoadingFallback />}>
         <Routes>
-          <Route element={<MaintenanceRedirect maintenanceMode={maintenanceMode}><SiteLayout maintenanceMode={maintenanceMode} /></MaintenanceRedirect>}>
+          <Route path="trip-enquiry" element={<WhatsAppTripPage />} />
+          <Route element={<PricingProvider><MaintenanceRedirect maintenanceMode={maintenanceMode}><SiteLayout maintenanceMode={maintenanceMode} /></MaintenanceRedirect></PricingProvider>}>
             <Route index element={<HomePage />} />
             <Route path="ladakh" element={<LadakhPage />} />
             {Object.keys(ladakhPages).map((section) => <Route key={section} path={`ladakh/${section}`} element={<LadakhPage section={section as keyof typeof ladakhPages} />} />)}
@@ -103,6 +104,5 @@ export default function App() {
           </Route>
         </Routes>
       </Suspense>
-    </PricingProvider>
   )
 }

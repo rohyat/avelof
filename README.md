@@ -11,6 +11,35 @@ npm run dev
 
 Create a production build with `npm run build`. Run the configured linter with `npm run lint`.
 
+The shareable `/trip-enquiry` page is a separate, mobile-first Kashmir preference
+journey for WhatsApp and Instagram messages. Guests browse places one at a time,
+choose stay styles per place, and request vehicles, eligible local union cabs and
+activities. Guests choose one of the current and next five months, or enter exact
+travel dates. Choices remain in page memory; the page does not submit them to D1.
+After one minute on the same step, a dismissible WhatsApp help link appears.
+The timer resets on navigation (including individual stay and exact-date choices).
+The link opens a generic message that the guest must send; it does not share
+their in-progress answers.
+The final link opens a prefilled WhatsApp message to the number in `src/config.ts`;
+the guest must send it themselves. It does not confirm receipt or a booking.
+Instagram replies and automatic distribution of the link require a separate Meta
+messaging setup. Stay photos and features are illustrative, not property promises.
+Stay preferences show 2-star for Budget-friendly, 3- to 4-star for Premium and
+4- to 5-star for Luxury; classification and availability require confirmation.
+The locally stored budget-room example comes from an approved two-star listing
+and the luxury-room example from an approved four-star listing. Neither promises
+that property or its amenities. Destinations are browsed one at a time, with
+selection and arrow controls above the photo. Vehicle cards depend on the total
+number of travellers, including children: 1–3 see Sedan/Innova/Crysta, 4–6 see
+Ertiga/Innova/Crysta, 7–12 see Tempo Travellers and Urbania, and larger groups
+see fitting listed group vehicles or help arranging multiple vehicles. A stay
+choice expresses a preference rather than an overnight reservation.
+The enquiry can request help with activities and asks about chain vehicles
+or local cabs for selected Gulmarg/Sonamarg trips, subject to road conditions.
+The local-cab step is skipped when none of the selected places has an option.
+Run `node --test tests/whatsapp-trip.test.mjs` against a Vite server on port 8793
+to check the mobile journey, message contents and destination-dependent choices.
+
 The shared tour-package promise is 20% at booking and 80% after the trip.
 It appears in the website's reassurance messages and itinerary PDFs; submitting
 an enquiry does not itself take payment or confirm a booking.

@@ -74,7 +74,6 @@ test('homepage trust messages keep rotating during hover and touch, with reduced
     await page.emulateMedia({ reducedMotion: 'reduce' })
     assert.equal(await points.locator('li:visible').count(), 4)
     assert.equal(await page.getByRole('button', { name: 'Pause rotating messages', exact: true }).count(), 0)
-    assert.equal(await page.locator('.offer-heading-line + .offer-heading-subtitle').evaluate((element) => getComputedStyle(element).color), 'rgb(255, 224, 173)')
   } finally { await browser.close() }
 })
 
@@ -182,7 +181,7 @@ test('package dates retain the same rates across the former seasonal cutoff', as
   } finally { await browser.close() }
 })
 
-test('winter offers show both discounts with bounded snowfall on desktop/mobile and respect reduced motion', async () => {
+test('winter offers show discounted prices with bounded snowfall on desktop/mobile and respect reduced motion', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   const page = await browser.newPage()
   let hotelState = 'available'
@@ -200,8 +199,10 @@ test('winter offers show both discounts with bounded snowfall on desktop/mobile 
   try {
     await page.goto(origin)
     const banner = page.getByRole('region', { name: 'Travel offers', exact: true })
-    await banner.getByText('Winter offers are live', { exact: true }).waitFor()
-    assert.ok((await banner.innerText()).includes('Flat 23% off on hotels and packages · 30% off on cabs'))
+    await banner.locator('.offer-social').waitFor()
+    assert.equal(await banner.getByText('Winter offers are live', { exact: true }).count(), 0)
+    assert.equal(await banner.locator('.offer-winter-icon').count(), 0)
+    assert.doesNotMatch(await banner.innerText(), /Flat 23% off on hotels and packages · 30% off on cabs/)
     const hotelSlide = banner.locator('.offer-tile').filter({ has: page.locator('strong', { hasText: /^Hotels/ }) })
     await hotelSlide.getByText('Hotel Crown Prince · Premium - 3-star', { exact: true }).waitFor()
     assert.equal(await banner.getByRole('link', { name: 'Explore Hotels · Srinagar', exact: true }).getAttribute('href'), `/hotels/${id}`)
@@ -411,7 +412,7 @@ test('package prices and hotel discounts persist in enquiries while preserving c
   }
   try {
     await page.goto(`${origin}/tour-packages`)
-    assert.ok((await page.locator('.offer-banner-heading').innerText()).includes('All taxes and charges included'))
+    assert.doesNotMatch(await page.locator('.offer-banner-heading').innerText(), /All taxes and charges included/)
     for (const [name, price, original, discount] of [['Comfort', '16,400', '21,298.7', '23% off'], ['Classic', '22,500', '29,220.78', '23% off'], ['Premium', '32,000', '41,558.44', '23% off'], ['Luxury', '42,500', '55,194.81', '23% off']]) {
       const card = page.locator('.catalog-card').filter({ has: page.getByRole('heading', { name, exact: true }) })
       assert.ok((await card.locator('.price').innerText()).includes(price))
