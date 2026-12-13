@@ -7,6 +7,32 @@ const url = `${origin}/kashmir-trip-enquiry`
 const place = (page, name) => page.locator('.wa-trip-place-card').filter({ has: page.locator('.wa-trip-place-card-name', { hasText: new RegExp(`^${name}$`) }) })
 const message = async (page) => new URL(await page.getByRole('link', { name: 'Send your requirements on WhatsApp' }).getAttribute('href')).searchParams.get('text')
 
+test('mobile date choices leave the adult controls visible on first load', async () => {
+  const browser = await webkit.launch({ headless: true })
+  const page = await browser.newPage({ isMobile: true, hasTouch: true })
+  try {
+    for (const [width, height] of [[320, 667], [360, 640], [375, 667], [390, 844]]) {
+      await page.setViewportSize({ width, height })
+      await page.goto(url)
+      await page.getByRole('heading', { name: "Who's coming along?" }).waitFor()
+      const bounds = await page.evaluate(() => ({
+        adult: document.querySelector('[aria-label="Adults count"]').getBoundingClientRect().toJSON(),
+        months: [...document.querySelectorAll('.wa-trip-month')].map((element) => ({ box: element.getBoundingClientRect().toJSON(), scrollWidth: element.scrollWidth, clientWidth: element.clientWidth })),
+        overflow: document.documentElement.scrollWidth > innerWidth,
+      }))
+      assert.ok(bounds.adult.bottom <= height, `Adult controls should fit at ${width}x${height}: ${bounds.adult.bottom}`)
+      assert.equal(bounds.overflow, false)
+      assert.equal(bounds.months.length, 6)
+      for (const month of bounds.months) {
+        assert.ok(month.box.height >= 44 && month.box.width >= 44)
+        assert.ok(month.scrollWidth <= month.clientWidth)
+      }
+      assert.match(await page.locator('.wa-trip-date-instruction').innerText(), /Next: travellers/)
+      assert.match(await page.locator('section[aria-labelledby="trip-travellers"] .wa-trip-intro').innerText(), /Next: places/)
+    }
+  } finally { await browser.close() }
+})
+
 test('one-page form validates required answers and sends a complete WhatsApp enquiry', async () => {
   const browser = await webkit.launch({ headless: true })
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })

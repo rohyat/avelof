@@ -15,9 +15,9 @@
 .wa-trip-progress-track span { display: block; height: 100%; background: #557a62; border-radius: 4px; transition: width .2s ease; }
 .wa-trip-content { min-width: 0; }
 .wa-trip-section { padding: 22px 0; border-bottom: 1px solid #dfe5da; }
-.wa-trip-section:first-child { padding-top: 24px; }
+.wa-trip-section:first-child { padding: 14px 0; }
 .wa-trip h2 { display: flex; align-items: center; gap: 8px; margin: 0; scroll-margin-top: 98px; color: #23332d; font: 500 clamp(24px, 5vw, 32px)/1.15 Georgia, serif; }
-.wa-trip-kicker { color: #a27b4f; display: flex; align-items: center; gap: 7px; margin: 0 0 14px; }
+.wa-trip-kicker { color: #a27b4f; display: flex; align-items: center; gap: 7px; margin: 0 0 6px; }
 .wa-trip h1 { color: #23332d; font: 500 clamp(30px, 7vw, 42px)/1.1 Georgia, serif; letter-spacing: -.03em; margin: 0; outline-offset: 6px; }
 .wa-trip h1 em { color: #748e76; font-weight: 400; }
 .wa-trip-intro { max-width: 540px; color: #68786d; font-size: 15px; line-height: 1.5; margin: 9px 0 14px; }
@@ -39,12 +39,12 @@
 .wa-trip-welcome-photo { position: relative; height: 160px; overflow: hidden; margin-top: 20px; border-radius: 16px; background: #355342; }
 .wa-trip-welcome-photo img { width: 100%; height: 100%; object-fit: cover; }
 .wa-trip-welcome-photo span { position: absolute; inset: auto 0 0; padding: 28px 16px 14px; color: white; font-size: 10px; font-weight: 750; letter-spacing: .13em; background: linear-gradient(transparent, rgba(12, 31, 25, .75)); }
-.wa-trip-date-instruction { margin: 20px 0 10px; color: #405f49; font-size: 15px; font-weight: 700; }
-.wa-trip-months { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.wa-trip-month, .wa-trip-exact { min-height: 55px; border: 1px solid #dce5d8; background: #fffefa; color: #355342; border-radius: 12px; text-align: left; }
-.wa-trip-month { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 15px; font-weight: 700 !important; }
+.wa-trip-date-instruction { margin: 9px 0; color: #405f49; font-size: 14px; font-weight: 700; }
+.wa-trip-months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.wa-trip-month, .wa-trip-exact { min-height: 44px; border: 1px solid #dce5d8; background: #fffefa; color: #355342; border-radius: 12px; text-align: left; }
+.wa-trip-month { display: flex; align-items: center; justify-content: center; padding: 8px 4px; font-size: clamp(12px, 3.2vw, 14px) !important; text-align: center; font-weight: 700 !important; }
 .wa-trip-month.selected, .wa-trip-exact.selected { border-color: #5c8467; background: #edf4eb; }
-.wa-trip-exact { display: grid; gap: 4px; width: 100%; margin-top: 10px; padding: 13px 15px; font-weight: 700 !important; }
+.wa-trip-exact { display: grid; gap: 2px; width: 100%; margin-top: 8px; padding: 8px 12px; font-weight: 700 !important; }
 .wa-trip-exact span { color: #718176; font-size: 12px; font-weight: 400; }
 .wa-trip-dates { margin-top: 12px; }
 .wa-trip input[type="checkbox"] { accent-color: #426c52; width: 19px; height: 19px; flex: 0 0 auto; }

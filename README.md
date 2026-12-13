@@ -20,6 +20,8 @@ Travellers are counted as adults (15+), children aged 6–14, and children under
 the page states that children below 6 are complimentary. Choosing a month, completing
 valid exact dates, or selecting a stay or vehicle scrolls to the next section.
 Traveller counts and place selections do not advance automatically.
+The compact date choices leave the traveller section visible on common mobile screens;
+section instructions describe what comes next.
 Dates, traveller counts and a Budget-friendly, Premium or Luxury stay preference
 are required. Two adults are preselected and can be adjusted. Places, vehicles and
 local cabs are optional; Srinagar can be deselected. The send link remains clickable
