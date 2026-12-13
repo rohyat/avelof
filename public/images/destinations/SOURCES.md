@@ -109,3 +109,6 @@ The separate Aharbal and Manasbal image credits remain in the destination data.
 Regenerate previews with `npm run sync:images` from the project root. Existing
 valid files are kept unless `-- --refresh` is passed. The import requests WebP,
 1400px width and quality 75; it does not disable certificate verification.
+# Manasbal Lake enquiry image
+
+`manasbal-lake.jpg` is resized from [Manasbal Lake 1](https://commons.wikimedia.org/wiki/File:Manasbal_Lake_1.jpg) by BiyingTram, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The enquiry card also displays it cropped.

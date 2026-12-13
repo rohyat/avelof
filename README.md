@@ -12,16 +12,18 @@ npm run dev
 Create a production build with `npm run build`. Run the configured linter with `npm run lint`.
 
 The shareable `/kashmir-trip-enquiry` page is a separate, mobile-first Kashmir preference
-journey for WhatsApp and Instagram messages. Guests select places from visual cards,
-choose one stay style for the trip, and request vehicles, eligible local union cabs and
-activities. Guests choose one of the current and next five months, or enter exact
+form for WhatsApp and Instagram messages. On one scrollable page, guests select places
+from visual cards, choose one stay style for the trip, and request vehicles and eligible
+local union cabs. Guests choose one of the current and next five months, or enter exact
 travel dates. Choices remain in page memory; the page does not submit them to D1.
-Travellers are counted as adults (16+), children aged 7–15, and children under 7;
-the page states that children below 7 are complimentary.
-After one minute on the same step, a dismissible WhatsApp help link appears.
-The timer resets on navigation (including the exact-date choice).
-The link opens a generic message that the guest must send; it does not share
-their in-progress answers.
+Travellers are counted as adults (15+), children aged 6–14, and children under 6;
+the page states that children below 6 are complimentary. Choosing a month, completing
+valid exact dates, or selecting a stay or vehicle scrolls to the next section.
+Traveller counts and place selections do not advance automatically.
+Dates, traveller counts and a Budget-friendly, Premium or Luxury stay preference
+are required. Two adults are preselected and can be adjusted. Places, vehicles and
+local cabs are optional; Srinagar can be deselected. The send link remains clickable
+and directs guests to any missing required answer before opening WhatsApp.
 The previous `/trip-enquiry` path redirects to the new path. The intended public
 address is `https://web.avelof.in/kashmir-trip-enquiry`; the hostname must be
 connected to the Cloudflare Pages project and DNS before it can work.
@@ -36,15 +38,17 @@ and the luxury-room example from an approved four-star listing. Neither promises
 that property or its amenities. Srinagar, Gulmarg, Pahalgam and Sonamarg appear
 first; Srinagar is selected by default but can be removed. More destination
 cards, including Doodhpathri, can be expanded. Guests can
-tap the photo or Add area to select a place. Yusmarg uses a different, illustrative
-landscape from Doodhpathri; its exact location has not been verified. Vehicle cards
-depend on the total number of travellers, including children under 7: 1–3 see Sedan/Innova/Crysta, 4–6 see
+tap the photo or Add area to select a place. The Pahalgam and Yusmarg cards use
+swapped illustrative landscapes; the photos are not verified as those places. Wular Lake uses
+the earlier illustrative lake image, which is not verified as a photograph of Wular.
+Manasbal uses a resized and cropped photo credited in the form. Vehicle cards
+depend on the total number of travellers, including children under 6: 1–3 see Sedan/Innova/Crysta, 4–6 see
 Ertiga/Innova/Crysta, 7–12 see Tempo Travellers and Urbania, and larger groups
 see fitting listed group vehicles or help arranging multiple vehicles. A stay
 choice expresses a preference rather than an overnight reservation.
-The enquiry can request help with activities and asks about chain vehicles
-or local cabs for selected Gulmarg/Sonamarg trips, subject to road conditions.
-The local-cab step is skipped when none of the selected places has an option.
+The enquiry asks about chain vehicles or local cabs for eligible selected places,
+subject to road conditions. The local-cab section is hidden when none of the selected
+places has an option. Activities are not included in this enquiry.
 Run `node --test tests/whatsapp-trip.test.mjs` against a Vite server on port 8793
 to check the mobile journey, message contents and destination-dependent choices.
 

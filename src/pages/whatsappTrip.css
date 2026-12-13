@@ -5,20 +5,7 @@
   font-family: system-ui, sans-serif;
 }
 .wa-trip * { box-sizing: border-box; }
-.wa-trip-header {
-  height: 72px;
-  padding: 0 max(24px, calc((100% - 1120px) / 2));
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid #e3e5da;
-  background: #fffefa;
-  gap: 16px;
-}
-.wa-trip-header > span, .wa-trip-kicker, .wa-trip-progress { font-size: 10px; font-weight: 750; letter-spacing: .16em; }
-.wa-trip-header > span { color: #818d7f; text-align: right; }
-.wa-trip-brand { color: #23332d; font-size: 23px; font-weight: 850; letter-spacing: .14em; text-decoration: none; }
-.wa-trip-brand span { color: #b68b53; }
+.wa-trip-kicker, .wa-trip-progress { font-size: 10px; font-weight: 750; letter-spacing: .16em; }
 .wa-trip-shell { width: min(100% - 36px, 680px); margin: auto; }
 .wa-trip-progress { margin: 35px 0 42px; color: #7c897e; }
 .wa-trip-progress > div:first-child { display: flex; justify-content: space-between; }
@@ -27,10 +14,13 @@
 .wa-trip-progress-track { height: 4px; background: #e2e8de; margin-top: 12px; border-radius: 4px; }
 .wa-trip-progress-track span { display: block; height: 100%; background: #557a62; border-radius: 4px; transition: width .2s ease; }
 .wa-trip-content { min-width: 0; }
+.wa-trip-section { padding: 22px 0; border-bottom: 1px solid #dfe5da; }
+.wa-trip-section:first-child { padding-top: 24px; }
+.wa-trip h2 { display: flex; align-items: center; gap: 8px; margin: 0; scroll-margin-top: 98px; color: #23332d; font: 500 clamp(24px, 5vw, 32px)/1.15 Georgia, serif; }
 .wa-trip-kicker { color: #a27b4f; display: flex; align-items: center; gap: 7px; margin: 0 0 14px; }
-.wa-trip h1 { color: #23332d; font: 500 clamp(38px, 8vw, 58px)/1.08 Georgia, serif; letter-spacing: -.04em; margin: 0; outline-offset: 6px; }
+.wa-trip h1 { color: #23332d; font: 500 clamp(30px, 7vw, 42px)/1.1 Georgia, serif; letter-spacing: -.03em; margin: 0; outline-offset: 6px; }
 .wa-trip h1 em { color: #748e76; font-weight: 400; }
-.wa-trip-intro { max-width: 540px; color: #68786d; font-size: 15px; line-height: 1.65; margin: 17px 0 25px; }
+.wa-trip-intro { max-width: 540px; color: #68786d; font-size: 15px; line-height: 1.5; margin: 9px 0 14px; }
 .wa-trip-form, .wa-trip-options, .wa-trip-stays, .wa-trip-vehicles { display: grid; gap: 12px; }
 .wa-trip-form { padding: 22px; background: #fffefa; border: 1px solid #e7e8df; border-radius: 18px; }
 .wa-trip-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
@@ -46,12 +36,6 @@
 .wa-trip-counter output { min-width: 26px; text-align: center; color: #23332d; font-weight: 750; }
 .wa-trip-child-note { margin: 0; color: #405f49; font-size: 13px; line-height: 1.5; }
 .wa-trip input[type="date"], .wa-trip input[type="number"], .wa-trip textarea { width: 100%; min-width: 0; border: 1px solid #dce3d8; background: #fff; color: #23332d; padding: 12px; border-radius: 10px; font: inherit; }
-.wa-trip-chat-help { position: fixed; z-index: 20; right: 16px; bottom: 16px; width: min(300px, calc(100vw - 32px)); padding: 15px 42px 15px 17px; border: 1px solid #dce6da; border-radius: 14px; background: #fffefa; box-shadow: 0 8px 26px rgba(35, 51, 45, .2); }
-.wa-trip-chat-help p { margin: 0 0 8px; color: #536e5b; font-size: 13px; line-height: 1.5; }
-.wa-trip-chat-help a { display: inline-flex; align-items: center; gap: 7px; color: #294f39; font-size: 14px; font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
-.wa-trip-chat-help a svg { flex: none; }
-.wa-trip-chat-help small { display: block; margin-top: 6px; color: #738178; font-size: 12px; }
-.wa-trip-help-dismiss { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: #536e5b; }
 .wa-trip-welcome-photo { position: relative; height: 160px; overflow: hidden; margin-top: 20px; border-radius: 16px; background: #355342; }
 .wa-trip-welcome-photo img { width: 100%; height: 100%; object-fit: cover; }
 .wa-trip-welcome-photo span { position: absolute; inset: auto 0 0; padding: 28px 16px 14px; color: white; font-size: 10px; font-weight: 750; letter-spacing: .13em; background: linear-gradient(transparent, rgba(12, 31, 25, .75)); }
@@ -94,7 +78,9 @@
 .wa-trip-radio { position: absolute; right: 15px; top: 16px; width: 21px; height: 21px; border: 1px solid #aebfaf; border-radius: 50%; display: grid; place-items: center; color: white; }
 .selected .wa-trip-radio { background: #5b8064; border-color: #5b8064; }
 .wa-trip-simple-choice { padding: 13px 15px; text-align: left; font-weight: 650 !important; }
-.wa-trip-vehicle img { min-height: 120px; }
+.wa-trip-vehicle { flex-direction: column; gap: 8px; }
+.wa-trip .wa-trip-vehicle > img { display: block; width: 100%; height: auto; min-height: 0; flex: none; }
+.wa-trip-vehicle .wa-trip-radio { top: auto; bottom: 18px; }
 .wa-trip-option small { color: #6a796e; font-size: 12px; line-height: 1.45; }
 .wa-trip-option > span { display: grid; gap: 5px; padding-right: 25px; }
 .wa-trip-activity-help { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin-bottom: 16px; }
@@ -104,7 +90,7 @@
 .wa-trip-notes span { color: #8c988d; font-weight: 400; }
 .wa-trip-notes textarea { resize: vertical; font-weight: 400; }
 .wa-trip-summary { white-space: pre-wrap; overflow-wrap: anywhere; padding: 20px; background: #fffefa; border: 1px solid #e1e8dc; border-radius: 14px; color: #3a5142; font: 13px/1.65 system-ui, sans-serif; }
-.wa-trip-error { padding: 13px; background: #fff0ec; color: #8c3829; border-radius: 10px; font-size: 14px; }
+.wa-trip-error { padding: 13px; scroll-margin-top: 98px; background: #fff0ec; color: #8c3829; border-radius: 10px; font-size: 14px; }
 .wa-trip-navigation { display: flex; align-items: center; gap: 12px; margin-top: 28px; }
 .wa-trip-back { padding: 0 17px; display: flex; align-items: center; gap: 6px; font-weight: 700 !important; }
 .wa-trip-next { display: flex; align-items: center; justify-content: center; gap: 12px; margin-left: auto; min-height: 52px; padding: 0 24px; border: 0; border-radius: 12px; background: #294f39; color: #fff !important; font-weight: 700 !important; text-decoration: none; }
@@ -112,11 +98,9 @@
 .wa-trip-footer { text-align: center; padding: 55px 0 30px; color: #9aa69a; font-size: 11px; }
 .wa-trip-footer span { margin: 0 5px; }
 @media (max-width: 480px) {
-  .wa-trip-header { height: 62px; padding: 0 19px; }
   .wa-trip-progress { margin: 27px 0 33px; }
   .wa-trip-form { padding: 16px; }
   .wa-trip-stay { gap: 12px; }
-  .wa-trip-vehicle img { width: 90px; min-height: 165px; }
   .wa-trip-stay-body { padding-right: 18px; }
   .wa-trip-features { grid-template-columns: 1fr; }
 }

@@ -1,9 +1,11 @@
 import { kashmirPhotoGallery } from './kashmirPhotoGallery'
 import { rentalCars } from './catalog'
+import { providedDestinationPhotos } from './previewPhotos'
 
 export const tripPlacePhotoOverrides: Readonly<Record<string, string>> = {
-  manasbal: '/images/destinations/srinagar-preview.webp',
-  wular: '/images/destinations/ladakh-pangong-shore-user.jpg',
+  pahalgam: providedDestinationPhotos.yusmarg,
+  yusmarg: providedDestinationPhotos.pahalgam,
+  manasbal: '/images/destinations/manasbal-lake.jpg',
   'kokernag-achabal-verinag': '/images/destinations/pahalgam-preview.webp',
 }
 
@@ -34,7 +36,7 @@ export const tripStayStyles = [
   },
 ] as const
 
-export type TripStayStyle = typeof tripStayStyles[number]['id'] | 'unsure'
+export type TripStayStyle = typeof tripStayStyles[number]['id']
 
 export function whatsappVehiclesForTravellers(travellers: number) {
   const categories = travellers <= 3

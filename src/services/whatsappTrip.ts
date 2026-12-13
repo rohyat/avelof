@@ -1,4 +1,3 @@
-import { activitiesForPlaces } from '../data/activities'
 import { rentalCars } from '../data/catalog'
 import { destinationOptions } from '../data/destinationOptions'
 import { tripStayStyles, whatsappCabOptions, type TripStayStyle } from '../data/whatsappTrip'
@@ -13,8 +12,6 @@ export interface WhatsAppTrip {
   youngChildren: number
   placeIds: string[]
   stay: TripStayStyle | ''
-  activityIds: string[]
-  helpWithActivities: boolean
   vehicleId: string
   unionCabIds: string[]
   notes: string
@@ -23,7 +20,6 @@ export interface WhatsAppTrip {
 export function formatWhatsAppTrip(trip: WhatsAppTrip) {
   const places = destinationOptions.filter((place) => trip.placeIds.includes(place.id))
   const stay = tripStayStyles.find((option) => option.id === trip.stay)
-  const activities = activitiesForPlaces(trip.placeIds).filter((activity) => trip.activityIds.includes(activity.id))
   const cabOptions = whatsappCabOptions(trip.placeIds)
   const cabs = cabOptions.filter((option) => trip.unionCabIds.includes(option.id))
   const vehicle = rentalCars.find((car) => car.id === trip.vehicleId)
@@ -31,14 +27,13 @@ export function formatWhatsAppTrip(trip: WhatsAppTrip) {
     'Hello AVELOF! Please help me plan my Kashmir trip.',
     '',
     `Dates: ${trip.dateChoice === 'exact' ? `${trip.startDate} to ${trip.endDate}` : `Around ${formatTripMonth(trip.dateChoice)} (exact dates to be confirmed)`}`,
-    `Travellers: ${trip.adults} adult(s) (16+), ${trip.children} child(ren) (7–15), ${trip.youngChildren} child(ren) under 7`,
-    `Places: ${places.map((place) => place.name).join(', ')}`,
+    `Travellers: ${trip.adults} adult(s) (15+), ${trip.children} child(ren) (6–14), ${trip.youngChildren} child(ren) under 6`,
+    `Places: ${places.length ? places.map((place) => place.name).join(', ') : 'None selected'}`,
     '',
-    `Stay preference for the trip: ${stay ? `${stay.name} (${stay.stars})` : 'Help me decide'}`,
+    `Stay preference for the trip: ${stay ? `${stay.name} (${stay.stars})` : 'Not selected'}`,
     '',
     `Vehicle: ${vehicle?.name ?? 'Help me choose'}`,
     ...(cabOptions.length ? [`Local cabs / chain vehicles: ${cabs.length ? cabs.map((cab) => cab.label).join('; ') : 'None requested'}`] : []),
-    `Activities: ${trip.helpWithActivities ? 'Help me decide later' : activities.length ? activities.map((activity) => `${activity.destination}: ${activity.name}`).join('; ') : 'None selected'}`,
     ...(trip.notes.trim() ? ['', `Anything else: ${trip.notes.trim()}`] : []),
     '',
     'Please contact me with options. I understand this is an enquiry, not a confirmed booking.',
@@ -52,8 +47,4 @@ export function formatTripMonth(value: string) {
 
 export function whatsAppTripUrl(trip: WhatsAppTrip) {
   return createWhatsAppUrl(formatWhatsAppTrip(trip))
-}
-
-export function whatsAppTripHelpUrl() {
-  return createWhatsAppUrl('Hello AVELOF! Please help me plan my Kashmir trip.')
 }
