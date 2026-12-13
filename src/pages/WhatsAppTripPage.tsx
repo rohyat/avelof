@@ -10,9 +10,11 @@ import './whatsappTrip.css'
 const featuredPlaceIds = ['srinagar', 'gulmarg', 'pahalgam', 'sonamarg']
 const featuredPlaces = featuredPlaceIds.flatMap((id) => destinationOptions.filter((place) => place.id === id))
 const morePlaces = destinationOptions.filter((place) => !featuredPlaceIds.includes(place.id))
-const initialTrip: WhatsAppTrip = {
+type TripFormState = WhatsAppTrip & { declinedCabIds: string[] }
+
+const initialTrip: TripFormState = {
   startDate: '', endDate: '', dateChoice: '', adults: 2, children: 0, youngChildren: 0,
-  placeIds: ['srinagar'], stay: '', vehicleId: '', unionCabIds: [],
+  placeIds: ['srinagar'], stay: '', vehicleId: '', unionCabIds: [], declinedCabIds: [],
 }
 
 function todayValue() {
@@ -69,8 +71,17 @@ export default function WhatsAppTripPage() {
   function togglePlace(id: string) {
     setTrip((current) => {
       const placeIds = toggle(current.placeIds, id)
-      return { ...current, placeIds, unionCabIds: current.unionCabIds.filter((cabId) => whatsappCabOptions(placeIds).some((cab) => cab.id === cabId)) }
+      const unionCabIds = whatsappCabOptions(placeIds).map((cab) => cab.id).filter((cabId) => !current.declinedCabIds.includes(cabId))
+      return { ...current, placeIds, unionCabIds }
     })
+  }
+
+  function toggleCab(id: string) {
+    setTrip((current) => ({
+      ...current,
+      unionCabIds: toggle(current.unionCabIds, id),
+      declinedCabIds: toggle(current.declinedCabIds, id),
+    }))
   }
 
   function changeTravellerCount(field: 'adults' | 'children' | 'youngChildren', change: number) {
@@ -186,9 +197,9 @@ export default function WhatsAppTripPage() {
 
         {availableCabs.length > 0 && <section className="wa-trip-section" aria-labelledby="trip-cabs">
           <h2 id="trip-cabs">Local rides</h2>
-          <p className="wa-trip-intro">Optional: some routes may need a separate local cab or snow-chain vehicle. Would you like to ask about one? Next: send your requirements.</p>
+          <p className="wa-trip-intro">Local rides are preselected for your chosen places. Uncheck any you don't want to ask about. Next: send your requirements.</p>
           <div className="wa-trip-options">{availableCabs.map((cab) => <label className="wa-trip-option" key={cab.id}>
-            <input type="checkbox" checked={trip.unionCabIds.includes(cab.id)} onChange={() => setTrip({ ...trip, unionCabIds: toggle(trip.unionCabIds, cab.id) })} /><span><strong>{cab.label}</strong><small>{cab.description}</small></span>
+            <input type="checkbox" checked={trip.unionCabIds.includes(cab.id)} onChange={() => toggleCab(cab.id)} /><span><strong>{cab.label}</strong><small>{cab.description}</small></span>
           </label>)}</div>
           <p className="wa-trip-caption">Local rules, route access, availability and any extra cost must be confirmed. Selecting a cab does not book it.</p>
         </section>}

@@ -51,9 +51,10 @@ see fitting listed group vehicles or help arranging multiple vehicles. Compact v
 cards show each name, vehicle type, passenger capacity and an uncropped reference image; the Innova
 and Innova Crysta images are intentionally swapped in this enquiry. A stay
 choice expresses a preference rather than an overnight reservation.
-The enquiry asks about chain vehicles or local cabs for eligible selected places,
-subject to road conditions. The local-cab section is hidden when none of the selected
-places has an option. Activities are not included in this enquiry.
+The enquiry preselects chain vehicles or local cabs for eligible selected places,
+subject to road conditions. Guests can uncheck them; an unchecked choice stays
+unchecked if its places are removed and re-added. The local-cab section is hidden
+when none of the selected places has an option. Activities are not included in this enquiry.
 Run `node --test tests/whatsapp-trip.test.mjs` against a Vite server on port 8793
 to check the mobile journey, message contents and destination-dependent choices.
 
