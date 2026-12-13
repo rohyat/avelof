@@ -101,7 +101,7 @@
 
 :root[data-theme="dark"] .wa-trip { background: #101b1a; color: #e3efec; }
 :root[data-theme="dark"] .wa-trip-section { border-color: #39544f; }
-:root[data-theme="dark"] .wa-trip :is(.wa-trip-form, .wa-trip-month, .wa-trip-exact, .wa-trip-place-card, .wa-trip-stay, .wa-trip-simple-choice, .wa-trip-option, .wa-trip-empty, .wa-trip-summary) {
+:root[data-theme="dark"] .wa-trip :is(.wa-trip-form, .wa-trip-month, .wa-trip-exact, .wa-trip-place-card, .wa-trip-stay, .wa-trip-simple-choice, .wa-trip-option, .wa-trip-empty) {
   background: #1c302c;
   border-color: #48665f;
   color: #e3efec;
@@ -113,12 +113,13 @@
 :root[data-theme="dark"] .wa-trip .wa-trip-month { border-color: #85b7a5; box-shadow: 0 2px 0 #39544f; }
 :root[data-theme="dark"] .wa-trip .wa-trip-month-indicator { border-color: #a4d9c9; }
 :root[data-theme="dark"] .wa-trip .wa-trip-month.selected .wa-trip-month-indicator { background: #a4d9c9; border-color: #a4d9c9; color: #102b25; }
-:root[data-theme="dark"] .wa-trip :is(.wa-trip-exact span, .wa-trip-traveller-row span, .wa-trip-counter output, .wa-trip-stay-body > span:not(.wa-trip-features), .wa-trip-features span, .wa-trip-notes span, .wa-trip-footer, .wa-trip-more-places, .wa-trip-caption, .wa-trip-caption a) { color: #c5d8d1; }
+:root[data-theme="dark"] .wa-trip :is(.wa-trip-exact span, .wa-trip-traveller-row span, .wa-trip-counter output, .wa-trip-stay-body > span:not(.wa-trip-features), .wa-trip-features span, .wa-trip-footer, .wa-trip-more-places, .wa-trip-caption, .wa-trip-caption a) { color: #c5d8d1; }
 :root[data-theme="dark"] .wa-trip .wa-trip-stay-body > .wa-trip-stars { color: #c5d8d1 !important; }
 :root[data-theme="dark"] .wa-trip .wa-trip-stay-body > .wa-trip-badge { background: #594524; color: #fff0cf !important; }
 :root[data-theme="dark"] .wa-trip :is(.wa-trip-counter button, .wa-trip-place-card-status) { background: #294640; border-color: #6b9788; color: #f0f7f4; }
 :root[data-theme="dark"] .wa-trip .wa-trip-place-card.selected .wa-trip-place-card-status { background: #246a5a; color: #fff; }
 :root[data-theme="dark"] .wa-trip .wa-trip-traveller-row { border-color: #48665f; }
+:root[data-theme="dark"] .wa-trip .wa-trip-traveller-icon { background: #294640; color: #e3efec; }
 :root[data-theme="dark"] .wa-trip .wa-trip-error { background: #522d2a; color: #ffe2dc; }
 :root[data-theme="dark"] .wa-trip .wa-trip-whatsapp { background: #246a5a; }
 

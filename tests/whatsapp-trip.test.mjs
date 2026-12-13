@@ -27,6 +27,13 @@ test('mobile date choices leave the adult controls visible on first load', async
         assert.ok(month.box.height >= 44 && month.box.width >= 44)
         assert.ok(month.scrollWidth <= month.clientWidth)
       }
+      const travellerLayout = await page.locator('section[aria-labelledby="trip-travellers"]').evaluate((section) => ({
+        height: section.getBoundingClientRect().height,
+        buttons: [...section.querySelectorAll('.wa-trip-counter button')].map((button) => ({ width: button.getBoundingClientRect().width, height: button.getBoundingClientRect().height })),
+      }))
+      assert.equal(await page.locator('.wa-trip-traveller-icon[aria-hidden="true"] svg').count(), 3)
+      assert.ok(travellerLayout.height <= 420, `Traveller section should be compact at ${width}px: ${travellerLayout.height}`)
+      for (const button of travellerLayout.buttons) assert.ok(button.width >= 44 && button.height >= 44)
       assert.equal(await page.locator('.wa-trip-month-indicator').count(), 6)
       assert.equal(await page.locator('.wa-trip-month[aria-pressed="true"]').count(), 0)
       assert.match(await page.locator('.wa-trip-date-instruction').innerText(), /Next: travellers/)
@@ -44,9 +51,17 @@ test('one-page form validates required answers and sends a complete WhatsApp enq
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto(url)
     await page.getByRole('heading', { name: 'Select your travel date.', exact: true }).waitFor()
-    for (const heading of ['Select your travel date.', "Who's coming along?", 'Where would you love to go?', 'How would you like to stay?', 'How would you like to travel?', 'Review your requirements']) {
+    for (const heading of ['Select your travel date.', "Who's coming along?", 'Where would you love to go?', 'How would you like to stay?', 'How would you like to travel?']) {
       assert.ok(await page.getByRole('heading', { name: heading, exact: true }).isVisible(), heading)
     }
+    assert.equal(await page.getByRole('heading', { name: 'Review your requirements' }).count(), 0)
+    assert.equal(await page.getByLabel(/Anything else/).count(), 0)
+    assert.equal(await page.getByText('Reference photos only. Vehicle, seating and luggage capacity are subject to confirmation.').count(), 0)
+    assert.equal(await page.getByText('Vehicle photo credits').count(), 0)
+    assert.equal(await page.locator('section[aria-labelledby="trip-vehicles"] details').count(), 0)
+    await page.locator('footer').getByText('Image credits').tap()
+    assert.ok(await page.locator('footer').getByRole('link', { name: 'MikeSense80' }).isVisible())
+    assert.ok(await page.locator('footer').getByRole('link', { name: 'CC BY 2.0' }).isVisible())
     assert.equal(await page.locator('.wa-trip-welcome-photo').count(), 0)
     assert.equal(await page.getByText(/activities/i).count(), 0)
     assert.equal(await page.locator('.wa-trip-month').count(), 6)
@@ -54,6 +69,7 @@ test('one-page form validates required answers and sends a complete WhatsApp enq
     await send.tap()
     assert.match(await page.getByRole('alert').innerText(), /choose a month/)
     await page.waitForFunction(() => document.activeElement?.closest('section')?.getAttribute('aria-labelledby') === 'trip-dates')
+    const month = await page.locator('.wa-trip-month').first().getAttribute('aria-label')
     await page.locator('.wa-trip-month').first().tap()
     assert.equal(await page.locator('.wa-trip-month').first().getAttribute('aria-pressed'), 'true')
     assert.equal(await page.locator('.wa-trip-month.selected .wa-trip-month-indicator svg').count(), 1)
@@ -76,25 +92,46 @@ test('one-page form validates required answers and sends a complete WhatsApp enq
     assert.ok(await page.getByText('Choose a vehicle for 4 travellers', { exact: false }).isVisible())
     await page.getByRole('button', { name: /Maruti Suzuki Ertiga/ }).tap()
     await page.getByLabel(/chain vehicles or local union cabs in Gulmarg/).check()
-    await page.getByLabel(/Anything else/).fill('A quiet room, please.')
     const text = await message(page)
-    for (const part of ['Places: Srinagar, Gulmarg', '2 adult(s) (15+), 1 child(ren) (6–14), 1 child(ren) under 6', 'Stay preference for the trip: Premium', 'Maruti Suzuki Ertiga', 'chain vehicles or local union cabs in Gulmarg', 'A quiet room, please.', 'not a confirmed booking']) assert.ok(text.includes(part), part)
-    assert.doesNotMatch(text, /Activities:/)
+    assert.equal(text, [
+      'Hello AVELOF!',
+      '',
+      'These are my requirements:',
+      `Dates: ${month}`,
+      'Travellers: 2 adult(s) (15+), 1 child(ren) (6–14), 1 child(ren) under 6',
+      'Places: Srinagar, Gulmarg',
+      'Stay: Premium',
+      'Vehicle: Maruti Suzuki Ertiga',
+      'Local cabs: Ask about chain vehicles or local union cabs in Gulmarg',
+    ].join('\n'))
+    assert.equal(await page.locator('section[aria-labelledby="trip-cabs"]').evaluate((section) => section.nextElementSibling.id), 'trip-send')
     assert.deepEqual(apiRequests, [])
     for (const width of [320, 375, 390, 430, 768, 1024]) {
       await page.setViewportSize({ width, height: 844 })
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
-      const photos = await page.locator('.wa-trip-vehicle img').evaluateAll((images) => images.map((image) => {
-        const box = image.getBoundingClientRect()
-        return { width: box.width, height: box.height, naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight, cardWidth: image.parentElement.clientWidth, loaded: image.complete && image.naturalWidth > 0 }
+      const cards = await page.locator('.wa-trip-vehicle').evaluateAll((vehicles) => vehicles.map((vehicle) => {
+        const image = vehicle.querySelector('img')
+        const body = vehicle.querySelector('.wa-trip-stay-body')
+        const card = vehicle.getBoundingClientRect()
+        const photo = image.getBoundingClientRect()
+        const text = body.getBoundingClientRect()
+        return { cardHeight: card.height, photoHeight: photo.height, photoRight: photo.right, textLeft: text.left, textRight: text.right, cardRight: card.right, fit: getComputedStyle(image).objectFit, loaded: image.complete && image.naturalWidth > 0 }
       }))
-      assert.ok(photos.length > 0)
-      for (const photo of photos) {
-        assert.ok(photo.loaded)
-        assert.ok(Math.abs(photo.width / photo.height - photo.naturalWidth / photo.naturalHeight) < 0.02)
-        assert.ok(photo.width >= photo.cardWidth - 30)
+      assert.ok(cards.length > 0)
+      for (const card of cards) {
+        assert.ok(card.loaded)
+        assert.equal(card.fit, 'contain')
+        assert.ok(card.photoRight <= card.textLeft && card.textRight <= card.cardRight)
+        assert.ok(card.cardHeight <= card.photoHeight + 26, `Vehicle card should be compact at ${width}px: ${card.cardHeight}px`)
       }
     }
+    const innova = page.getByRole('button', { name: /^Toyota Innova MPV Up to/ })
+    const crysta = page.getByRole('button', { name: /^Toyota Innova Crysta Premium MPV Up to/ })
+    assert.equal(await innova.locator('img').getAttribute('src'), '/images/vehicles/innova-crysta.jpg')
+    assert.equal(await crysta.locator('img').getAttribute('src'), '/images/vehicles/innova.jpg')
+    assert.equal(await page.locator('.wa-trip-vehicle').getByText(/Luggage/).count(), 0)
+    assert.match(await page.locator('footer details').innerText(), /Toyota Innova: Premnath Kudva/)
+    assert.match(await page.locator('footer details').innerText(), /Toyota Innova Crysta: Two hundred percent/)
   } finally { await browser.close() }
 })
 
@@ -113,7 +150,7 @@ test('exact dates must be valid and can be replaced by a month', async () => {
     await page.getByLabel('Departure date').fill('2027-06-10')
     assert.ok((await message(page)).includes('Dates: 2027-06-05 to 2027-06-10'))
     await page.getByRole('button', { name: 'January 2027' }).click()
-    assert.ok((await message(page)).includes('Around January 2027'))
+    assert.ok((await message(page)).includes('Dates: January 2027'))
     assert.ok(!(await message(page)).includes('2027-06-05'))
   } finally { await browser.close() }
 })
@@ -127,21 +164,24 @@ test('all three stay choices allow an enquiry without places or local cabs', asy
     await page.locator('.wa-trip-month').first().click()
     await place(page, 'Srinagar').click()
     const send = page.getByRole('link', { name: 'Send your requirements on WhatsApp' })
-    assert.equal(await send.getAttribute('href'), '#trip-review')
+    assert.equal(await send.getAttribute('href'), '#trip-send')
     await send.click()
     assert.match(await page.getByRole('alert').innerText(), /choose a stay/)
     for (const [selector, name] of [['Budget-friendly A practical stay', 'Budget-friendly'], ['Premium A premium feel', 'Premium'], ['Luxury More comfort', 'Luxury']]) {
       await page.getByRole('button', { name: new RegExp(selector) }).click()
       const text = await message(page)
-      assert.match(text, /Places: None selected/)
-      assert.match(text, new RegExp(`Stay preference for the trip: ${name}`))
+      assert.doesNotMatch(text, /Places:/)
+      assert.match(text, new RegExp(`Stay: ${name}`))
       assert.match(text, /2 adult\(s\) \(15\+\)/)
-      assert.match(text, /Vehicle: Help me choose/)
+      assert.doesNotMatch(text, /Vehicle:|child\(ren\)/)
       assert.doesNotMatch(text, /Local cabs/)
       assert.equal(await send.getAttribute('target'), '_blank')
     }
+    assert.equal(await page.locator('section[aria-labelledby="trip-vehicles"]').evaluate((section) => section.nextElementSibling.id), 'trip-send')
     await place(page, 'Pahalgam').click()
-    assert.match(await message(page), /Local cabs \/ chain vehicles: None requested/)
+    assert.doesNotMatch(await message(page), /Local cabs:/)
+    await page.getByRole('button', { name: 'Help me choose' }).click()
+    assert.match(await message(page), /Vehicle: Help me choose/)
   } finally { await browser.close() }
 })
 
@@ -190,9 +230,39 @@ test('changing travellers clears a vehicle that no longer fits', async () => {
     assert.equal(await page.getByRole('button', { name: /Comfort Sedan/ }).getAttribute('aria-pressed'), 'true')
     await page.getByRole('button', { name: 'Add Children under 6' }).click()
     assert.equal(await page.getByRole('button', { name: /Comfort Sedan/ }).count(), 0)
-    assert.equal(await page.getByRole('button', { name: 'Help me choose' }).getAttribute('aria-pressed'), 'true')
+    assert.equal(await page.getByRole('button', { name: 'Help me choose' }).getAttribute('aria-pressed'), 'false')
     assert.deepEqual(await page.locator('.wa-trip-vehicle strong').allTextContents(), ['Maruti Suzuki Ertiga', 'Toyota Innova', 'Toyota Innova Crysta'])
     assert.ok(await page.getByText('Children below 6 years are complimentary.').isVisible())
+  } finally { await browser.close() }
+})
+
+test('larger-group vehicles retain compact uncropped cards on small screens', async () => {
+  const browser = await webkit.launch({ headless: true })
+  const page = await browser.newPage({ viewport: { width: 320, height: 667 }, isMobile: true, hasTouch: true })
+  try {
+    await page.goto(url)
+    const addAdults = page.getByRole('button', { name: 'Add Adults' })
+    for (const [extra, expected] of [[5, 'Force Urbania'], [6, 'Bus 26-seater']]) {
+      for (let i = 0; i < extra; i++) await addAdults.tap()
+      assert.ok(await page.getByRole('button', { name: new RegExp(expected) }).isVisible())
+      const cards = await page.locator('.wa-trip-vehicle').evaluateAll((vehicles) => vehicles.map((vehicle) => {
+        const image = vehicle.querySelector('img')
+        return {
+          height: vehicle.getBoundingClientRect().height,
+          fit: getComputedStyle(image).objectFit,
+          loaded: image.complete && image.naturalWidth > 0,
+          photoRight: image.getBoundingClientRect().right,
+          textLeft: vehicle.querySelector('.wa-trip-stay-body').getBoundingClientRect().left,
+        }
+      }))
+      for (const card of cards) {
+        assert.ok(card.loaded)
+        assert.equal(card.fit, 'contain')
+        assert.ok(card.height <= 130, `Vehicle card should remain compact: ${card.height}px`)
+        assert.ok(card.photoRight <= card.textLeft)
+      }
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+    }
   } finally { await browser.close() }
 })
 
@@ -257,11 +327,11 @@ test('single choices advance while travellers and places remain under guest cont
     await place(page, 'Gulmarg').click()
     assert.equal(await page.evaluate(() => window.tripScrolls.length), 1)
     await page.getByRole('button', { name: /Premium A premium feel/ }).click()
-    await page.getByRole('button', { name: /Toyota Innova MPV/ }).click()
+    await page.getByRole('button', { name: /Toyota Innova MPV Up to/ }).click()
     assert.deepEqual(await page.evaluate(() => window.tripScrolls.map((entry) => entry.id)), ['trip-travellers', 'trip-vehicles', 'trip-cabs'])
     await place(page, 'Gulmarg').click()
     await page.getByRole('button', { name: 'Help me choose' }).click()
-    assert.equal(await page.evaluate(() => window.tripScrolls.at(-1).id), 'trip-review')
+    assert.equal(await page.evaluate(() => window.tripScrolls.at(-1).id), 'trip-send')
     await page.getByRole('button', { name: /I have exact dates/ }).click()
     await page.getByLabel('Arrival date').fill('2027-06-05')
     const scrollCount = await page.evaluate(() => window.tripScrolls.length)

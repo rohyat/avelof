@@ -1,6 +1,12 @@
 import { kashmirPhotoGallery } from './kashmirPhotoGallery'
 import { rentalCars } from './catalog'
 import { providedDestinationPhotos } from './previewPhotos'
+import { vehiclePhotos } from './vehiclePhotos'
+
+export const tripVehiclePhotoOverrides: Readonly<Record<string, { image: string; author: string; license: string; licenseUrl: string; source: string }>> = {
+  innova: vehiclePhotos['innova-crysta'],
+  'innova-crysta': vehiclePhotos.innova,
+}
 
 export const tripPlacePhotoOverrides: Readonly<Record<string, string>> = {
   pahalgam: providedDestinationPhotos.yusmarg,

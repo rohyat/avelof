@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
-import { ArrowRight, Check, MapPin, Minus, Plus, Sparkles } from 'lucide-react'
+import { ArrowRight, Baby, Check, MapPin, Minus, PersonStanding, Plus, Sparkles, UserRound } from 'lucide-react'
 import SiteHeader from '../components/SiteHeader'
 import { destinationOptions } from '../data/destinationOptions'
-import { tripPlacePhotoOverrides, tripStayStyles, whatsappCabOptions, whatsappVehiclesForTravellers } from '../data/whatsappTrip'
-import { formatTripMonth, formatWhatsAppTrip, whatsAppTripUrl, type WhatsAppTrip } from '../services/whatsappTrip'
+import { tripPlacePhotoOverrides, tripStayStyles, tripVehiclePhotoOverrides, whatsappCabOptions, whatsappVehiclesForTravellers } from '../data/whatsappTrip'
+import { formatTripMonth, whatsAppTripUrl, type WhatsAppTrip } from '../services/whatsappTrip'
 import './whatsappTrip.css'
 
 const featuredPlaceIds = ['srinagar', 'gulmarg', 'pahalgam', 'sonamarg']
@@ -12,7 +12,7 @@ const featuredPlaces = featuredPlaceIds.flatMap((id) => destinationOptions.filte
 const morePlaces = destinationOptions.filter((place) => !featuredPlaceIds.includes(place.id))
 const initialTrip: WhatsAppTrip = {
   startDate: '', endDate: '', dateChoice: '', adults: 2, children: 0, youngChildren: 0,
-  placeIds: ['srinagar'], stay: '', vehicleId: '', unionCabIds: [], notes: '',
+  placeIds: ['srinagar'], stay: '', vehicleId: '', unionCabIds: [],
 }
 
 function todayValue() {
@@ -40,7 +40,10 @@ export default function WhatsAppTripPage() {
   const selectedPlaces = destinationOptions.filter((option) => trip.placeIds.includes(option.id))
   const totalTravellers = trip.adults + trip.children + trip.youngChildren
   const availableCabs = whatsappCabOptions(trip.placeIds)
-  const availableVehicles = whatsappVehiclesForTravellers(totalTravellers)
+  const availableVehicles = whatsappVehiclesForTravellers(totalTravellers).map((vehicle) => {
+    const photo = tripVehiclePhotoOverrides[vehicle.id]
+    return photo ? { ...vehicle, image: photo.image, photoCredit: photo } : vehicle
+  })
   const validDates = !!trip.dateChoice && (trip.dateChoice !== 'exact' || !!trip.startDate && !!trip.endDate && trip.startDate >= todayValue() && trip.endDate >= trip.startDate)
   const validTravellers = trip.adults >= 1 && trip.children >= 0 && trip.youngChildren >= 0 && totalTravellers <= 100
   const validTrip = validDates && validTravellers && !!trip.stay
@@ -75,7 +78,7 @@ export default function WhatsAppTripPage() {
       const count = current[field] + change
       const total = current.adults + current.children + current.youngChildren + change
       if (count < (field === 'adults' ? 1 : 0) || total > 100) return current
-      const vehicleId = whatsappVehiclesForTravellers(total).some((car) => car.id === current.vehicleId) ? current.vehicleId : ''
+      const vehicleId = current.vehicleId === 'help' || whatsappVehiclesForTravellers(total).some((car) => car.id === current.vehicleId) ? current.vehicleId : ''
       return { ...current, [field]: count, vehicleId }
     })
     if (error === 'travellers') setError('')
@@ -117,15 +120,15 @@ export default function WhatsAppTripPage() {
 
         <section className="wa-trip-section" aria-labelledby="trip-travellers">
           <h2 id="trip-travellers">Who's coming along?</h2>
-          <p className="wa-trip-intro">Required: include children of all ages. Adjust the two default adults for your group. Next: places.</p>
+          <p className="wa-trip-intro">Required: adjust the counts for your group, including children. Next: places.</p>
           {error === 'travellers' && <p ref={errorRef} tabIndex={-1} className="wa-trip-error" role="alert">Please include at least one adult and no more than 100 travellers.</p>}
-          <div className="wa-trip-form"><div className="wa-trip-travellers">
+          <div className="wa-trip-form wa-trip-traveller-form"><div className="wa-trip-travellers">
             {([
-              { field: 'adults', label: 'Adults', age: '15 years and above', min: 1 },
-              { field: 'children', label: 'Children', age: '6 to 14 years', min: 0 },
-              { field: 'youngChildren', label: 'Children under 6', age: 'Below 6 years', min: 0 },
-            ] as const).map(({ field, label, age, min }) => <div className="wa-trip-traveller-row" key={field}>
-              <div><strong>{label}</strong><span>{age}</span></div>
+              { field: 'adults', label: 'Adults', age: '15 years and above', min: 1, icon: UserRound },
+              { field: 'children', label: 'Children', age: '6 to 14 years', min: 0, icon: PersonStanding },
+              { field: 'youngChildren', label: 'Children under 6', age: 'Below 6 years', min: 0, icon: Baby },
+            ] as const).map(({ field, label, age, min, icon: Icon }) => <div className="wa-trip-traveller-row" key={field}>
+              <div className="wa-trip-traveller-info"><span className="wa-trip-traveller-icon" aria-hidden="true"><Icon size={20} /></span><div className="wa-trip-traveller-label"><strong>{label}</strong><span>{age}</span></div></div>
               <div className="wa-trip-counter" role="group" aria-label={`${label} count`}>
                 <button type="button" aria-label={`Remove ${label}`} disabled={trip[field] <= min} onClick={() => changeTravellerCount(field, -1)}><Minus size={18} aria-hidden="true" /></button>
                 <output aria-label={`${label} total`} aria-live="polite">{trip[field]}</output>
@@ -170,37 +173,34 @@ export default function WhatsAppTripPage() {
 
         <section className="wa-trip-section" aria-labelledby="trip-vehicles">
           <h2 id="trip-vehicles">How would you like to travel?</h2>
-          <p className="wa-trip-intro">Optional: choose a vehicle for {totalTravellers} travellers, or let us suggest one for your group and luggage. Next: {availableCabs.length ? 'local rides' : 'review'}.</p>
+          <p className="wa-trip-intro">Optional: choose a vehicle for {totalTravellers} travellers, or let us suggest one for your group and luggage. Next: {availableCabs.length ? 'local rides' : 'send your requirements'}.</p>
           <div className="wa-trip-vehicles">
-            <button type="button" className={`wa-trip-simple-choice ${trip.vehicleId === '' ? 'selected' : ''}`} aria-pressed={trip.vehicleId === ''} onClick={() => { setTrip({ ...trip, vehicleId: '' }); goToSection(availableCabs.length ? 'trip-cabs' : 'trip-review') }}>Help me choose</button>
-            {availableVehicles.map((vehicle) => <button key={vehicle.id} type="button" className={`wa-trip-stay wa-trip-vehicle ${trip.vehicleId === vehicle.id ? 'selected' : ''}`} aria-pressed={trip.vehicleId === vehicle.id} onClick={() => { setTrip({ ...trip, vehicleId: vehicle.id }); goToSection(availableCabs.length ? 'trip-cabs' : 'trip-review') }}>
-              <img src={vehicle.image} alt="" /><span className="wa-trip-stay-body"><strong>{vehicle.name}</strong><span>{vehicle.category}</span><span>Up to {vehicle.seats} passengers</span><span>Luggage capacity to be confirmed</span></span>
+            <button type="button" className={`wa-trip-simple-choice ${trip.vehicleId === 'help' ? 'selected' : ''}`} aria-pressed={trip.vehicleId === 'help'} onClick={() => { setTrip({ ...trip, vehicleId: 'help' }); goToSection(availableCabs.length ? 'trip-cabs' : 'trip-send') }}>Help me choose</button>
+            {availableVehicles.map((vehicle) => <button key={vehicle.id} type="button" className={`wa-trip-stay wa-trip-vehicle ${trip.vehicleId === vehicle.id ? 'selected' : ''}`} aria-pressed={trip.vehicleId === vehicle.id} onClick={() => { setTrip({ ...trip, vehicleId: vehicle.id }); goToSection(availableCabs.length ? 'trip-cabs' : 'trip-send') }}>
+              <img src={vehicle.image} alt="" /><span className="wa-trip-stay-body"><strong>{vehicle.name}</strong><span>{vehicle.category}</span><span>Up to {vehicle.seats} passengers</span></span>
               <span className="wa-trip-radio" aria-hidden="true">{trip.vehicleId === vehicle.id && <Check size={15} />}</span>
             </button>)}
             {!availableVehicles.length && <p className="wa-trip-empty">Your group may need multiple vehicles. Choose “Help me choose” and we'll discuss options with you.</p>}
           </div>
-          <p className="wa-trip-caption">Reference photos only. Vehicle, seating and luggage capacity are subject to confirmation.</p>
-          <details className="wa-trip-caption"><summary>Vehicle photo credits</summary><ul>{availableVehicles.filter((car) => car.photoCredit).map((car) => car.photoCredit && <li key={car.id}>{car.name}: <a href={car.photoCredit.source} target="_blank" rel="noopener noreferrer">{car.photoCredit.author}</a> · <a href={car.photoCredit.licenseUrl} target="_blank" rel="noopener noreferrer">{car.photoCredit.license}</a></li>)}</ul></details>
         </section>
 
         {availableCabs.length > 0 && <section className="wa-trip-section" aria-labelledby="trip-cabs">
           <h2 id="trip-cabs">Local rides</h2>
-          <p className="wa-trip-intro">Optional: some routes may need a separate local cab or snow-chain vehicle. Would you like to ask about one? Next: review.</p>
+          <p className="wa-trip-intro">Optional: some routes may need a separate local cab or snow-chain vehicle. Would you like to ask about one? Next: send your requirements.</p>
           <div className="wa-trip-options">{availableCabs.map((cab) => <label className="wa-trip-option" key={cab.id}>
             <input type="checkbox" checked={trip.unionCabIds.includes(cab.id)} onChange={() => setTrip({ ...trip, unionCabIds: toggle(trip.unionCabIds, cab.id) })} /><span><strong>{cab.label}</strong><small>{cab.description}</small></span>
           </label>)}</div>
           <p className="wa-trip-caption">Local rules, route access, availability and any extra cost must be confirmed. Selecting a cab does not book it.</p>
         </section>}
 
-        <section className="wa-trip-section" aria-labelledby="trip-review">
-          <h2 id="trip-review">Review your requirements</h2>
-          {validTrip ? <pre className="wa-trip-summary">{formatWhatsAppTrip(trip)}</pre> : <p className="wa-trip-intro">Choose your dates, traveller counts and stay style to see your message.</p>}
-          <label className="wa-trip-notes">Anything else? <span>Optional</span><textarea rows={3} maxLength={500} placeholder="For example: a special occasion or accessibility needs" value={trip.notes} onChange={(event) => setTrip({ ...trip, notes: event.target.value })} /></label>
-          <p className="wa-trip-caption">Your answers stay in this page until you open WhatsApp. You must review and tap Send there; this is not a booking confirmation. Please avoid sharing sensitive information.</p>
-          <a className="wa-trip-next wa-trip-whatsapp" href={validTrip ? whatsAppTripUrl(trip) : '#trip-review'} target={validTrip ? '_blank' : undefined} rel="noopener noreferrer" onClick={validateSend}>Send your requirements on WhatsApp <ArrowRight size={19} /></a>
-        </section>
+        <div id="trip-send">
+          <a className="wa-trip-next wa-trip-whatsapp" href={validTrip ? whatsAppTripUrl(trip) : '#trip-send'} target={validTrip ? '_blank' : undefined} rel="noopener noreferrer" onClick={validateSend}>Send your requirements on WhatsApp <ArrowRight size={19} /></a>
+        </div>
       </div>
-      <footer className="wa-trip-footer">Made with care by AVELOF <span>·</span> An enquiry, not a booking</footer>
+      <footer className="wa-trip-footer">
+        Made with care by AVELOF <span>·</span> An enquiry, not a booking
+        {availableVehicles.some((car) => car.photoCredit) && <details className="wa-trip-caption"><summary>Image credits</summary><ul>{availableVehicles.filter((car) => car.photoCredit).map((car) => car.photoCredit && <li key={car.id}>{car.name}: <a href={car.photoCredit.source} target="_blank" rel="noopener noreferrer">{car.photoCredit.author}</a> · <a href={car.photoCredit.licenseUrl} target="_blank" rel="noopener noreferrer">{car.photoCredit.license}</a></li>)}</ul></details>}
+      </footer>
     </div>
   </main>
 }

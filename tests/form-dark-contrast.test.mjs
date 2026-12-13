@@ -39,7 +39,7 @@ test('trip enquiry remains readable in dark mode across choices and errors', asy
     await page.locator('.wa-trip-month').first().click()
     await page.locator('.wa-trip-place-card').filter({ hasText: 'Gulmarg' }).click()
     await page.getByRole('button', { name: /Premium A premium feel/ }).click()
-    await assertContrast(page, ['.wa-trip-month.selected', '.wa-trip-place-card.selected .wa-trip-place-card-name', '.wa-trip-place-card.selected .wa-trip-place-card-status', '.wa-trip-stay.selected strong', '.wa-trip-stay.selected .wa-trip-stars', '.wa-trip-option strong', '.wa-trip-option small', '.wa-trip-summary', '.wa-trip-whatsapp'])
+    await assertContrast(page, ['.wa-trip-month.selected', '.wa-trip-place-card.selected .wa-trip-place-card-name', '.wa-trip-place-card.selected .wa-trip-place-card-status', '.wa-trip-stay.selected strong', '.wa-trip-stay.selected .wa-trip-stars', '.wa-trip-option strong', '.wa-trip-option small', '.wa-trip-whatsapp'])
     await page.getByRole('button', { name: /I have exact dates/ }).click()
     await assertContrast(page, ['.wa-trip-exact.selected', '.wa-trip-exact span', '.wa-trip-fields label', '.wa-trip-fields input'])
     await page.getByRole('switch', { name: 'Dark mode' }).click()

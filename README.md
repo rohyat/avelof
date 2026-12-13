@@ -30,7 +30,8 @@ The previous `/trip-enquiry` path redirects to the new path. The intended public
 address is `https://web.avelof.in/kashmir-trip-enquiry`; the hostname must be
 connected to the Cloudflare Pages project and DNS before it can work.
 The final link opens a prefilled WhatsApp message to the number in `src/config.ts`;
-the guest must send it themselves. It does not confirm receipt or a booking.
+the guest must review and send it themselves. It contains the selected requirements,
+without a separate review or notes section, and does not confirm receipt or a booking.
 Instagram replies and automatic distribution of the link require a separate Meta
 messaging setup. Stay photos and features are illustrative, not property promises.
 Stay preferences show 2-star for Budget-friendly, 3- to 4-star for Premium and
@@ -46,7 +47,9 @@ the earlier illustrative lake image, which is not verified as a photograph of Wu
 Manasbal uses a resized and cropped photo credited in the form. Vehicle cards
 depend on the total number of travellers, including children under 6: 1–3 see Sedan/Innova/Crysta, 4–6 see
 Ertiga/Innova/Crysta, 7–12 see Tempo Travellers and Urbania, and larger groups
-see fitting listed group vehicles or help arranging multiple vehicles. A stay
+see fitting listed group vehicles or help arranging multiple vehicles. Compact vehicle
+cards show each name, vehicle type, passenger capacity and an uncropped reference image; the Innova
+and Innova Crysta images are intentionally swapped in this enquiry. A stay
 choice expresses a preference rather than an overnight reservation.
 The enquiry asks about chain vehicles or local cabs for eligible selected places,
 subject to road conditions. The local-cab section is hidden when none of the selected

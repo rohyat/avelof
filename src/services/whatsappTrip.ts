@@ -14,7 +14,6 @@ export interface WhatsAppTrip {
   stay: TripStayStyle | ''
   vehicleId: string
   unionCabIds: string[]
-  notes: string
 }
 
 export function formatWhatsAppTrip(trip: WhatsAppTrip) {
@@ -24,19 +23,15 @@ export function formatWhatsAppTrip(trip: WhatsAppTrip) {
   const cabs = cabOptions.filter((option) => trip.unionCabIds.includes(option.id))
   const vehicle = rentalCars.find((car) => car.id === trip.vehicleId)
   return [
-    'Hello AVELOF! Please help me plan my Kashmir trip.',
+    'Hello AVELOF!',
     '',
-    `Dates: ${trip.dateChoice === 'exact' ? `${trip.startDate} to ${trip.endDate}` : `Around ${formatTripMonth(trip.dateChoice)} (exact dates to be confirmed)`}`,
-    `Travellers: ${trip.adults} adult(s) (15+), ${trip.children} child(ren) (6–14), ${trip.youngChildren} child(ren) under 6`,
-    `Places: ${places.length ? places.map((place) => place.name).join(', ') : 'None selected'}`,
-    '',
-    `Stay preference for the trip: ${stay ? `${stay.name} (${stay.stars})` : 'Not selected'}`,
-    '',
-    `Vehicle: ${vehicle?.name ?? 'Help me choose'}`,
-    ...(cabOptions.length ? [`Local cabs / chain vehicles: ${cabs.length ? cabs.map((cab) => cab.label).join('; ') : 'None requested'}`] : []),
-    ...(trip.notes.trim() ? ['', `Anything else: ${trip.notes.trim()}`] : []),
-    '',
-    'Please contact me with options. I understand this is an enquiry, not a confirmed booking.',
+    'These are my requirements:',
+    `Dates: ${trip.dateChoice === 'exact' ? `${trip.startDate} to ${trip.endDate}` : formatTripMonth(trip.dateChoice)}`,
+    `Travellers: ${trip.adults} adult(s) (15+)${trip.children ? `, ${trip.children} child(ren) (6–14)` : ''}${trip.youngChildren ? `, ${trip.youngChildren} child(ren) under 6` : ''}`,
+    ...(places.length ? [`Places: ${places.map((place) => place.name).join(', ')}`] : []),
+    ...(stay ? [`Stay: ${stay.name}`] : []),
+    ...(vehicle ? [`Vehicle: ${vehicle.name}`] : trip.vehicleId === 'help' ? ['Vehicle: Help me choose'] : []),
+    ...(cabs.length ? [`Local cabs: ${cabs.map((cab) => cab.label).join('; ')}`] : []),
   ].join('\n')
 }
 
