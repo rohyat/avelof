@@ -27,6 +27,8 @@ test('mobile date choices leave the adult controls visible on first load', async
         assert.ok(month.box.height >= 44 && month.box.width >= 44)
         assert.ok(month.scrollWidth <= month.clientWidth)
       }
+      assert.equal(await page.locator('.wa-trip-month-indicator').count(), 6)
+      assert.equal(await page.locator('.wa-trip-month[aria-pressed="true"]').count(), 0)
       assert.match(await page.locator('.wa-trip-date-instruction').innerText(), /Next: travellers/)
       assert.match(await page.locator('section[aria-labelledby="trip-travellers"] .wa-trip-intro').innerText(), /Next: places/)
     }
@@ -53,6 +55,8 @@ test('one-page form validates required answers and sends a complete WhatsApp enq
     assert.match(await page.getByRole('alert').innerText(), /choose a month/)
     await page.waitForFunction(() => document.activeElement?.closest('section')?.getAttribute('aria-labelledby') === 'trip-dates')
     await page.locator('.wa-trip-month').first().tap()
+    assert.equal(await page.locator('.wa-trip-month').first().getAttribute('aria-pressed'), 'true')
+    assert.equal(await page.locator('.wa-trip-month.selected .wa-trip-month-indicator svg').count(), 1)
     const travellerHeading = page.getByRole('heading', { name: "Who's coming along?" })
     const headingBox = await travellerHeading.boundingBox()
     const headerBox = await page.locator('.site-header').boundingBox()

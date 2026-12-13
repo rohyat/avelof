@@ -98,7 +98,15 @@ export default function WhatsAppTripPage() {
           <p className="wa-trip-date-instruction">Required: choose a month or exact dates. Next: travellers.</p>
           {error === 'dates' && <p ref={errorRef} tabIndex={-1} className="wa-trip-error" role="alert">Please choose a month or enter valid arrival and departure dates.</p>}
           <div className="wa-trip-months" aria-label="Choose a travel month">
-            {upcomingMonths().map((month) => <button key={month} type="button" className={`wa-trip-month ${trip.dateChoice === month ? 'selected' : ''}`} aria-pressed={trip.dateChoice === month} onClick={() => { setTrip({ ...trip, dateChoice: month }); setError(''); goToSection('trip-travellers') }}>{formatTripMonth(month)}</button>)}
+            {upcomingMonths().map((month) => {
+              const label = formatTripMonth(month)
+              const [monthName, year] = label.split(' ')
+              const selected = trip.dateChoice === month
+              return <button key={month} type="button" className={`wa-trip-month ${selected ? 'selected' : ''}`} aria-label={label} aria-pressed={selected} onClick={() => { setTrip({ ...trip, dateChoice: month }); setError(''); goToSection('trip-travellers') }}>
+                <span className="wa-trip-month-label">{monthName}<small>{year}</small></span>
+                <span className="wa-trip-month-indicator" aria-hidden="true">{selected && <Check size={12} />}</span>
+              </button>
+            })}
           </div>
           <button type="button" className={`wa-trip-exact ${trip.dateChoice === 'exact' ? 'selected' : ''}`} aria-pressed={trip.dateChoice === 'exact'} onClick={() => { setTrip({ ...trip, dateChoice: 'exact' }); setError('') }}>I have exact dates <span>Choose your arrival and departure</span></button>
           {trip.dateChoice === 'exact' && <div className="wa-trip-form wa-trip-dates"><div className="wa-trip-fields">
