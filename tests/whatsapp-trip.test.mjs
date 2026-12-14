@@ -43,6 +43,7 @@ test('mobile date choices leave the adult controls visible on first load', async
         buttons: [...section.querySelectorAll('.wa-trip-counter button')].map((button) => ({ width: button.getBoundingClientRect().width, height: button.getBoundingClientRect().height })),
       }))
       assert.equal(await page.locator('.wa-trip-traveller-icon[aria-hidden="true"] svg').count(), 2)
+      assert.equal(await page.locator('#trip-travellers svg').count(), 1)
       assert.equal(await page.getByLabel('Children under 6 count').count(), 0)
       assert.ok(await page.getByText('Children below 5 years are complimentary.').isVisible())
       assert.ok(await page.getByText('5 to 14 years', { exact: true }).isVisible())

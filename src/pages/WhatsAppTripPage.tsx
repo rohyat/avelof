@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
-import { ArrowRight, BedDouble, CalendarDays, CarFront, Check, CircleHelp, Crown, MapPin, Minus, MoonStar, PersonStanding, PiggyBank, PlaneLanding, PlaneTakeoff, Plus, Sparkles, UserRound } from 'lucide-react'
+import { ArrowRight, BedDouble, CalendarDays, CarFront, Check, CircleHelp, Crown, MapPin, Minus, MoonStar, PersonStanding, PiggyBank, PlaneLanding, PlaneTakeoff, Plus, Sparkles, UserRound, Users } from 'lucide-react'
 import SiteHeader from '../components/SiteHeader'
 import { destinationOptions } from '../data/destinationOptions'
 import { tripDurationOptionsForPlaces, tripPlacePhotoOverrides, tripStayStyles, tripTransferCities, tripVehiclePhotoOverrides, whatsappCabOptions, whatsappVehiclesForTravellers } from '../data/whatsappTrip'
@@ -139,7 +139,7 @@ export default function WhatsAppTripPage() {
         </section>
 
         <section className="wa-trip-section" aria-labelledby="trip-travellers">
-          <h2 id="trip-travellers">People</h2>
+          <h2 id="trip-travellers"><Users size={21} aria-hidden="true" /> People</h2>
           {error === 'travellers' && <p ref={errorRef} tabIndex={-1} className="wa-trip-error" role="alert">Please include at least one adult and no more than 100 travellers.</p>}
           <div className="wa-trip-form wa-trip-traveller-form"><div className="wa-trip-travellers">
             {([
