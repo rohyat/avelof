@@ -18,13 +18,14 @@ const colors = {
   muted: [99, 112, 105], paper: [249, 248, 243], pale: [234, 241, 234],
   red: [157, 69, 53], blush: [250, 239, 234], white: [255, 255, 255], yellow: [222, 188, 123],
 }
-const ascii = (value: string) => value.normalize('NFKD').replace(/₹/g, 'INR ').replace(/[·–—]/g, '-').replace(/[’‘]/g, "'").replace(/[^\x20-\x7e\n]/g, '')
-const money = (value: number) => `INR ${value.toLocaleString('en-IN')}`
+const ascii = (value: string) => value.normalize('NFKD').replace(/[·–—]/g, '-').replace(/[’‘]/g, "'").replace(/[^\x20-\x7e₹\n]/g, '')
+const money = (value: number) => `₹ ${value.toLocaleString('en-IN')}`
 const avelofLogo = '/app-icon-512.png'
 const hdfcLogo = '/images/hdfc-bank.png'
 const upiLogo = '/images/upi.png'
 const paymentAppLogos = ['/images/phonepe.png', '/images/google-pay.png', '/images/paytm.png']
 const imageCache = new Map<string, Uint8Array>()
+const fontCache = new Map<string, string>()
 const gondolaAvailabilityUrl = 'https://etickets.jammukashmircablecar.com/Ticket/Login.aspx'
 
 /** Builds the actual document used by both admin preview and download. */
@@ -36,6 +37,21 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   const cabIncluded = data.packageItems.some(item => item.id === 'private-cab' && item.included)
   const { jsPDF } = await import('jspdf')
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true })
+  await Promise.all(['Regular', 'Bold'].map(async style => {
+    const path = `/hind-Hind-${style}.ttf`
+    let font = fontCache.get(path)
+    if (!font) {
+      const response = await fetch(path, { signal })
+      if (!response.ok) throw new Error(`Could not load itinerary font (${response.status}): ${path}`)
+      const bytes = new Uint8Array(await response.arrayBuffer())
+      let binary = ''
+      for (const byte of bytes) binary += String.fromCharCode(byte)
+      font = btoa(binary)
+      fontCache.set(path, font)
+    }
+    pdf.addFileToVFS(`Hind-${style}.ttf`, font)
+    pdf.addFont(`Hind-${style}.ttf`, 'hind', style.toLowerCase() === 'bold' ? 'bold' : 'normal')
+  }))
   const { forest, deep, gold, ink, muted, paper, pale, red, blush, white, yellow } = colors
   const stays = itineraryStays(data)
   const hotelGroups = stays.map(stay => ({ ...stay, hotels: selectedStayHotels(data, hotels, stay.location, stay.propertyType) }))
@@ -55,14 +71,14 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   pdf.setProperties({ title: `${business.name} | ${data.guestName} | ${data.title}`, author: business.name, subject: 'Customizable travel itinerary; not a booking confirmation' })
   type TextOptions = { size?: number; color?: number[]; bold?: boolean; width?: number; serif?: boolean; align?: 'left' | 'center' | 'right' }
   function lines(value: string, width: number, size: number, bold = false, serif = false): string[] {
-    pdf.setFont(serif ? 'times' : 'helvetica', bold ? 'bold' : 'normal')
+    pdf.setFont(value.includes('₹') ? 'hind' : serif ? 'times' : 'helvetica', bold ? 'bold' : 'normal')
     pdf.setFontSize(size)
     return pdf.splitTextToSize(ascii(value), width)
   }
   function text(value: string, x: number, y: number, options: TextOptions = {}) {
     const { size = 10, color = ink, bold = false, width, serif = false, align = 'left' } = options
     const rows = width ? lines(value, width, size, bold, serif) : [ascii(value)]
-    pdf.setFont(serif ? 'times' : 'helvetica', bold ? 'bold' : 'normal')
+    pdf.setFont(value.includes('₹') ? 'hind' : serif ? 'times' : 'helvetica', bold ? 'bold' : 'normal')
     pdf.setFontSize(size)
     pdf.setTextColor(color[0], color[1], color[2])
     pdf.text(rows, x, y, { align, lineHeightFactor: 1.3 })
@@ -115,7 +131,84 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     if (excluded) { pdf.line(x, y, x + 2.4, y + 2.4); pdf.line(x + 2.4, y, x, y + 2.4) }
     else { pdf.line(x, y + 1.2, x + 1, y + 2.3); pdf.line(x + 1, y + 2.3, x + 3.2, y - 0.6) }
   }
-  function paymentIcon(kind: 'person' | 'id' | 'bank' | 'scan' | 'payment', x: number, y: number) {
+  function serviceIcon(label: string, x: number, y: number, color = forest, size = 5) {
+    const scale = size / 5
+    const px = (value: number) => x + value * scale
+    const py = (value: number) => y + value * scale
+    const kind = label.toLowerCase()
+    pdf.saveGraphicsState()
+    pdf.setDrawColor(color[0], color[1], color[2])
+    pdf.setLineWidth(0.4)
+    if (kind.includes('gondola')) {
+      pdf.line(px(0), py(0.7), px(5), py(0.7))
+      pdf.line(px(2.5), py(0.7), px(2.5), py(1.7))
+      pdf.roundedRect(px(1), py(1.7), 3 * scale, 2.2 * scale, 0.3 * scale, 0.3 * scale)
+      pdf.line(px(1.5), py(4.2), px(3.5), py(4.2))
+    } else if (kind.includes('shikara') || kind.includes('boat')) {
+      pdf.line(px(0.4), py(2.8), px(4.6), py(2.8))
+      pdf.line(px(0.4), py(2.8), px(1.2), py(4))
+      pdf.line(px(1.2), py(4), px(3.8), py(4))
+      pdf.line(px(3.8), py(4), px(4.6), py(2.8))
+      pdf.line(px(2.5), py(0.7), px(2.5), py(2.8))
+      pdf.line(px(1.3), py(4.7), px(3.8), py(4.7))
+    } else if (/breakfast|dinner|lunch|meal/.test(kind)) {
+      pdf.circle(px(2.5), py(2.7), 1.7 * scale)
+      pdf.circle(px(2.5), py(2.7), 0.9 * scale)
+      pdf.line(px(0.1), py(0.5), px(0.1), py(4.8))
+      pdf.line(px(0.65), py(0.5), px(0.65), py(1.9))
+      pdf.line(px(1.2), py(0.5), px(1.2), py(1.9))
+      pdf.line(px(0.1), py(1.9), px(1.2), py(1.9))
+      pdf.line(px(4.8), py(0.5), px(4.8), py(4.8))
+      pdf.ellipse(px(4.8), py(1.2), 0.45 * scale, 0.7 * scale)
+    } else if (/hotel|accommodation|stay/.test(kind)) {
+      pdf.line(px(0.3), py(2), px(2.5), py(0.3))
+      pdf.line(px(2.5), py(0.3), px(4.7), py(2))
+      pdf.rect(px(0.8), py(2), 3.4 * scale, 2.8 * scale)
+      pdf.rect(px(2), py(3.2), 1.2 * scale, 1.6 * scale)
+      pdf.rect(px(1.2), py(2.5), 0.6 * scale, 0.6 * scale)
+      pdf.rect(px(3.2), py(2.5), 0.6 * scale, 0.6 * scale)
+    } else if (/mobile|network|signal/.test(kind)) {
+      pdf.line(px(0.5), py(4.5), px(0.5), py(3.5))
+      pdf.line(px(1.7), py(4.5), px(1.7), py(2.7))
+      pdf.line(px(2.9), py(4.5), px(2.9), py(1.8))
+      pdf.line(px(4.1), py(4.5), px(4.1), py(0.8))
+      pdf.line(px(0), py(4.8), px(4.7), py(4.8))
+    } else if (/cash|money|payment/.test(kind)) {
+      pdf.roundedRect(px(0.3), py(0.8), 4.4 * scale, 3.4 * scale, 0.4 * scale, 0.4 * scale)
+      pdf.circle(px(2.5), py(2.5), 1 * scale)
+      pdf.line(px(0.8), py(1.4), px(1.5), py(1.4))
+      pdf.line(px(3.5), py(3.5), px(4.2), py(3.5))
+    } else if (/winter|clothing|boots|jacket|sweater/.test(kind)) {
+      pdf.line(px(2.5), py(0.2), px(2.5), py(4.8))
+      pdf.line(px(0.5), py(1.1), px(4.5), py(4.1))
+      pdf.line(px(0.5), py(4.1), px(4.5), py(1.1))
+      pdf.line(px(1.5), py(0.5), px(2.5), py(1.3))
+      pdf.line(px(3.5), py(0.5), px(2.5), py(1.3))
+      pdf.line(px(1.5), py(4.5), px(2.5), py(3.7))
+      pdf.line(px(3.5), py(4.5), px(2.5), py(3.7))
+    } else if (/flight|insurance|airline/.test(kind)) {
+      pdf.line(px(0.4), py(2.8), px(4.6), py(2.8))
+      pdf.line(px(2), py(2.8), px(1), py(0.8))
+      pdf.line(px(2), py(2.8), px(1), py(4.6))
+      pdf.line(px(3.7), py(2.8), px(4.6), py(1.7))
+      pdf.line(px(3.7), py(2.8), px(4.6), py(3.9))
+    } else if (/cab|vehicle|transport|pickup|drop|sightseeing|chain/.test(kind)) {
+      pdf.roundedRect(px(0.4), py(1.1), 4.2 * scale, 2.7 * scale, 0.4 * scale, 0.4 * scale)
+      pdf.line(px(1), py(1.2), px(1.6), py(0.3))
+      pdf.line(px(1.6), py(0.3), px(3.5), py(0.3))
+      pdf.line(px(3.5), py(0.3), px(4), py(1.2))
+      pdf.circle(px(1.5), py(4), 0.45 * scale)
+      pdf.circle(px(3.5), py(4), 0.45 * scale)
+    } else {
+      pdf.rect(px(0.7), py(0.2), 3.6 * scale, 4.6 * scale)
+      pdf.line(px(1.4), py(1.6), px(3.6), py(1.6))
+      pdf.line(px(1.4), py(2.5), px(3.6), py(2.5))
+      pdf.line(px(1.4), py(3.4), px(3.2), py(3.4))
+    }
+    pdf.restoreGraphicsState()
+  }
+  function paymentIcon(kind: 'person' | 'id' | 'bank' | 'scan' | 'payment', x: number, baseline: number) {
+    const y = baseline - 4.1
     pdf.saveGraphicsState()
     pdf.setDrawColor(forest[0], forest[1], forest[2])
     pdf.setLineWidth(0.35)
@@ -313,7 +406,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   if (!exclusions.length) text('No listed exclusions.', 112, y + 7, { size: 9, width: 75, color: muted })
   for (let index = 0; index < Math.max(inclusions.length, exclusions.length); index++) {
     const pair = [inclusions[index], exclusions[index]]
-    const height = Math.max(9, ...pair.map(item => item ? lines(item, 75, 9).length * 4.13 + 5 : 0))
+    const height = Math.max(9, ...pair.map(item => item ? lines(item, 68, 9).length * 4.13 + 5 : 0))
     if (y + height > 258) {
       page('KNOW YOUR PACKAGE', 'Package checklist.', 'Your inclusions and exclusions, continued.')
       y = 65; checklistHeadings()
@@ -324,24 +417,28 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       box(x, y, 89, height, column ? blush : pale)
       if (!item) return
       check(x + 4, y + 3, !!column)
-      text(item, x + 11, y + 6, { size: 9, width: 75, color: column ? red : forest })
+      serviceIcon(item, x + 9, y + 2, column ? red : forest, 4.5)
+      text(item, x + 16, y + 6, { size: 9, width: 68, color: column ? red : forest })
     })
     y += height
   }
   const gondolaIncluded = data.packageItems.some(item => item.id === 'gondola' && item.included)
   const inclusionClosing = 'Would you like anything else included? Let us know; we are happy to add it to your package.'
+  const gondolaNoteGap = gondolaIncluded ? 5 : 0
   const gondolaNoteHeight = gondolaIncluded ? 38 : 0
   const closingNoteHeight = Math.max(14, lines(inclusionClosing, 172, 8.5, true).length * 8.5 * 0.45864 + 7)
-  if (y + gondolaNoteHeight + closingNoteHeight + 4 > 260) {
+  if (y + gondolaNoteGap + gondolaNoteHeight + closingNoteHeight + 4 > 260) {
     page('KNOW YOUR PACKAGE', 'Package details.', 'Availability and customisation notes.')
     y = 65
   }
   if (gondolaIncluded) {
+    y += gondolaNoteGap
     box(14, y, 182, 34, pale, 2)
     box(14, y, 1.5, 34, forest)
-    text('GONDOLA AVAILABILITY', 20, y + 7, { size: 7.5, bold: true, color: forest })
-    text(`Tickets are subject to availability. Phase 1: ${money(gondolaPhasePrices.phase1)} / Phase 2: ${money(gondolaPhasePrices.phase2)} per person.`, 20, y + 14, { size: 8, color: ink, width: 170 })
-    link('Check official Gondola availability and book', gondolaAvailabilityUrl, 20, y + 26, 170, forest, 7)
+    text('GONDOLA AVAILABILITY', 26, y + 7, { size: 7.5, bold: true, color: forest })
+    serviceIcon('Gulmarg Gondola tickets', 16, y + 5, forest, 5)
+    text(`Tickets are subject to availability. Per person: Phase 1 only ${money(gondolaPhasePrices.phase1)}; Phase 1 + Phase 2 ${money(gondolaPhasePrices.phase2)}.`, 26, y + 14, { size: 8, color: ink, width: 164 })
+    link('Check official Gondola availability and book', gondolaAvailabilityUrl, 26, y + 26, 164, forest, 7)
     y += 38
   }
   box(14, y, 182, closingNoteHeight, pale, 1)
@@ -380,28 +477,28 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     return []
   })
 
-  page('YOUR PACKAGE PRICE', 'Your payment breakdown.', 'The base price excludes union cabs and chain vehicles; selected extras are itemized in the second tile.')
-  y = 70
   const serviceWidth = 58
-  const serviceFontSize = 8.5
-  const serviceHeight = (service: string) => Math.max(5, lines(service, serviceWidth, serviceFontSize, true).length * serviceFontSize * 0.45864 + 1.5)
+  const serviceFontSize = 9
+  const serviceHeight = (service: string) => Math.max(5.5, lines(service, serviceWidth, serviceFontSize, true).length * serviceFontSize * 0.45864 + 3.5)
   const tileServices = (withActivities: boolean) => [...baseServices, ...(withActivities ? tileActivities : baseActivities.filter(activity => !activity.startsWith('Gulmarg Gondola tickets')))]
   const withExtrasHeading = [selectedUnionCab ? 'UNION CABS' : '', selectedChainVehicle ? 'CHAIN VEHICLES' : ''].filter(Boolean).join(' & ') || 'SELECTED ACTIVITIES'
   const refundNoteHeight = Math.max(9, lines(unionCabRefundNote, 162, 7.5, true).length * 7.5 * 0.45864 + 5)
   const tileServiceHeight = (withActivities: boolean) => tileServices(withActivities).reduce((height, service) => height + serviceHeight(service), 0)
-  const refundNoteOffset = (withActivities: boolean) => Math.max(36, 9 + tileServiceHeight(withActivities) + 3)
-  const tileHeight = (withActivities: boolean) => Math.max(
+  const serviceListOffset = 17
+  const refundNoteOffset = (withActivities: boolean) => Math.max(36, serviceListOffset + tileServiceHeight(withActivities) + 3)
+  const tileBaseHeight = (withActivities: boolean) => Math.max(
     38,
     withActivities && selectedUnionCab
       ? refundNoteOffset(withActivities) + refundNoteHeight + 4
-      : Math.max(46, 9 + tileServiceHeight(withActivities)),
+      : Math.max(46, serviceListOffset + tileServiceHeight(withActivities)),
   )
-    const gondolaRowHeight = gondolaActivity ? 18 : 0
-    const priceAreaHeight = 9 + (hasActivities ? tileHeight(true) + 4 : 0) + tileHeight(false) + gondolaRowHeight + 4
-  if (y + priceAreaHeight > 260) {
-    page('YOUR PACKAGE PRICE', 'Your payment breakdown.', 'Package prices with and without selected activities.')
-    y = 70
-  }
+  const tileCount = hasActivities ? 2 : 1
+  const gondolaRowHeight = gondolaActivity ? 28 : 0
+  const basePriceAreaHeight = 9 + (hasActivities ? tileBaseHeight(true) + 4 : 0) + tileBaseHeight(false) + gondolaRowHeight + 4
+  const tileBottomPadding = Math.max(0, Math.min(20, (260 - 70 - basePriceAreaHeight) / tileCount))
+  const tileHeight = (withActivities: boolean) => tileBaseHeight(withActivities) + tileBottomPadding
+  page('YOUR PACKAGE PRICE', 'Your payment breakdown.', 'The base price excludes union cabs and chain vehicles; selected extras are itemized in the second tile.')
+  y = 70
   text('YOUR PACKAGE PRICE', 14, y + 4, { size: 8, bold: true, color: forest })
   y += 9
   function priceTile(withActivities: boolean) {
@@ -434,9 +531,10 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     text('PACKAGE TOTAL', 134, y + 11, { size: 6.5, bold: true, color: deep, width: 51 })
     text(money(Math.round(total)), 134, y + 20, { size: 12, bold: true, color: deep })
     text(`${data.advancePercent}% advance / ${100 - data.advancePercent}% after the trip`, 134, y + 27, { size: 6, color: deep, width: 51 })
-    let serviceY = y + 9
+    let serviceY = y + serviceListOffset
     for (const service of tileServices(withActivities)) {
-      check(62, serviceY - 2.5, false, yellow)
+      const iconCenter = /shikara|boat/i.test(service) ? 3.4 / 5 * 4.5 : 4.5 / 2
+      serviceIcon(service, 61, serviceY - serviceFontSize * 0.3528 * 0.72 / 2 - iconCenter, yellow, 4.5)
       text(service, 67, serviceY, { size: serviceFontSize, bold: true, color: white, width: serviceWidth })
       serviceY += serviceHeight(service)
     }
@@ -454,9 +552,10 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       page('YOUR PACKAGE PRICE', 'Your payment breakdown.', 'Gulmarg Gondola ticket details.')
       y = 70
     }
-    box(14, y, 182, 15, pale, 1)
-    check(19, y + 8, false, forest)
-    text(gondolaActivity, 26, y + 9.5, { size: 8.5, bold: true, color: forest, width: 164 })
+    box(14, y, 182, 25, pale, 1)
+    serviceIcon(gondolaActivity, 19, y + 5, forest, 5)
+    text(gondolaActivity, 26, y + 8, { size: 8.5, bold: true, color: forest, width: 164 })
+    text(`Per person: Phase 1 only ${money(gondolaPhasePrices.phase1)}; Phase 1 + Phase 2 ${money(gondolaPhasePrices.phase2)}. Subject to availability.`, 26, y + 18, { size: 7.5, color: muted, width: 164 })
     y += gondolaRowHeight
   }
   y += 3
@@ -467,7 +566,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     const termsHeight = 14 + itineraryTerms.reduce((sum, term) =>
       sum + 8 + lines(term.detail, 168, 9).length * 9 * 0.45864 + 3, 0)
     const heights = () => pairs.map(pair => Math.max(...pair.map(tip =>
-      18 + lines(tip.title, 79, 12, true).length * 5.51 + lines(tip.detail, 79, detailSize).length * detailSize * 0.45864)))
+      18 + lines(tip.title, 71, 12, true).length * 5.51 + lines(tip.detail, 79, detailSize).length * detailSize * 0.45864)))
     let detailSize = 10
     const tipsSpace = () => heights().reduce((sum, height) => sum + height, 0) + Math.max(0, pairs.length - 1) * 5
     const availableHeight = 263 - y
@@ -483,7 +582,8 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       pair.forEach((tip, index) => {
         const x = 14 + index * 93
         box(x, y, 89, height, pale, 1); box(x, y, 1.4, height, gold)
-        const headingHeight = text(tip.title, x + 5, y + 10, { size: 12, bold: true, width: 79, color: forest })
+        serviceIcon(tip.title, x + 4, y + 5, forest, 5)
+        const headingHeight = text(tip.title, x + 12, y + 10, { size: 12, bold: true, width: 71, color: forest })
         text(tip.detail, x + 5, y + 13 + headingHeight, { size: detailSize, width: 79 })
       })
       y += height + 5
@@ -493,49 +593,51 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       y = 70
     } else {
       if (pairs.length) y += 2
-      text('Terms and conditions.', 14, y + 7, { size: 18, serif: true, color: forest })
+      serviceIcon('Terms and conditions', 14, y + 4, forest, 6)
+      text('Terms and conditions.', 22, y + 7, { size: 18, serif: true, color: forest })
       y += 14
     }
     for (const term of itineraryTerms) {
-      text(term.title, 19, y + 4, { size: 9.5, bold: true, color: forest })
+      serviceIcon(term.title, 14, y + 1, forest, 5)
+      text(term.title, 21, y + 4, { size: 9.5, bold: true, color: forest })
       y += 8
-      y += text(term.detail, 19, y, { size: 9, width: 168, color: deep }) + 3
+      y += text(term.detail, 21, y, { size: 9, width: 166, color: deep }) + 3
     }
   }
   page('PAYMENT DETAILS', 'A personal touch.', 'Choose UPI or a bank transfer and verify the recipient before paying.', true)
-  paymentIcon('payment', 14, 32)
+  paymentIcon('payment', 14, 36)
   const paymentPageNumber = pdf.getNumberOfPages()
   box(14, 69, 182, 99, pale, 3)
   box(14, 69, 182, 2, forest)
   const upiUrl = itineraryUpiUrl(itineraryPayment)
   image(upiLogo, 22, 73, 24.3, 12)
-  paymentIcon('scan', 51, 78)
+  paymentIcon('scan', 51, 82)
   text('CLICK TO PAY', 58, 82, { size: 8, bold: true, color: muted })
   pdf.link(51, 75, 35, 10, { url: upiUrl })
   drawQr(upiUrl, 22, 88, 59)
   pdf.link(22, 88, 59, 59, { url: upiUrl })
   paymentAppLogos.forEach((logo, index) => image(logo, 29 + index * 16, 150, 13, 13))
-  paymentIcon('person', 92, 78)
+  paymentIcon('person', 92, 83)
   text('ACCOUNT HOLDER', 99, 83, { size: 8, bold: true, color: muted })
   text(itineraryPayment.accountName, 92, 94, { size: 15, bold: true, color: forest, width: 94 })
-  paymentIcon('id', 92, 105)
+  paymentIcon('id', 92, 109)
   text('UPI ID', 99, 109, { size: 8, bold: true, color: muted })
   text(itineraryPayment.upiId, 92, 119, { size: 12, bold: true, color: forest, width: 94 })
   text(`AVELOF is personally managed by its owner, ${itineraryPayment.accountName}.`, 92, 137, { size: 9, color: ink, width: 94 })
   box(14, 177, 182, 62, white, 3)
   box(14, 177, 2, 62, gold)
-  paymentIcon('bank', 22, 179)
+  paymentIcon('bank', 22, 184)
   text('BANK TRANSFER', 29, 184, { size: 8, bold: true, color: gold })
   text(itineraryPayment.bankName, 22, 191, { size: 10, bold: true, color: forest })
   if (/^hdfc(?: bank)?$/i.test(itineraryPayment.bankName)) image(hdfcLogo, 165, 179, 22.1, 14)
   rule(22, 196, 166, pale)
-  paymentIcon('person', 22, 202)
+  paymentIcon('person', 22, 207)
   text('Account holder', 29, 207, { size: 9, color: muted })
   text(itineraryPayment.accountName, 82, 207, { size: 11, bold: true, color: forest })
-  paymentIcon('id', 22, 215)
+  paymentIcon('id', 22, 219)
   text('Account number', 29, 219, { size: 9, color: muted })
   text(itineraryPayment.accountNumber, 82, 219, { size: 11, bold: true, color: forest })
-  paymentIcon('bank', 22, 226)
+  paymentIcon('bank', 22, 231)
   text('IFSC code', 29, 231, { size: 9, color: muted })
   text(itineraryPayment.ifsc, 82, 231, { size: 11, bold: true, color: forest })
   text('Please verify the recipient details before paying. Payment does not confirm a booking.', 14, 253, { size: 9, color: muted, width: 182 })

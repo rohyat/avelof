@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { arrivalDay, changeArrivalPlan, changeItineraryMeals, createItineraryDraft, destinationDay, destinationImages, eligibleStayHotels, getPackagePricing, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, stayDisplayName, suggestedOvernightForDestination, synchronizeActivityGuests, synchronizeItinerary, updateDayPlan } from '../src/data/itineraryBuilder.ts'
+import { arrivalDay, changeArrivalPlan, changeItineraryMeals, createItineraryDraft, destinationDay, destinationImages, eligibleStayHotels, getActivityLabels, getPackagePricing, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, stayDisplayName, suggestedOvernightForDestination, synchronizeActivityGuests, synchronizeItinerary, updateDayPlan } from '../src/data/itineraryBuilder.ts'
 import { destinations, rentalCars } from '../src/data/catalog.ts'
 import { itineraryContact } from '../src/config.ts'
 import { itineraryDraftSchema } from '../src/services/itineraryBuilderSchema.ts'
@@ -12,6 +12,22 @@ import { changeStayHotelTier } from '../src/data/itineraryBuilder.ts'
 
 const testPayment = { accountName: 'Test Owner', bankName: 'Test Bank', accountNumber: '123456789012', ifsc: 'TEST0123456', upiId: 'test@example' }
 const buildEditableItineraryPdf = (draft, hotels) => buildPdf(draft, hotels, undefined, testPayment)
+async function capturePdfText(draft, hotels) {
+  const { jsPDF } = await import('jspdf')
+  const texts = []
+  const event = ['initialized', function () {
+    const original = this.text
+    this.text = function (...args) {
+      texts.push({ page: this.getCurrentPageInfo().pageNumber, value: Array.isArray(args[0]) ? args[0].join(' ') : args[0] })
+      return original.apply(this, args)
+    }
+  }]
+  jsPDF.API.events.push(event)
+  try {
+    const pdf = await buildEditableItineraryPdf(draft, hotels)
+    return { pdf, texts, textOnPage: page => texts.filter(entry => entry.page === page).map(entry => entry.value).join(' ') }
+  } finally { jsPDF.API.events.splice(jsPDF.API.events.indexOf(event), 1) }
+}
 
 const hotel = (id, location, category, propertyType = 'Hotel') => ({
   id, kind: 'hotel', registeredHotelId: 'AVELOF_HTL_10001SRG', location, category, propertyType,
@@ -88,6 +104,7 @@ test('pricing page lists activities without prices and shows accurate adult, chi
       ? { ...item, included: true, pricePerUnit: 2700, quantity: 2 } : item),
   }
   const pricing = getPackagePricing(draft)
+  assert.ok(getActivityLabels(draft).some(activity => activity.includes('Pahalgam union cabs') && activity.endsWith('(Qty 2)')))
   assert.equal(pricing.baseTotal, 38000)
   assert.equal(pricing.totalWithActivities, 43400)
   assert.equal(pricing.adultWithActivities, 4506.25)
@@ -96,14 +113,14 @@ test('pricing page lists activities without prices and shows accurate adult, chi
   assert.equal(childrenOnly.childWithActivities, 3800)
   assert.equal(childrenOnly.totalWithActivities, 11400)
   try {
-    const pdf = await buildEditableItineraryPdf(draft, [])
+    const { pdf, textOnPage } = await capturePdfText(draft, [])
     const pages = pdf.internal.pages.slice(1).map(page => page.join('\n'))
     const pricing = pages.find(page => page.includes('Your payment breakdown.'))
     assert.ok(pricing)
-    const pricingText = pricing.replace(/\\([()])/g, '$1').replace(/\s+/g, ' ')
+    const pricingText = textOnPage(pages.indexOf(pricing) + 1).replace(/\s+/g, ' ')
     assert.ok(pricingText.indexOf('WITHOUT UNION CABS & CHAIN VEHICLES') < pricingText.indexOf('WITH UNION CABS'), 'base package appears before the selected union cab total')
-    for (const value of ['Pahalgam union cabs', 'Qty 2', 'WITH UNION CABS', 'WITHOUT UNION CABS & CHAIN VEHICLES',
-      'INR 4,506', 'INR 2,450', 'INR 43,400', 'INR 4,000', 'INR 2,000', 'INR 38,000']) {
+    for (const value of ['Pahalgam union cabs', 'WITH UNION CABS', 'WITHOUT UNION CABS & CHAIN VEHICLES',
+      '₹ 4,506', '₹ 2,450', '₹ 43,400', '₹ 4,000', '₹ 2,000', '₹ 38,000']) {
       assert.ok(pricingText.includes(value), value)
     }
     for (const value of ['Hotel stays', 'Breakfast & dinner', 'One-hour Shikara ride']) {
@@ -112,13 +129,15 @@ test('pricing page lists activities without prices and shows accurate adult, chi
     assert.equal(pricingText.split('Above-mentioned activities').length - 1, 0)
     assert.equal(pricingText.split('Pahalgam union cabs').length - 1, 1)
     assert.ok(pricingText.includes('If you select and pay AVELOF for a union cab'))
-    assert.ok(!pricingText.includes('INR 2,700'))
-    assert.ok(!pricingText.includes('INR 5,000'))
+    assert.ok(!pricingText.includes('₹ 2,700'))
+    assert.ok(!pricingText.includes('₹ 5,000'))
+    assert.ok(!pricingText.includes('INR'))
     assert.ok(!pricingText.includes('per person'))
-    const adultsOnly = await buildEditableItineraryPdf({ ...draft, travellers: 8, numChildren: 0 }, [])
-    const adultPage = adultsOnly.internal.pages.slice(1).find(page => page.join('\n').includes('Your payment breakdown.')).join('\n')
+    const adultsOnly = await capturePdfText({ ...draft, travellers: 8, numChildren: 0 }, [])
+    const adultPageNumber = adultsOnly.pdf.internal.pages.findIndex(page => page?.join('\n').includes('Your payment breakdown.'))
+    const adultPage = adultsOnly.textOnPage(adultPageNumber)
     assert.ok(!adultPage.includes('per child'))
-    assert.ok(adultPage.includes('INR 37,400'))
+    assert.ok(adultPage.includes('₹ 37,400'))
     const noActivities = await buildEditableItineraryPdf({
       ...draft, packageItems: draft.packageItems.map(item => ({ ...item, included: item.pricePerUnit ? false : item.included })),
     }, [])
@@ -133,7 +152,7 @@ test('pricing page lists activities without prices and shows accurate adult, chi
           : item.id === 'breakfast' ? { ...item, label: 'Breakfast at the lodge' } : item),
     }, [])
     const changedPages = changed.internal.pages.slice(1).map(page => page.join('\n')).filter(page => page.includes('Your payment breakdown.'))
-    const changedText = changedPages.join('\n').replace(/\\([()])/g, '$1').replace(/\s+/g, ' ')
+    const changedText = changedPages.join('\n').replace(/\\([()])/g, '$1').replace(/T\*/g, ' ').replace(/\s+/g, ' ')
     assert.ok(changedText.includes('Breakfast at the lodge'))
     for (const excluded of ['Hotel stays', 'Breakfast & dinner', 'One-hour Shikara ride', 'Private cab for sightseeing, pickup & drop']) {
       assert.ok(!changedText.includes(excluded), `${excluded} is not falsely included`)
@@ -147,10 +166,12 @@ test('pricing tile services stay between individual prices and the total box', a
   const { jsPDF } = await import('jspdf')
   const operations = []
   const record = function () {
-    const original = this.text
-    this.text = function (...args) {
-      operations.push({ page: this.getCurrentPageInfo().pageNumber, args })
-      return original.apply(this, args)
+    for (const method of ['text', 'line', 'circle', 'rect', 'roundedRect']) {
+      const original = this[method]
+      this[method] = function (...args) {
+        operations.push({ page: this.getCurrentPageInfo().pageNumber, method, args })
+        return original.apply(this, args)
+      }
     }
   }
   const event = ['initialized', record]
@@ -162,15 +183,46 @@ test('pricing tile services stay between individual prices and the total box', a
       item.id === 'pahalgam-union' ? { ...item, included: true } : item) }
     const pdf = await buildEditableItineraryPdf(draft, [])
     const page = pdf.internal.pages.findIndex(content => content?.join('\n').includes('WITH UNION CABS'))
-    const texts = operations.filter(entry => entry.page === page)
-    const service = texts.filter(entry => entry.args[0].includes('Hotel stays'))
+    const texts = operations.filter(entry => entry.page === page && entry.method === 'text')
+    const textLines = value => Array.isArray(value) ? value : [value]
+    const service = texts.filter(entry => textLines(entry.args[0]).join(' ').includes('Hotel stays'))
     assert.equal(service.length, 2)
     for (const entry of service) {
       assert.equal(entry.args[1], 67)
-      assert.ok(texts.some(({ args }) => args[0].some(line => line.startsWith('PACKAGE TOTAL')) && args[1] === 134 && Math.abs(args[2] - entry.args[2]) < 5))
+      assert.ok(texts.some(({ args }) => textLines(args[0]).some(line => line.startsWith('PACKAGE TOTAL')) && args[1] === 134 && Math.abs(args[2] - entry.args[2]) < 12))
     }
-    assert.ok(texts.some(({ args }) => args[0].some(line => line.includes('Pahalgam union cabs')) && args[1] === 67))
-    assert.ok(texts.some(({ args }) => args[0].some(line => line.includes('will refund the amount you paid')) && args[1] === 24))
+    assert.ok(texts.some(({ args }) => textLines(args[0]).some(line => line.includes('Pahalgam union cabs')) && args[1] === 67))
+    assert.ok(texts.some(({ args }) => textLines(args[0]).some(line => line.includes('will refund the amount you paid')) && args[1] === 24))
+    const serviceRows = texts.filter(({ args }) => args[1] === 67)
+    for (let index = 1; index < serviceRows.length; index++) {
+      const previous = serviceRows[index - 1]
+      assert.ok(serviceRows[index].args[2] - previous.args[2] >= textLines(previous.args[0]).length * 9 * 0.45864 + 3.49, 'service rows have extra spacing')
+    }
+    for (const entry of serviceRows) {
+      const index = operations.indexOf(entry)
+      const previousText = operations.findLastIndex((operation, position) => position < index && operation.method === 'text')
+      const icon = operations.slice(previousText + 1, index).filter(operation =>
+        operation.page === page && operation.method !== 'text' && operation.args[0] >= 60 && operation.args[0] < 66)
+      assert.ok(icon.length, `icon appears before ${textLines(entry.args[0]).join(' ')}`)
+      assert.ok(icon.every(operation => operation.args[1] >= entry.args[2] - 4 && operation.args[1] <= entry.args[2] + 1), 'icon aligns with first text line')
+      if (textLines(entry.args[0]).join(' ').includes('Shikara')) {
+        const hull = icon.find(operation => operation.method === 'line' && Math.abs(operation.args[0] - 61.36) < 0.01)
+        assert.ok(hull, 'Shikara hull is drawn')
+        const hullCenter = hull.args[1] + (3.4 - 2.8) * 4.5 / 5
+        assert.ok(Math.abs(hullCenter - (entry.args[2] - 9 * 0.3528 * 0.72 / 2)) < 0.01, 'Shikara hull aligns with the text center')
+      }
+    }
+    const paymentPage = pdf.internal.pages.findIndex(content => content?.join('\n').includes('A personal touch.'))
+    for (const [label, method, iconX, baselineOffset] of [
+      ['ACCOUNT HOLDER', 'circle', 94.5, 2.6], ['UPI ID', 'roundedRect', 92, 4.1],
+      ['Account holder', 'circle', 24.5, 2.6], ['Account number', 'roundedRect', 22, 4.1],
+      ['BANK TRANSFER', 'line', 22.6, -1.1], ['IFSC code', 'line', 22.6, -1.1],
+    ]) {
+      const labelEntry = operations.find(entry => entry.page === paymentPage && entry.method === 'text' && textLines(entry.args[0]).includes(label))
+      assert.ok(labelEntry, label)
+      assert.ok(operations.some(entry => entry.page === paymentPage && entry.method === method
+        && Math.abs(entry.args[0] - iconX) < 0.01 && Math.abs(entry.args[1] - (labelEntry.args[2] - baselineOffset)) < 0.01), `${label} icon aligns with text`)
+    }
   } finally {
     globalThis.fetch = nativeFetch
     jsPDF.API.events.splice(jsPDF.API.events.indexOf(event), 1)
@@ -486,14 +538,15 @@ test('PDF retains chain vehicles, auto-counted Gondola tickets, payment highligh
       : item.id === 'chain-vehicle'
       ? { ...item, included: true, pricePerUnit: undefined, quantity: 2 }
       : item.id === 'gondola' ? { ...item, included: true, quantity: 1, childOptions: item.childOptions.map(option => ({ ...option, selected: option.id === 'gondola-phase1' })) } : item)
-    const pdf = await buildEditableItineraryPdf(draft, [{ ...hotels[0], category: 'Premium - 3-star' }])
+    const { pdf, textOnPage } = await capturePdfText(draft, [{ ...hotels[0], category: 'Premium - 3-star' }])
     const pages = pdf.internal.pages.slice(1).map(page => page.join('\n'))
     assert.ok(pages[0].includes('20% ADVANCE') && pages[0].includes('80% AFTER THE TRIP'))
     const gondolaPage = pages.find(page => page.includes('GONDOLA AVAILABILITY'))
     assert.ok(gondolaPage)
     assert.ok(gondolaPage.includes('Gulmarg Gondola tickets'))
-    assert.ok(gondolaPage.includes('Phase 1: INR 800 /'))
-    assert.ok(gondolaPage.includes('Phase 2: INR 1,800 per person.'))
+    const gondolaText = textOnPage(pages.indexOf(gondolaPage) + 1)
+    assert.ok(gondolaText.includes('Tickets are subject to availability.'))
+    assert.ok(gondolaText.includes('Per person: Phase 1 only ₹ 800; Phase 1 + Phase 2 ₹ 1,800.'))
     assert.ok(gondolaPage.includes('Would you like anything else included?'))
     const pricingPages = pages.filter(page => page.includes('Your payment breakdown.'))
     const pricingText = pricingPages.join('\n').replace(/\\([()])/g, '$1').replace(/\s+/g, ' ')
@@ -502,6 +555,7 @@ test('PDF retains chain vehicles, auto-counted Gondola tickets, payment highligh
     const gondolaRow = pricingText.indexOf('Gulmarg Gondola tickets (Phase 1, Qty 5)')
     assert.ok(secondTile >= 0 && gondolaRow > secondTile, `Gondola phase and quantity appear below the payment tiles (tile=${secondTile}, gondola=${gondolaRow}): ${pricingText.slice(-1200)}`)
     assert.equal(pricingText.split('Gulmarg Gondola tickets (Phase 1, Qty 5)').length - 1, 1)
+    assert.ok(pricingPages.some(page => textOnPage(pages.indexOf(page) + 1).includes('Per person: Phase 1 only ₹ 800; Phase 1 + Phase 2 ₹ 1,800. Subject to availability.')))
     assert.ok(pricingPages.some(page => page.includes('If you select and pay AVELOF for a union cab')))
     const images = Object.values(pdf.internal.collections.addImage_images)
     assert.ok(images.some(image => image.alias === hotels[0].image))
@@ -536,7 +590,7 @@ test('payment and final-page QR codes have clickable prompts and destinations', 
 test('dynamic PDF embeds selected hotels and preserves the design, links and edited totals', async () => {
   const nativeFetch = globalThis.fetch
   globalThis.fetch = async path => {
-    assert.match(path, /^\/(?:images\/|app-icon-512\.png$)/)
+    assert.match(path, /^\/(?:images\/|app-icon-512\.png$|hind-Hind-(?:Regular|Bold)\.ttf$)/)
     return new Response(await readFile(new URL(`../public${path}`, import.meta.url)))
   }
   try {
@@ -548,7 +602,7 @@ test('dynamic PDF embeds selected hotels and preserves the design, links and edi
     draft.days[1] = destinationDay('Sonamarg', 1)
     draft.hotelNames.Sonamarg = { useCategory: false, name: '' }
     const pdfHotels = hotels.map(item => item.id === hotels[0].id ? { ...item, category: 'Premium - 3-star' } : item)
-    const pdf = await buildEditableItineraryPdf(draft, pdfHotels)
+    const { pdf, textOnPage } = await capturePdfText(draft, pdfHotels)
     const content = Buffer.from(pdf.output('arraybuffer')).toString('latin1')
     assert.ok(content.startsWith('%PDF-'))
     assert.ok(pdf.getNumberOfPages() >= 7)
@@ -573,12 +627,13 @@ test('dynamic PDF embeds selected hotels and preserves the design, links and edi
     const pageText = page => [...page.matchAll(/\((.*?)\) Tj/g)].map(match => match[1]).join(' ')
     assert.ok(pageText(pages[0]).includes('20% ADVANCE') && pageText(pages[0]).includes('80% AFTER THE TRIP'))
     assert.ok(pages.some(page => page.includes('YOUR SELECTED VEHICLE')))
-    assert.ok(!pageText(pages[0]).includes('INR 21,000') && !pageText(pages[0]).includes('Total:'), 'cover page has no price')
+    assert.ok(!textOnPage(1).includes('₹ 21,000') && !pageText(pages[0]).includes('Total:'), 'cover page has no price')
     assert.ok(pageText(pages[0]).includes('Package price and inclusions are on the Know Your Package page.'))
     const pricePage = pages.find(page => page.includes('YOUR PACKAGE PRICE'))
     assert.ok(pricePage, 'price page exists')
     assert.ok(pages.findIndex(page => page.includes('Not included.')) < pages.indexOf(pricePage), 'price follows the inclusions and exclusions checklist')
-    for (const expected of ['INR 21,000', 'INR 84,000', 'Rooms per night: 1 Double, 1 Family, 1 Double + extra bed']) assert.ok(pageText(pricePage).includes(expected), expected)
+    const priceText = textOnPage(pages.indexOf(pricePage) + 1)
+    for (const expected of ['₹ 21,000', '₹ 84,000', 'Rooms per night: 1 Double, 1 Family, 1 Double + extra bed']) assert.ok(priceText.includes(expected), expected)
     const checklist = pages.find(page => page.includes('Want anything else included?'))
     assert.ok(checklist)
     assert.ok(checklist.includes('will refund the amount'))

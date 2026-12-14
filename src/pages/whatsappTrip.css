@@ -1,6 +1,6 @@
 .wa-trip {
   min-height: 100vh;
-  background: #f7f5ef;
+  background: #fff;
   color: #23332d;
   font-family: system-ui, sans-serif;
 }
@@ -14,7 +14,7 @@
 .wa-trip-progress-track { height: 4px; background: #e2e8de; margin-top: 12px; border-radius: 4px; }
 .wa-trip-progress-track span { display: block; height: 100%; background: #557a62; border-radius: 4px; transition: width .2s ease; }
 .wa-trip-content { min-width: 0; }
-.wa-trip-section { margin: 12px 0; padding: 16px 14px; border: 1px solid #dfe5da; border-radius: 8px; }
+.wa-trip-section { margin: 12px 0; padding: 16px 14px; border: 1px solid #dfe5da; border-radius: 8px; background: #f7f5ef; }
 .wa-trip-section:first-child { margin-top: 12px; }
 .wa-trip h2 { display: flex; align-items: center; gap: 8px; margin: 0; scroll-margin-top: 98px; color: #23332d; font: 500 clamp(24px, 5vw, 32px)/1.15 Georgia, serif; }
 .wa-trip h1 { display: flex; align-items: center; gap: 9px; color: #23332d; font: 500 clamp(30px, 7vw, 42px)/1.1 Georgia, serif; letter-spacing: -.03em; margin: 0 0 12px; outline-offset: 6px; }

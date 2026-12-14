@@ -100,7 +100,7 @@
 :root[data-theme="dark"] .stay-type-filter button.is-active { border-color: #a4d9c9; color: #123e39; background: #a4d9c9; }
 
 :root[data-theme="dark"] .wa-trip { background: #101b1a; color: #e3efec; }
-:root[data-theme="dark"] .wa-trip-section { border-color: #39544f; }
+:root[data-theme="dark"] .wa-trip-section { border-color: #39544f; background: transparent; }
 :root[data-theme="dark"] .wa-trip :is(.wa-trip-form, .wa-trip-month, .wa-trip-exact, .wa-trip-place-card, .wa-trip-stay, .wa-trip-simple-choice, .wa-trip-option, .wa-trip-empty) {
   background: #1c302c;
   border-color: #48665f;
