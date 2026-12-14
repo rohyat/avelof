@@ -1,7 +1,7 @@
 import { business, itineraryContact } from '../config.ts'
 import { kashmirPhotoGallery as gallery } from '../data/kashmirPhotoGallery.ts'
 import { itineraryTerms } from '../data/itineraryTerms.ts'
-import { itineraryPackageDetails, itineraryStays, selectedStayHotels, stayDisplayName, getPackagePricing, getActivityLabels } from '../data/itineraryBuilder.ts'
+import { itineraryPackageDetails, itineraryStays, selectedStayHotels, stayDisplayName, getPackagePricing, getActivityLabels, gondolaPhasePrices } from '../data/itineraryBuilder.ts'
 import { synchronizeActivityGuests } from '../data/itineraryBuilder.ts'
 import { formatItineraryRouteLeg, itineraryRouteLegs } from '../data/itineraryRoutes.ts'
 import { itineraryDraftSchema } from './itineraryBuilderSchema.ts'
@@ -25,6 +25,7 @@ const hdfcLogo = '/images/hdfc-bank.png'
 const upiLogo = '/images/upi.png'
 const paymentAppLogos = ['/images/phonepe.png', '/images/google-pay.png', '/images/paytm.png']
 const imageCache = new Map<string, Uint8Array>()
+const gondolaAvailabilityUrl = 'https://etickets.jammukashmircablecar.com/Ticket/Login.aspx'
 
 /** Builds the actual document used by both admin preview and download. */
 export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: Hotel[], signal?: AbortSignal, payment?: ItineraryPayment) {
@@ -327,12 +328,37 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     })
     y += height
   }
-  const pricing = getPackagePricing(data)
-  const { distribution, activityTotal } = pricing
-  const activities = getActivityLabels(data)
-  const hasActivities = activityTotal > 0
+  const gondolaIncluded = data.packageItems.some(item => item.id === 'gondola' && item.included)
+  const inclusionClosing = 'Would you like anything else included? Let us know; we are happy to add it to your package.'
+  const gondolaNoteHeight = gondolaIncluded ? 38 : 0
+  const closingNoteHeight = Math.max(14, lines(inclusionClosing, 172, 8.5, true).length * 8.5 * 0.45864 + 7)
+  if (y + gondolaNoteHeight + closingNoteHeight + 4 > 260) {
+    page('KNOW YOUR PACKAGE', 'Package details.', 'Availability and customisation notes.')
+    y = 65
+  }
+  if (gondolaIncluded) {
+    box(14, y, 182, 34, pale, 2)
+    box(14, y, 1.5, 34, forest)
+    text('GONDOLA AVAILABILITY', 20, y + 7, { size: 7.5, bold: true, color: forest })
+    text(`Tickets are subject to availability. Phase 1: ${money(gondolaPhasePrices.phase1)} / Phase 2: ${money(gondolaPhasePrices.phase2)} per person.`, 20, y + 14, { size: 8, color: ink, width: 170 })
+    link('Check official Gondola availability and book', gondolaAvailabilityUrl, 20, y + 26, 170, forest, 7)
+    y += 38
+  }
+  box(14, y, 182, closingNoteHeight, pale, 1)
+  text(inclusionClosing, 19, y + 8, { size: 8.5, bold: true, width: 172, color: forest })
+  y += closingNoteHeight + 4
 
+  const pricing = getPackagePricing(data)
+  const { distribution } = pricing
+  const activities = getActivityLabels(data)
   const selectedItems = data.packageItems.filter(item => item.included)
+  const unionAndChainIds = new Set(['pahalgam-union', 'zojila-union', 'chain-vehicle', 'sonamarg-chain'])
+  const baseDraft = { ...data, packageItems: data.packageItems.map(item => unionAndChainIds.has(item.id) ? { ...item, included: false } : item) }
+  const basePricing = getPackagePricing(baseDraft)
+  const baseActivities = getActivityLabels(baseDraft)
+  const hasActivities = selectedItems.some(item => unionAndChainIds.has(item.id))
+  const selectedUnionCab = selectedItems.some(item => ['pahalgam-union', 'zojila-union'].includes(item.id))
+  const selectedChainVehicle = selectedItems.some(item => ['chain-vehicle', 'sonamarg-chain'].includes(item.id))
   const selected = (id: string, label: string) => selectedItems.some(item => item.id === id && item.label === label)
   const combinedMeals = selected('breakfast', 'Breakfast') && selected('dinner', 'Dinner')
   const combinedTransport = selected('private-cab', 'Private vehicle throughout the trip')
@@ -352,30 +378,22 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     return []
   })
 
-  page('YOUR PACKAGE PRICE', 'Your payment breakdown.', 'Selected activities are added to the package price without activities.')
+  page('YOUR PACKAGE PRICE', 'Your payment breakdown.', 'The base price excludes union cabs and chain vehicles; selected extras are itemized in the second tile.')
   y = 70
-  if (activities.length) {
-    text('SELECTED ACTIVITIES', 14, y, { size: 8, bold: true, color: gold })
-    y += 5
-    for (const activity of activities) {
-      const height = Math.max(10, lines(activity, 170, 9).length * 9 * 0.45864 + 5)
-      if (y + height > 260) {
-        page('SELECTED ACTIVITIES', 'Your activities, continued.', 'Selected activities are included in the package with activities.')
-        y = 70
-      }
-      box(14, y, 182, height, pale)
-      text(activity, 19, y + 6, { size: 9, color: deep, width: 170 })
-      y += height + 2
-    }
-    y += 5
-  }
   const serviceWidth = 58
   const serviceFontSize = 7.5
   const serviceHeight = (service: string) => Math.max(4.5, lines(service, serviceWidth, serviceFontSize).length * serviceFontSize * 0.45864 + 1)
-  const tileServices = (withActivities: boolean) => withActivities ? [...baseServices, 'Above-mentioned activities'] : baseServices
-  const tileHeight = (withActivities: boolean) => Math.max(38, 9 + tileServices(withActivities).reduce(
-    (height, service) => height + serviceHeight(service), 0,
-  ))
+  const tileServices = (withActivities: boolean) => [...baseServices, ...(withActivities ? activities : baseActivities)]
+  const withExtrasHeading = [selectedUnionCab ? 'UNION CABS' : '', selectedChainVehicle ? 'CHAIN VEHICLES' : ''].filter(Boolean).join(' & ') || 'SELECTED ACTIVITIES'
+  const refundNoteHeight = Math.max(9, lines(unionCabRefundNote, 162, 7.5, true).length * 7.5 * 0.45864 + 5)
+  const tileServiceHeight = (withActivities: boolean) => tileServices(withActivities).reduce((height, service) => height + serviceHeight(service), 0)
+  const refundNoteOffset = (withActivities: boolean) => Math.max(36, 9 + tileServiceHeight(withActivities) + 3)
+  const tileHeight = (withActivities: boolean) => Math.max(
+    38,
+    withActivities && selectedUnionCab
+      ? refundNoteOffset(withActivities) + refundNoteHeight + 4
+      : 9 + tileServiceHeight(withActivities),
+  )
   const priceAreaHeight = 9 + (hasActivities ? tileHeight(true) + 4 : 0) + tileHeight(false) + 4
   if (y + priceAreaHeight > 260) {
     page('YOUR PACKAGE PRICE', 'Your payment breakdown.', 'Package prices with and without selected activities.')
@@ -384,9 +402,9 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   text('YOUR PACKAGE PRICE', 14, y + 4, { size: 8, bold: true, color: forest })
   y += 9
   function priceTile(withActivities: boolean) {
-    const total = withActivities ? pricing.totalWithActivities : pricing.baseTotal
-    const adult = withActivities ? pricing.adultWithActivities : pricing.adult
-    const child = withActivities ? pricing.childWithActivities : pricing.child
+    const total = withActivities ? pricing.totalWithActivities : basePricing.totalWithActivities
+    const adult = withActivities ? pricing.adultWithActivities : basePricing.adultWithActivities
+    const child = withActivities ? pricing.childWithActivities : basePricing.childWithActivities
     const height = tileHeight(withActivities)
     if (y + height > 260) {
       page('YOUR PACKAGE PRICE', 'Your payment breakdown.', 'Package prices with and without selected activities.')
@@ -394,7 +412,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     }
     box(14, y, 182, height, deep, 2)
     box(14, y, 182, 1.5, gold)
-    text(withActivities ? 'WITH ACTIVITIES' : 'WITHOUT ACTIVITIES', 20, y + 7, { size: 8, bold: true, color: yellow })
+    text(withActivities ? `WITH ${withExtrasHeading}` : 'WITHOUT UNION CABS & CHAIN VEHICLES', 20, y + 7, { size: 7, bold: true, color: yellow, width: 102 })
     const price = (value: number, position: number, size: number) => {
       const label = money(Math.round(value))
       while (size > 6 && lines(label, 38, size, true).length > 1) size -= 0.5
@@ -410,7 +428,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       text('per child', 20, childY + 5, { size: 7, color: white })
     }
     box(129, y + 5, 61, 28, yellow, 2)
-    text(withActivities ? 'TOTAL WITH ACTIVITIES' : 'TOTAL WITHOUT ACTIVITIES', 134, y + 11, { size: 6.5, bold: true, color: deep, width: 51 })
+    text('PACKAGE TOTAL', 134, y + 11, { size: 6.5, bold: true, color: deep, width: 51 })
     text(money(Math.round(total)), 134, y + 20, { size: 12, bold: true, color: deep })
     text(`${data.advancePercent}% advance / ${100 - data.advancePercent}% after the trip`, 134, y + 27, { size: 6, color: deep, width: 51 })
     let serviceY = y + 9
@@ -419,20 +437,16 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       text(service, 67, serviceY, { size: serviceFontSize, color: white, width: serviceWidth })
       serviceY += serviceHeight(service)
     }
+    if (withActivities && selectedUnionCab) {
+      const noteY = y + refundNoteOffset(withActivities)
+      box(20, noteY, 170, refundNoteHeight, yellow, 1)
+      text(unionCabRefundNote, 24, noteY + 5, { size: 7.5, bold: true, color: deep, width: 162 })
+    }
     y += height + 4
   }
   priceTile(false)
   if (hasActivities) priceTile(true)
   y += 3
-  const practicalNotes = [
-    { value: 'Want anything else included? Please let us know - we are open to adding it to your package.', bold: true, size: 10 },
-    { value: unionCabRefundNote, bold: false, size: 8 },
-  ]
-  for (const note of practicalNotes) {
-    const height = lines(note.value, 182, note.size, note.bold).length * note.size * 0.45864 + 4
-    if (y + height > 266) { page('YOUR PACKAGE', 'A few useful details.', ''); y = 72 }
-    y += text(note.value, 14, y, { size: note.size, bold: note.bold, width: 182, color: note.bold ? forest : muted }) + 4
-  }
   {
     page('A FEW SIMPLE ESSENTIALS', 'Before you travel.', 'Travel guidance and terms for your journey.')
     y = 70

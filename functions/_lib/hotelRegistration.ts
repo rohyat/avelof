@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { discountedHotelRoomPrice } from '../../src/services/pricing.ts'
 import { hotelDetailsSchema } from '../../src/services/hotelSchema.ts'
-import { hotelLocationCodes, propertyTypeOf, stayIdPrefix, hotelPhotoCount, hotelPhotoDimension, hotelPhotoLimit } from '../../src/data/hotelRegistration.ts'
+import { hotelLocationCodes, hotelRoomTypeName, propertyTypeOf, stayIdPrefix, hotelPhotoCount, hotelPhotoDimension, hotelPhotoLimit } from '../../src/data/hotelRegistration.ts'
 import { partnerStatusAccessCode } from '../../src/services/partnerAccessCode.ts'
 import type { AccessEnv } from './enquiryAccess.ts'
 
@@ -42,12 +42,14 @@ function hotelDetails(row: HotelRow) {
 export const customerHotelRate = (price: number) => Math.ceil(Math.round(price * 100) * 150 / 10000)
 export function publicHotel(row: HotelRow, discountPercent: number) {
   const hotel = hotelDetails(row)
+  const { totalRooms: _totalRooms, roomTypes, roomRates, ...publicDetails } = hotel
   return {
-    ...hotel,
+    ...publicDetails,
+    roomTypes: roomTypes.map(hotelRoomTypeName),
     originalPrice: customerHotelRate(hotel.price),
     discountPercent,
     price: discountedHotelRoomPrice(customerHotelRate(hotel.price), discountPercent),
-    ...(hotel.roomRates ? { roomRates: hotel.roomRates.map((room) => ({ ...room, originalPrice: customerHotelRate(room.price), price: discountedHotelRoomPrice(customerHotelRate(room.price), discountPercent) })) } : {}),
+    ...(roomRates ? { roomRates: roomRates.map((room) => ({ roomType: room.roomType, originalPrice: customerHotelRate(room.price), price: discountedHotelRoomPrice(customerHotelRate(room.price), discountPercent) })) } : {}),
   }
 }
 export function adminHotel(row: HotelRow) {

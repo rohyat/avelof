@@ -19,30 +19,40 @@ export const tripStayStyles = [
   {
     id: 'budget',
     name: 'Budget-friendly',
-    description: 'A practical stay that keeps the focus on value.',
+    description: 'Comfort for less.',
     image: '/images/destinations/budget-room-example.jpg',
     stars: '2-star hotels',
-    features: ['Simple rooms', 'Essential comforts', 'Value-focused', 'A practical base for exploring'],
+    features: ['Simple rooms', 'Core comforts', 'Value rates', 'Local base'],
   },
   {
     id: 'premium',
     name: 'Premium',
-    description: 'A premium feel with comfort and value in mind.',
+    description: 'Enhanced comfort.',
     image: kashmirPhotoGallery.roomTwo.image,
     stars: '3-star to 4-star hotels',
-    features: ['Comfortable rooms', 'Everyday facilities', 'A more luxurious feel', 'Budget-conscious value'],
+    features: ['Restful rooms', 'Modern extras', 'Refined style', 'Smart value'],
   },
   {
     id: 'luxury',
     name: 'Luxury',
-    description: 'More comfort and elevated amenities for a special trip.',
+    description: 'Exceptional comfort.',
     image: '/images/destinations/luxury-room-example.jpg',
     stars: '4-star to 5-star hotels',
-    features: ['Elevated comfort', 'More spacious surroundings', 'Additional amenities', 'A more indulgent experience'],
+    features: ['Elevated comfort', 'Spacious suites', 'Premium amenities', 'Memorable stays'],
   },
 ] as const
 
 export type TripStayStyle = typeof tripStayStyles[number]['id']
+export const tripTransferCities = ['Jammu / Katra', 'Srinagar'] as const
+
+export function tripDurationOptionsForPlaces(placeIds: string[]) {
+  if (placeIds.length < 4) return []
+  const gurezExtension = placeIds.includes('gurez') ? 2 : 0
+  const baseDurations: [number, number][] = placeIds.length === 4
+    ? [[5, 4], [6, 5]]
+    : [[placeIds.length + 2, placeIds.length + 1]]
+  return baseDurations.map(([days, nights]) => `${days + gurezExtension} days / ${nights + gurezExtension} nights`)
+}
 
 export function whatsappVehiclesForTravellers(travellers: number) {
   const categories = travellers <= 3

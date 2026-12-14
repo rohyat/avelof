@@ -39,7 +39,6 @@ export default function HotelRegistrationPage({ editing, accessCode, onCancel }:
   const houseboat = propertyType === 'Houseboat'
   const noun = houseboat ? 'houseboat' : 'hotel'
   const Noun = houseboat ? 'Houseboat' : 'Hotel'
-  const roomWord = houseboat ? 'bedrooms' : 'rooms'
   const [destination, setDestination] = useState(editing?.location ?? '')
   const [region, setRegion] = useState<Region>(editing ? listingRegion(editing) : 'Kashmir')
   const [area, setArea] = useState(() => editing?.exactLocation ? hotelAreaOptions(editing.location, propertyTypeOf(editing)).includes(editing.exactLocation) ? editing.exactLocation : 'custom' : '')
@@ -77,28 +76,28 @@ export default function HotelRegistrationPage({ editing, accessCode, onCancel }:
     setError('')
     if ((!editing && !photos.length) || photoError) { setError(`Select at least one valid ${noun} photo before submitting.`); return }
     const fields = new FormData(event.currentTarget)
-    const roomCounts = roomTypes.map((roomType) => ({
-      roomType,
-      count: Number(fields.get(`roomCount_${roomType.toLowerCase()}`)),
-      price: Number(fields.get(`roomPrice_${roomType.toLowerCase()}`)),
-    })).filter(({ count }) => count > 0)
-    if (!legacyRooms && !roomCounts.length) { setError(`Add at least one ${houseboat ? 'bedroom' : 'room'} to a room type you offer.`); return }
-    if (!legacyRooms && roomCounts.some(({ price }) => price <= 0)) { setError('Enter a B2B nightly rate greater than INR 0 for each room type you offer.'); return }
+    const roomRates = roomTypes.flatMap((roomType) => {
+      const price = Number(fields.get(`roomPrice_${roomType.toLowerCase()}`))
+      if (price <= 0) return []
+      const count = editing?.roomRates?.find((room) => room.roomType === roomType)?.count
+      return [{ roomType, ...(count === undefined ? {} : { count }), price }]
+    })
+    if (!legacyRooms && !roomRates.length) { setError('Enter a nightly rate greater than INR 0 for at least one room type you offer.'); return }
     const details = {
       name: fields.get('name'), contactName: fields.get('contactName'), phone: fields.get('phone'),
       propertyType, category: fields.get('category'), location: destination, region,
       exactLocation: area === 'custom' ? customArea.trim() : area || undefined,
       ...locationFields(coordinates),
       description: editing ? fields.get('description') : `${String(fields.get('category'))} ${houseboat ? `on ${area} in ` : 'accommodation in '}${destination}.`,
-      price: legacyRooms ? Number(fields.get('legacyPrice')) : Math.min(...roomCounts.map(({ price }) => price)),
-      ...(!legacyRooms ? { roomRates: roomCounts } : {}),
+      price: legacyRooms ? Number(fields.get('legacyPrice')) : Math.min(...roomRates.map(({ price }) => price)),
+      ...(!legacyRooms ? { roomRates } : {}),
       mealPlan: legacyRooms && editing?.breakfastPrice === undefined ? fields.get('mealPlan') : 'Room only',
       ...(!editing || editing.breakfastPrice !== undefined ? { breakfastPrice: Number(fields.get('breakfastPrice')), dinnerPrice: Number(fields.get('dinnerPrice')) } : {}),
       extraBedPrice: Number(fields.get('extraBedPrice')),
       heating: fields.get('heating'), hotColdAc: fields.get('hotColdAc') === 'yes', amenities: fields.getAll('amenities'),
       highlights: fields.getAll('highlights'),
-      roomTypes: legacyRooms ? String(fields.get('legacyRoomTypes')).split('\n').map((room) => room.trim()).filter(Boolean) : roomCounts.map(({ roomType, count }) => `${roomType} (${count} ${count === 1 ? 'room' : 'rooms'})`),
-      checkIn: fields.get('checkIn'), checkOut: fields.get('checkOut'), totalRooms: legacyRooms ? Number(fields.get('totalRooms')) : roomCounts.reduce((total, { count }) => total + count, 0),
+      roomTypes: legacyRooms ? String(fields.get('legacyRoomTypes')).split('\n').map((room) => room.trim()).filter(Boolean) : roomRates.map(({ roomType, count }) => count === undefined ? roomType : `${roomType} (${count} ${count === 1 ? 'room' : 'rooms'})`),
+      checkIn: fields.get('checkIn'), checkOut: fields.get('checkOut'), totalRooms: legacyRooms ? Number(fields.get('totalRooms')) : roomRates.reduce((total, { count }) => total + (count ?? 0), 0),
       publicationConsent: fields.has('publicationConsent'), website: fields.get('website') ?? '',
     }
     const fingerprint = JSON.stringify({ details, photoVersion: photoVersion.current, retainedPhotos })
@@ -152,7 +151,7 @@ export default function HotelRegistrationPage({ editing, accessCode, onCancel }:
             <li><Handshake size={16} aria-hidden="true" /><span>Together, we can grow our local brand and help your {noun} reach more guests as we prepare for our launch.</span></li>
           </ul>
         </div>
-        {legacyRooms ? <><label className="review-text-field">Room types (one per line)<textarea name="legacyRoomTypes" required defaultValue={editing?.roomTypes.join('\n')} /></label><NumberStepper label="Total rooms" name="totalRooms" min={1} max={10000} defaultValue={editing?.totalRooms} /><NumberStepper label="Nightly rate (INR)" name="legacyPrice" min={1} defaultValue={editing?.price} currency />{editing?.breakfastPrice === undefined && <label>Meal plan<select name="mealPlan" defaultValue={editing?.mealPlan}>{hotelMealPlans.map((plan) => <option key={plan}>{plan}</option>)}</select></label>}</> : <fieldset className="hotel-amenities hotel-room-types review-text-field"><legend>{houseboat ? 'Bedroom types, quantity & nightly rates' : 'Room types, quantity & nightly rates'}</legend><p className="review-text-field">Enter your B2B travel-agent rates, not guest-facing prices. Add the quantity and a nightly rate greater than INR 0 for each room type you offer. Leave unavailable rooms at 0.</p>{roomTypes.map((roomType) => <div className="registration-room-rate" key={roomType}><NumberStepper label={`${roomType} ${roomWord}`} name={`roomCount_${roomType.toLowerCase()}`} min={0} max={10000} defaultValue={editing?.roomRates?.find((room) => room.roomType === roomType)?.count ?? 0} /><NumberStepper label={`${roomType} rate (INR)`} name={`roomPrice_${roomType.toLowerCase()}`} min={0} defaultValue={editing?.roomRates?.find((room) => room.roomType === roomType)?.price ?? 0} step={100} currency /></div>)}<small className="review-text-field">Only available room types and their rates are listed. {Noun} cards show the lowest room rate.</small></fieldset>}
+        {legacyRooms ? <><label className="review-text-field">Room types (one per line)<textarea name="legacyRoomTypes" required defaultValue={editing?.roomTypes.join('\n')} /></label><input type="hidden" name="totalRooms" value={editing?.totalRooms ?? 0} /><NumberStepper label="Nightly rate (INR)" name="legacyPrice" min={1} defaultValue={editing?.price} currency />{editing?.breakfastPrice === undefined && <label>Meal plan<select name="mealPlan" defaultValue={editing?.mealPlan}>{hotelMealPlans.map((plan) => <option key={plan}>{plan}</option>)}</select></label>}</> : <fieldset className="hotel-amenities hotel-room-types review-text-field"><legend>{houseboat ? 'Bedroom types & nightly rates' : 'Room types & nightly rates'}</legend><p className="review-text-field">Enter your B2B travel-agent rate for each room type you offer. Leave unavailable types at INR 0.</p>{roomTypes.map((roomType) => <div className="registration-room-rate" key={roomType}><NumberStepper label={`${roomType} rate (INR)`} name={`roomPrice_${roomType.toLowerCase()}`} min={0} defaultValue={editing?.roomRates?.find((room) => room.roomType === roomType)?.price ?? 0} step={100} currency /></div>)}<small className="review-text-field">Only room types with a rate are listed. {Noun} cards show the lowest room rate.</small></fieldset>}
         {(!editing || editing.breakfastPrice !== undefined) && <><NumberStepper label="Breakfast add-on (INR)" name="breakfastPrice" defaultValue={editing?.breakfastPrice ?? 0} step={50} currency />
         <NumberStepper label="Dinner add-on (INR)" name="dinnerPrice" defaultValue={editing?.dinnerPrice ?? 0} step={50} currency /></>}
         <div className="registration-extra-bed"><NumberStepper label="Extra bed charge (INR)" name="extraBedPrice" defaultValue={editing?.extraBedPrice ?? 0} step={100} currency /><small>Enter the charge without meals. If guests select breakfast or dinner, the extra guest's meals are added separately. Enter 0 if not offered.</small></div>
@@ -262,7 +261,7 @@ function AdminHotelRecord({ hotel, disabled, onSave, onDelete }: { hotel: AdminH
     <p>Private contact: {hotel.contactName} · {hotel.phone}</p><p>{hotel.description}</p>
     <div className="hotel-photo-grid">{hotel.photos.map((photo, index) => <a href={photo} key={photo} target="_blank" rel="noreferrer"><img src={photo} alt={`${hotel.name}, submitted photo ${index + 1}`} loading="lazy" /></a>)}</div>
     <p>Heating: {hotel.heating}. Hot &amp; cold AC: {hotel.hotColdAc ? 'Yes' : 'No'}. Amenities: {hotel.amenities.join(', ') || 'None selected'}.</p>
-    <p>{hotel.totalRooms} rooms. Room types: {hotel.roomTypes.join(', ')}. Check-in: {hotel.checkIn}; check-out: {hotel.checkOut}.</p>
+    <p>{hotel.totalRooms > 0 && `${hotel.totalRooms} rooms. `}Room types: {hotel.roomTypes.join(', ')}. Check-in: {hotel.checkIn}; check-out: {hotel.checkOut}.</p>
     <h3>Public highlight points</h3><ul>{hotel.highlights.map((point) => <li key={point}>{point}</li>)}</ul>
     <p>Submitted rate: INR {hotel.submittedPrice.toLocaleString('en-IN')} {hotelRoomRateBasis(selectedHotelRoom(hotel)?.roomType)}. {hotel.mealPlan}. Extra bed: {hotel.extraBedPrice ? `INR ${hotel.extraBedPrice.toLocaleString('en-IN')} per room per night without meals` : 'not offered'}.</p>
     <p>Customer regular room rates are the reviewed rates plus 50%, before the current hotel discount. Family room rates cover 4 people; other room rates cover 2 people. Reviewed breakfast and dinner are base charges for 2 people; Family rooms use twice each charge.</p>

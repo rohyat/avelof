@@ -1,6 +1,6 @@
 import { rentalCars } from '../data/catalog'
 import { destinationOptions } from '../data/destinationOptions'
-import { tripStayStyles, whatsappCabOptions, type TripStayStyle } from '../data/whatsappTrip'
+import { tripStayStyles, tripTransferCities, whatsappCabOptions, type TripStayStyle } from '../data/whatsappTrip'
 import { createWhatsAppUrl } from './bookingService'
 
 export interface WhatsAppTrip {
@@ -9,9 +9,11 @@ export interface WhatsAppTrip {
   dateChoice: string
   adults: number
   children: number
-  youngChildren: number
   placeIds: string[]
   stay: TripStayStyle | ''
+  duration: string
+  pickupCity: typeof tripTransferCities[number] | ''
+  dropoffCity: typeof tripTransferCities[number] | ''
   vehicleId: string
   unionCabIds: string[]
 }
@@ -27,8 +29,11 @@ export function formatWhatsAppTrip(trip: WhatsAppTrip) {
     '',
     'These are my requirements:',
     `Dates: ${trip.dateChoice === 'exact' ? `${trip.startDate} to ${trip.endDate}` : formatTripMonth(trip.dateChoice)}`,
-    `Travellers: ${trip.adults} adult(s) (15+)${trip.children ? `, ${trip.children} child(ren) (6–14)` : ''}${trip.youngChildren ? `, ${trip.youngChildren} child(ren) under 6` : ''}`,
+    `Travellers: ${trip.adults} adult(s) (15+)${trip.children ? `, ${trip.children} child(ren) (5–14)` : ''}`,
     ...(places.length ? [`Places: ${places.map((place) => place.name).join(', ')}`] : []),
+    ...(trip.duration ? [`Duration: ${trip.duration}`] : []),
+    ...(trip.pickupCity ? [`Pick-up: ${trip.pickupCity}`] : []),
+    ...(trip.dropoffCity ? [`Drop-off: ${trip.dropoffCity}`] : []),
     ...(stay ? [`Stay: ${stay.name}`] : []),
     ...(vehicle ? [`Vehicle: ${vehicle.name}`] : trip.vehicleId === 'help' ? ['Vehicle: Help me choose'] : []),
     ...(cabs.length ? [`Local cabs: ${cabs.map((cab) => cab.label).join('; ')}`] : []),

@@ -200,7 +200,7 @@ img { display: block; max-width: 100%; }
 @media (prefers-reduced-motion: reduce) { .offer-snow { display: none; } }
 .offer-banner-heading { display: grid; gap: 2px; min-width: 0; }
 .offer-social { min-width: 0; width: 100%; margin-top: 4px; padding-left: 36px; }
-.offer-social-follow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; color: #e2f0e9; font-size: 11px; font-weight: 500; }
+.offer-social-follow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 4px; color: #e2f0e9; font-size: 11px; font-weight: 500; }
 .offer-social-follow a { display: inline-flex; align-items: center; gap: 4px; color: #fff; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .offer-social-follow a:hover { color: #ffe0ad; }
 .offer-social-icon { flex-shrink: 0; vertical-align: middle; }
@@ -1068,7 +1068,7 @@ body.enquiry-open { overflow: hidden; }
 .partner-registration-page .hotel-room-types .number-stepper-field { grid-template-columns: minmax(0, 1fr); align-items: start; gap: 12px; }
 .partner-registration-page .hotel-room-types .number-stepper-label { display: block; font-size: 13px; line-height: 20px; }
 .partner-registration-page .hotel-room-types > small { margin: 0; }
-.registration-room-rate { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; padding-bottom: 20px; border-bottom: 1px solid #dfe8e1; min-width: 0; }
+.registration-room-rate { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding-bottom: 20px; border-bottom: 1px solid #dfe8e1; min-width: 0; }
 .hotel-feature { display: inline-flex; align-items: center; gap: 9px; min-width: 0; line-height: 1.5; }
 .hotel-feature svg { flex: 0 0 18px; color: var(--forest); }
 .hotel-feature-list { display: grid; gap: 12px; padding: 0; list-style: none; }

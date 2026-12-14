@@ -11,6 +11,8 @@ import { PricingNotice } from './PricingProvider'
 import { hotelNightlyPrice, selectedHotelRoom, useRegisteredHotels } from '../services/hotelService'
 import { selectFeaturedHotels } from '../services/featuredHotels'
 import { business } from '../config'
+import { createWhatsAppUrl } from '../services/bookingService'
+import WhatsAppIcon from './WhatsAppIcon'
 
 const startingCab = rentalCars.reduce((lowest, car) => car.price < lowest.price ? car : lowest)
 
@@ -120,7 +122,7 @@ export default function OfferBanner() {
     } as CSSProperties}><Snowflake size={12} strokeWidth={1.5} /></span>)}</div>
     <div className="offer-banner-heading">
       <div className="offer-social">
-        <span className="offer-social-follow">Follow us on <a href={business.instagram} target="_blank" rel="noopener noreferrer"><SocialIcon platform="instagram" /> Instagram<span className="sr-only"> (opens in a new tab)</span></a> + <a href={business.facebook} target="_blank" rel="noopener noreferrer"><SocialIcon platform="facebook" /> Facebook<span className="sr-only"> (opens in a new tab)</span></a></span>
+        <span className="offer-social-follow"><a href={business.instagram} target="_blank" rel="noopener noreferrer"><SocialIcon platform="instagram" /> Instagram<span className="sr-only"> (opens in a new tab)</span></a><a href={createWhatsAppUrl(`Hello ${business.name}, I found you through the ${business.name} website.`)} target="_blank" rel="noopener noreferrer"><WhatsAppIcon size={16} /> WhatsApp<span className="sr-only"> (opens in a new tab)</span></a><a href={business.facebook} target="_blank" rel="noopener noreferrer"><SocialIcon platform="facebook" /> Facebook<span className="sr-only"> (opens in a new tab)</span></a></span>
       </div>
     </div>
     <div className="offer-carousel" role="region" aria-roledescription="carousel" aria-label="Packages, hotels and cabs offers"

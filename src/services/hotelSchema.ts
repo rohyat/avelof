@@ -10,7 +10,7 @@ export const hotelStatusSchema = z.enum(['pending', 'approved', 'rejected'])
 export const hotelPriceSchema = z.number().min(1).max(1000000).refine((price) => Math.abs(price * 100 - Math.round(price * 100)) < 0.00001, 'Use at most two decimal places.')
 export const mealPriceSchema = z.number().min(0).max(1000000).refine((price) => Math.abs(price * 100 - Math.round(price * 100)) < 0.00001, 'Use at most two decimal places.')
 export const hotelRoomRateSchema = z.object({
-  roomType: z.enum(hotelRoomTypes), count: z.number().int().min(1).max(10000), price: hotelPriceSchema,
+  roomType: z.enum(hotelRoomTypes), count: z.number().int().min(1).max(10000).optional(), price: hotelPriceSchema,
 }).strict()
 export const hotelRoomRatesSchema = z.array(hotelRoomRateSchema).min(1).max(hotelRoomTypes.length)
   .refine((rates) => new Set(rates.map(({ roomType }) => roomType)).size === rates.length, 'Room types must be unique.')
@@ -18,9 +18,9 @@ export type HotelRoomRate = z.infer<typeof hotelRoomRateSchema>
 export function validHotelRoomRates(details: { roomRates?: HotelRoomRate[]; roomTypes: string[]; totalRooms: number; price: number }) {
   const rates = details.roomRates
   return !rates || details.price === Math.min(...rates.map(({ price }) => price))
-    && details.totalRooms === rates.reduce((total, { count }) => total + count, 0)
+    && details.totalRooms === rates.reduce((total, { count }) => total + (count ?? 0), 0)
     && details.roomTypes.length === rates.length
-    && rates.every(({ roomType, count }) => details.roomTypes.includes(`${roomType} (${count} ${count === 1 ? 'room' : 'rooms'})`))
+    && rates.every(({ roomType, count }) => details.roomTypes.includes(count === undefined ? roomType : `${roomType} (${count} ${count === 1 ? 'room' : 'rooms'})`))
 }
 const hotelDetailsObject = z.object({
   name: text(120), propertyType: z.enum(propertyTypes).optional(), location: z.enum(registrationLocations), region: z.enum(regions).optional(), category: z.enum(stayCategories),
@@ -37,7 +37,7 @@ const hotelDetailsObject = z.object({
   roomRates: hotelRoomRatesSchema.optional(),
   checkIn: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   checkOut: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-  totalRooms: z.number().int().min(1).max(10000),
+  totalRooms: z.number().int().min(0).max(10000),
   ...coordinateFields,
 }).strict()
 type PropertyFields = { propertyType?: string; category: string; location: string; exactLocation?: string }
@@ -62,7 +62,7 @@ const hotelListingFields = {
   photos: z.array(z.string().regex(/^\/api\/hotel-images\/[a-f0-9-]{36}\/[0-4]$/)).min(1).max(hotelPhotoCount),
   averageRating: z.number().min(1).max(5).nullable().default(null), reviewCount: z.number().int().min(0).default(0),
 }
-const publicHotelObject = hotelDetailsObject.extend({ ...hotelListingFields, price: customerPriceSchema, originalPrice: customerPriceSchema.optional(), discountPercent: z.number().min(0).max(100).optional(), roomRates: customerRoomRatesSchema.optional() })
+const publicHotelObject = hotelDetailsObject.omit({ totalRooms: true }).extend({ ...hotelListingFields, price: customerPriceSchema, originalPrice: customerPriceSchema.optional(), discountPercent: z.number().min(0).max(100).optional(), roomRates: customerRoomRatesSchema.optional(), totalRooms: z.number().int().min(0).max(10000).optional() })
 export const publicHotelSchema = publicHotelObject.refine(coordinatesPaired, coordinatePairError)
 const privateHotelObject = hotelDetailsObject.extend(hotelListingFields)
 export const adminHotelSchema = privateHotelObject.extend({

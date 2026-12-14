@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromium } from 'playwright'
 import { amenitiesFor, highlightOptionsFor } from '../src/data/hotelRegistration.ts'
+import { hotelRoomTypeName } from '../src/data/hotelRegistration.ts'
 import { hotelSubmissionSchema, publicHotelSchema } from '../src/services/hotelSchema.ts'
+import { adminHotel, publicHotel } from '../functions/_lib/hotelRegistration.ts'
 
 const basics = ['Private attached bathroom', 'Shower', 'Towels', 'Toiletries']
 const comforts = ['Bathtub', 'Hair dryer', 'Electric kettle', 'Tea/coffee maker', 'Tea & coffee supplies']
@@ -27,6 +29,25 @@ test('bathroom and coffee options validate for registration and public listings 
   assert.ok(!amenitiesFor('Hotel').includes('Shikara pick-up & drop'))
   assert.ok(hotelSubmissionSchema.safeParse({ ...details, contactName: 'Owner', phone: '9876543210', publicationConsent: true }).success)
   assert.ok(publicHotelSchema.safeParse({ ...details, hotelId: 'AVELOF_HTL_10001SRG', photos: [`/api/hotel-images/${id}/0`] }).success)
+})
+
+test('public hotel data hides saved room quantities while admin data keeps them', () => {
+  const { id: _id, ...storedDetails } = details
+  const row = {
+    id, hotel_id: 'AVELOF_HTL_10001SRG', phone: '9876543210', contact_name: 'Hotel Owner',
+    details_json: JSON.stringify(storedDetails), photo_keys_json: JSON.stringify([`hotels/${id}/00000000-0000-4000-8000-000000000002/0.jpg`]),
+    submitted_price: 2000, price: 2000, status: 'approved', version: 0, owner_note: '', payload_hash: '',
+    created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', latitude: null, longitude: null,
+    average_rating: 4.5, review_count: 2,
+  }
+  const publicRecord = publicHotel(row, 23)
+  assert.equal(publicRecord.totalRooms, undefined)
+  assert.deepEqual(publicRecord.roomTypes, ['Deluxe'])
+  assert.equal(publicRecord.roomRates[0].count, undefined)
+  const adminRecord = adminHotel(row)
+  assert.equal(adminRecord.totalRooms, 2)
+  assert.equal(adminRecord.roomRates[0].count, 2)
+  assert.equal(hotelRoomTypeName('Deluxe (2 rooms)'), 'Deluxe')
 })
 
 test('new amenities are optional selectable icon choices and appear on the public hotel detail page', async () => {
@@ -59,6 +80,10 @@ test('new amenities are optional selectable icon choices and appear on the publi
       for (const label of basics) assert.equal(await amenities.getByRole('checkbox', { name: label, exact: true }).count(), 0)
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
       await page.goto(`${origin}/hotels/${id}`)
+      const roomTypes = page.locator('.hotel-room-types-available')
+      await roomTypes.waitFor()
+      assert.ok((await roomTypes.innerText()).includes('Deluxe room'))
+      assert.doesNotMatch(await roomTypes.innerText(), /rooms at this property/)
       const features = page.locator('.detail-section').filter({ has: page.getByRole('heading', { name: 'Make yourself at home.', exact: true }) }).locator('.hotel-detail-features')
       await features.waitFor()
       for (const label of [...basics, ...comforts, 'On-site cafe']) {

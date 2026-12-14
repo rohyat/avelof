@@ -5,6 +5,7 @@ export const propertyTypes = ['Hotel', 'Houseboat'] as const
 export type PropertyType = (typeof propertyTypes)[number]
 export const propertyTypeOf = (stay: { propertyType?: string }): PropertyType => stay.propertyType === 'Houseboat' ? 'Houseboat' : 'Hotel'
 export const houseboatLocations = ['Srinagar'] as const
+export const hotelRoomTypeName = (label: string) => label.replace(/\s*\(\d+ rooms?\)$/, '')
 export const houseboatAreas = ['Dal Lake', 'Nigeen Lake', 'Jhelum River'] as const
 export function hotelAreaOptions(destination: string, propertyType: PropertyType = 'Hotel'): string[] {
   if (propertyType === 'Houseboat') return destination === 'Srinagar' ? [...houseboatAreas] : []

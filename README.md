@@ -1349,11 +1349,10 @@ current free limits; Pages Functions also consume Workers usage allowances.
 `/register-hotel` accepts one property per normalised Indian phone number, with
 1-5 required photos, a curated location dropdown, AVELOF category (Deluxe: 2-star,
 Premium: 3-star, Luxury: 4-5-star), heating, amenities, check-in/out times, room
-counts for Standard, Deluxe, Premium, Family and Suite types, and selectable
-public highlight points. Each room type starts at zero; increase the quantities
-for offered rooms and leave unavailable types at zero. At least one room is
-required. The total room count is calculated from the selected quantities. Hotel
-descriptions are generated from the chosen category and location.
+types and their nightly rates, and selectable public highlight points. Room
+quantities are not requested for new registrations; existing saved quantities are
+preserved when those registrations are edited. Enter a rate only for room types
+offered. Hotel descriptions are generated from the chosen category and location.
 These categories are not official star certifications.
 
 New registrations quote INR per room per night for two adults, room only.
@@ -1507,14 +1506,16 @@ all registered partners, including pending and rejected registrations. Category,
 partner and status filters apply before pagination and are retained after
 publishing, hiding, returning to pending or deleting a review.
 
-New hotel registrations collect a room count and a room-only INR rate for each
-offered type (Standard, Deluxe, Premium, Family and Suite). Submitted and
-admin-reviewed room rates remain unchanged in private records. The public hotel
+New hotel registrations collect a room-only INR rate for each offered type
+(Standard, Deluxe, Premium, Family and Suite), without asking for room quantities.
+Existing room counts remain in private records and admin views. Public hotel
+responses and pages show room categories without per-category or total counts.
+Submitted and admin-reviewed room rates remain unchanged in private records. The public hotel
 API adds 50% to each room rate and rounds up to the next whole rupee, including
 legacy rates. This applies to existing and new hotels, listings, enquiries and
 planner estimates, then applies the saved hotel discount. Breakfast and dinner add-ons are not increased or discounted.
-A zero count excludes
-that type. Family room-only rates cover four people; other room rates cover two.
+A zero rate excludes
+that type from a new registration. Family room-only rates cover four people; other room rates cover two.
 Breakfast and dinner are entered as shared base add-ons for two people. For a
 selected Family room, each optional meal costs 1.5 times its base charge, rounded
 to the nearest paise, and covers all four people. This rule is applied consistently
@@ -1522,8 +1523,8 @@ to listings, enquiries and planner estimates; the Family room-only rate is not
 multiplied. Existing legacy meal-inclusive rates stay unchanged when no structured
 room type is available.
 Structured `roomRates` are stored in the existing private details JSON; no database
-migration is needed. The API validates unique types, positive rates and counts,
-matching totals and a listing price equal to the lowest available room rate.
+migration is needed. The API validates unique types, positive rates and the
+lowest available room rate; existing saved counts remain available to admin.
 Owners review each room rate separately; hotel cards show only the minimum,
 while detail pages list all available room types without individual price labels.
 Facilities and highlights use matching prominent icon cards, followed by room types.
@@ -1539,9 +1540,7 @@ Amenities and highlights use labelled icons on registration and public listings.
 Hotel and driver registration share a responsive partner layout with a review
 guide, privacy guidance and numbered form sections. All fields remain on one page;
 the redesign does not change validation, approval or submission requirements.
-Room-count and rate steppers use full-width, equal-height controls with labels
-above them. Room counts use equal-width columns on desktop and a single column
-on mobile; increment and decrement buttons retain 44 px touch targets.
+Room-rate controls use full-width, equal-height fields with labels above them.
 Room labels have a fixed 12 px gap above the control, with 24 px between room
 fields; this spacing is independent of the room-only and meal price controls.
 

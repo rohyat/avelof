@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromium } from 'playwright'
-import { hotelSubmissionSchema } from '../src/services/hotelSchema.ts'
+import { hotelSubmissionSchema, validHotelRoomRates } from '../src/services/hotelSchema.ts'
 import { hotelIdPattern, hotelLookupIdPattern } from '../src/data/hotelRegistration.ts'
 
 const origin = process.env.AVELOF_HOTEL_TEST_URL || 'http://localhost:8792'
@@ -23,6 +23,9 @@ const publicStay = (overrides) => {
 
 test('houseboat schema rules', () => {
   assert.equal(hotelSubmissionSchema.safeParse(base).success, true)
+  const countFree = { ...base, roomRates: [{ roomType: 'Deluxe', price: 4000 }], roomTypes: ['Deluxe'], totalRooms: 0 }
+  assert.equal(hotelSubmissionSchema.safeParse(countFree).success, true)
+  assert.equal(validHotelRoomRates(countFree), true)
   assert.equal(hotelSubmissionSchema.safeParse({ ...base, extraBedPrice: 800 }).success, true)
   assert.equal(hotelSubmissionSchema.safeParse({ ...base, extraBedPrice: -100 }).success, false)
   assert.equal(hotelSubmissionSchema.safeParse({ ...base, location: 'Gulmarg', exactLocation: 'Dal Lake' }).success, false)
@@ -53,17 +56,17 @@ test('houseboat registration and stays filter', async (context) => {
         assert.deepEqual(await page.getByLabel('Houseboat category').locator('option:not([disabled])').allTextContents(), ['Standard Houseboat', 'Deluxe Houseboat', 'Premium Houseboat', 'Luxury Houseboat'])
         assert.equal(await page.getByLabel('Shikara pick-up & drop', { exact: true }).count(), 1)
         assert.equal(await page.getByLabel('Lift', { exact: true }).count(), 0)
-        await page.getByLabel('Deluxe bedrooms', { exact: true }).waitFor()
+        await page.getByLabel('Deluxe rate (INR)', { exact: true }).waitFor()
         assert.equal(await page.getByLabel('Standard bedrooms', { exact: true }).count(), 0)
         assert.equal(await page.locator('.registration-room-rate').count(), 4)
         for (const roomType of ['Deluxe', 'Premium', 'Family', 'Suite']) {
-          assert.equal(await page.getByLabel(`${roomType} bedrooms`, { exact: true }).inputValue(), '0')
+          assert.equal(await page.getByLabel(`${roomType} bedrooms`, { exact: true }).count(), 0)
           assert.equal(await page.getByLabel(`${roomType} rate (INR)`, { exact: true }).inputValue(), '0')
         }
         for (const label of ['Breakfast add-on (INR)', 'Dinner add-on (INR)', 'Extra bed charge (INR)']) {
           assert.equal(await page.getByLabel(label, { exact: true }).inputValue(), '0')
         }
-        assert.match(await page.locator('.hotel-room-types').innerText(), /B2B travel-agent rates, not guest-facing prices/)
+        assert.match(await page.locator('.hotel-room-types').innerText(), /Enter your B2B travel-agent rate for each room type you offer/)
         await page.getByRole('button', { name: 'Submit houseboat for approval' }).waitFor()
         await page.getByLabel('Hotel', { exact: true }).check()
         assert.equal(await page.getByRole('combobox', { name: 'Location', exact: true }).inputValue(), '')

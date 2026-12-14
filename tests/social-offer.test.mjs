@@ -16,14 +16,20 @@ test('social links remain available without an expired follow discount', async (
       await page.setViewportSize({ width, height: 900 })
       await page.goto(`${origin}/tour-packages`)
       const offer = page.locator('.offer-social')
-      assert.match(await offer.textContent(), /Follow us on .*Instagram.*Facebook/)
+      assert.match(await offer.textContent(), /Instagram.*WhatsApp.*Facebook/)
+      assert.doesNotMatch(await offer.textContent(), new RegExp(business.name))
+      assert.doesNotMatch(await offer.textContent(), /Follow us on|followers/i)
       assert.doesNotMatch(await offer.textContent(), /Stay connected/)
       assert.doesNotMatch(await offer.textContent(), /3%|4%/)
       assert.equal(await offer.locator('details, summary, button').count(), 0, 'Offer has no expandable popup')
-      assert.equal(await offer.locator('.offer-social-icon').count(), 2)
+      assert.equal(await offer.locator('a svg').count(), 3)
       const links = offer.getByRole('link')
-      assert.equal(await links.count(), 2)
-      for (const [name, url] of [['Instagram', business.instagram], ['Facebook', business.facebook]]) {
+      assert.equal(await links.count(), 3)
+      for (const [name, url] of [
+        ['Instagram', business.instagram],
+        ['WhatsApp', `https://wa.me/${business.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Hello ${business.name}, I found you through the ${business.name} website.`)}`],
+        ['Facebook', business.facebook],
+      ]) {
         const link = offer.getByRole('link', { name: new RegExp(name) })
         assert.equal(await link.getAttribute('href'), url)
         assert.equal(await link.getAttribute('target'), '_blank')
