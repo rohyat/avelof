@@ -37,7 +37,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   const cabIncluded = data.packageItems.some(item => item.id === 'private-cab' && item.included)
   const { jsPDF } = await import('jspdf')
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true })
-  const lightWatermarkRegions = new Map<number, { x: number; y: number; width: number; height: number }[]>([[1, [{ x: 0, y: 140, width: 210, height: 53 }]]])
+  const lightWatermarkRegions = new Map<number, { x: number; y: number; width: number; height: number }[]>([[1, [{ x: 0, y: 35, width: 210, height: 64 }]]])
   await Promise.all(['Regular', 'Bold'].map(async style => {
     const path = `/hind-Hind-${style}.ttf`
     let font = fontCache.get(path)
@@ -251,23 +251,38 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     ? `${data.roomsPerNight} ${data.roomsPerNight === 1 ? 'ROOM' : 'ROOMS'} PER NIGHT / ${roomArrangement.toUpperCase()}`
     : ''
   box(0, 0, 210, 297, paper)
-  box(0, 0, 210, 39, deep)
-  text(business.name, 14, 15, { size: 25, bold: true, color: white })
-  text('BEYOND EXPECTATIONS', 15, 21, { size: 6.5, color: yellow })
-  text('PREPARED ESPECIALLY FOR', 15, 27, { size: 6.5, color: yellow })
-  let guestSize = 21
+  box(0, 0, 210, 35, deep)
+  text(business.name, 14, 12, { size: 22, bold: true, color: white })
+  text('BEYOND EXPECTATIONS', 15, 17, { size: 6.5, color: yellow })
+  text('PREPARED ESPECIALLY FOR', 15, 23, { size: 6.5, color: yellow })
+  let guestSize = 19
   while (lines(data.guestName, 178, guestSize, true).length > 1 && guestSize > 8) guestSize -= 0.5
-  text(data.guestName, 15, 35, { size: guestSize, bold: true, color: white, width: 178 })
-  text(`${data.days.length} DAYS / ${nights} NIGHTS`, 196, 12, { size: 10, color: white, align: 'right' })
-  text(`${data.travellers} GUESTS${data.travelDate ? ` / ${data.travelDate}` : ''}`, 196, 21, { size: 8, color: yellow, align: 'right' })
-  box(14, 43, 182, 31, yellow, 1)
-  text('Your itinerary. Fully customizable.', 20, 52, { size: 18, serif: true, color: deep })
-  text('Tell us how you would like to travel.', 20, 59, { size: 10, color: deep })
-  link('CLICK HERE TO CUSTOMIZE YOUR TRIP >', `${business.website}/#custom-trip`, 20, 68, 91, deep, 9.5)
-  contactIcon('phone', 143, 64, deep)
-  link(itineraryContact.phone, `tel:${business.phone.replace(/[^\d+]/g, '')}`, 152, 68, 38, deep, 10)
-  text(itineraryContact.name, 143, 59, { size: 8, bold: true, color: deep })
-  text('Why choose AVELOF?', 14, 84, { size: 16, serif: true, color: forest })
+  text(data.guestName, 15, 31, { size: guestSize, bold: true, color: white, width: 178 })
+  text(`${data.days.length} DAYS / ${nights} ${nights === 1 ? 'NIGHT' : 'NIGHTS'}`, 196, 12, { size: 10, color: white, align: 'right' })
+  text(`${data.travellers} GUESTS${data.travelDate ? ` / ${data.travelDate}` : ''}`, 196, 19, { size: 8, color: yellow, align: 'right' })
+  image(data.days[0].image, 0, 35, 210, 64)
+  box(14, 41, 28, 8, deep, 1)
+  text(data.tier.toUpperCase(), 18, 46.5, { size: 8, bold: true, color: yellow })
+  text('YOUR KASHMIR EXPERIENCE', 14, 106, { size: 7.5, bold: true, color: gold })
+  let coverTitleSize = 19
+  while (coverTitleSize > 8 && lines(data.title, 92, coverTitleSize, false, true).length * coverTitleSize * 0.45864 > 22) coverTitleSize -= 0.5
+  if (lines(data.title, 92, coverTitleSize, false, true).length * coverTitleSize * 0.45864 > 22) throw new Error('Shorten the package title so it fits the cover.')
+  text(data.title, 14, 114, { size: coverTitleSize, serif: true, color: forest, width: 92 })
+  text('YOUR JOURNEY AT A GLANCE', 117, 106, { size: 7.5, bold: true, color: gold })
+  text(`${data.days.length} days / ${nights} ${nights === 1 ? 'night' : 'nights'}`, 117, 114, { size: 16, serif: true, color: forest })
+  text(`${data.travellers} ${data.travellers === 1 ? 'guest' : 'guests'}${accommodationIncluded && data.roomsPerNight !== null ? ` / ${data.roomsPerNight} ${data.roomsPerNight === 1 ? 'room' : 'rooms'} per night` : ''}`, 117, 121, { size: 9, bold: true, color: deep, width: 79 })
+  text(`${data.advancePercent}% ADVANCE`, 117, 128, { size: 9, bold: true, color: forest })
+  text(`${100 - data.advancePercent}% AFTER THE TRIP`, 157, 128, { size: 8, bold: true, color: forest })
+  text('Package price and inclusions are on the Know Your Package page.', 14, 135, { size: 8, width: 182, color: muted })
+  box(14, 140, 182, 23, pale, 1)
+  box(14, 140, 1.5, 23, gold)
+  text('Your itinerary. Fully customizable.', 20, 147, { size: 13, serif: true, color: deep })
+  text('Tell us how you would like to travel.', 20, 152, { size: 8, color: deep })
+  link('CLICK HERE TO CUSTOMIZE YOUR TRIP >', `${business.website}/#custom-trip`, 20, 159, 91, forest, 8)
+  contactIcon('phone', 143, 154, forest)
+  link(itineraryContact.phone, `tel:${business.phone.replace(/[^\d+]/g, '')}`, 152, 159, 38, forest, 9)
+  text(itineraryContact.name, 143, 148, { size: 8, bold: true, color: forest })
+  text('Why choose AVELOF?', 14, 172, { size: 14, serif: true, color: forest })
   const promises = [
     ['No hidden charges', 'Clear inclusions, with no hidden charges'],
     ['24/7 support', 'Always with you'],
@@ -275,33 +290,18 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     [`${data.advancePercent}% advance`, `${100 - data.advancePercent}% after the trip.`],
   ]
   promises.forEach(([heading, detail], i) => {
-    const x = 14 + i % 2 * 93; const y = 89 + Math.floor(i / 2) * 24
-    box(x, y, 89, 21, pale, 1); box(x, y, 1.4, 21, gold)
-    text(`0${i + 1}`, x + 4, y + 7, { size: 8, bold: true, color: gold })
-    text(heading, x + 12, y + 8, { size: 11, bold: true, color: forest })
-    text(detail, x + 5, y + 15, { size: 8, width: 80 })
+    const x = 14 + i % 2 * 93; const y = 176 + Math.floor(i / 2) * 16
+    box(x, y, 89, 14, white, 1); box(x, y, 1.2, 14, gold)
+    text(`0${i + 1}`, x + 4, y + 5.5, { size: 7, bold: true, color: gold })
+    text(heading, x + 12, y + 6, { size: 9.5, bold: true, color: forest })
+    text(detail, x + 12, y + 11, { size: 7.5, width: 72 })
   })
-  image(data.days[0].image, 0, 140, 210, 53)
-  box(14, 145, 76, 33, deep)
-  text(data.tier.toUpperCase(), 20, 153, { size: 8, bold: true, color: yellow })
-  let coverTitleSize = 20
-  while (coverTitleSize > 8 && lines(data.title, 66, coverTitleSize, false, true).length * coverTitleSize * 0.45864 > 21) coverTitleSize -= 0.5
-  if (lines(data.title, 66, coverTitleSize, false, true).length * coverTitleSize * 0.45864 > 21) throw new Error('Shorten the package title so it fits the cover.')
-  text(data.title, 19, 163, { size: coverTitleSize, serif: true, color: white, width: 66 })
-  box(94, 164, 102, 49, yellow)
-  text('YOUR JOURNEY AT A GLANCE', 100, 172, { size: 7.5, bold: true, color: deep })
-  text(`${data.days.length} days / ${nights} nights`, 100, 183, { size: 18, serif: true, color: deep })
-  text(`${data.travellers} ${data.travellers === 1 ? 'guest' : 'guests'}${accommodationIncluded && data.roomsPerNight !== null ? ` / ${data.roomsPerNight} ${data.roomsPerNight === 1 ? 'room' : 'rooms'} per night` : ''}`, 101, 191, { size: 10, bold: true, color: deep, width: 89 })
-  text('Package price and inclusions are on the Know Your Package page.', 101, 198, { size: 8.5, width: 89, color: deep })
-  box(14, 197, 76, 19, deep, 1)
-  text(`${data.advancePercent}% ADVANCE`, 18, 205, { size: 13, bold: true, color: yellow })
-  text(`${100 - data.advancePercent}% AFTER THE TRIP`, 18, 212, { size: 10, bold: true, color: white })
   const category = tourPackages.find(trip => trip.id === data.tier)!.hotelStandard
   ;[[Object.keys(data.hotelTiers ?? {}).length ? 'DEFAULT HOTEL CATEGORY' : 'HOTEL CATEGORY', accommodationIncluded ? category : 'Accommodation not included'], ['MEAL PLAN', mealPlan], ['SELECTED VEHICLE', `${data.transport}${cabIncluded ? '' : ' (not included)'}`]].forEach(([label, value], i) => {
     const x = 14 + i * 62
-    rule(x, 220, 55)
-    text(label, x, 227, { size: 7.5, bold: true, color: muted })
-    text(value, x, 234, { size: 8.2, bold: true, color: forest, width: 56 })
+    rule(x, 213, 55)
+    text(label, x, 220, { size: 7.5, bold: true, color: muted })
+    text(value, x, 227, { size: 8.2, bold: true, color: forest, width: 56 })
   })
   box(14, 246, 182, 21, pale)
   const route = [data.arrivalLocation, ...data.days.map(day => day.destination)].filter((place, i, places) => i === 0 || place !== places[i - 1]).join(' - ')
@@ -713,12 +713,14 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       pdf.text('www.avelof.in', 105, 148.5, { align: 'center', angle: 32 })
       pdf.restoreGraphicsState()
     }
-    watermark(n === pageCount ? white : forest, n === pageCount ? 0.3 : 0.16)
-    for (const region of lightWatermarkRegions.get(n) ?? []) {
-      pdf.saveGraphicsState()
-      pdf.rect(region.x, region.y, region.width, region.height, null); pdf.clip(); pdf.discardPath()
-      watermark(white, 0.3)
-      pdf.restoreGraphicsState()
+    if (n < pageCount) {
+      watermark(forest, 0.16)
+      for (const region of lightWatermarkRegions.get(n) ?? []) {
+        pdf.saveGraphicsState()
+        pdf.rect(region.x, region.y, region.width, region.height, null); pdf.clip(); pdf.discardPath()
+        watermark(white, 0.3)
+        pdf.restoreGraphicsState()
+      }
     }
     if (n === paymentPageNumber) drawQr(upiUrl, 22, 88, 59)
     const color = n === pageCount ? white : muted

@@ -524,6 +524,38 @@ test('snowfall chain vehicles are optional at INR 3,000 and old labels are updat
   assert.equal(updated.packageItems.find(item => item.id === 'sonamarg-chain').label, 'Chain vehicles in Sonamarg during snowfall')
 })
 
+test('itinerary cover keeps long guest and package names inside their sections', async () => {
+  const { jsPDF } = await import('jspdf')
+  const operations = []
+  const event = ['initialized', function () {
+    const original = this.text
+    this.text = function (...args) {
+      if (this.getCurrentPageInfo().pageNumber === 1) operations.push({ args, size: this.getFontSize() })
+      return original.apply(this, args)
+    }
+  }]
+  const nativeFetch = globalThis.fetch
+  jsPDF.API.events.push(event)
+  globalThis.fetch = async path => new Response(await readFile(new URL(`../public${path}`, import.meta.url)))
+  try {
+    const draft = { ...fresh(), guestName: 'Alexandra Elizabeth Catherine Montgomery-Williams', title: 'A Beautifully Planned Kashmir Journey for Family and Friends' }
+    const pdf = await buildEditableItineraryPdf(draft, [])
+    const guest = operations.find(({ args }) => [].concat(args[0]).join(' ') === draft.guestName)
+    const title = operations.find(({ args }) => [].concat(args[0]).join(' ') === draft.title)
+    assert.ok(guest && title)
+    assert.ok(guest.args[2] <= 31 && [].concat(guest.args[0]).length === 1)
+    assert.ok(title.args[2] + ([].concat(title.args[0]).length - 1) * title.size * 0.45864 < 135)
+    const cover = pdf.internal.pages[1].join('\n')
+    for (const value of ['YOUR JOURNEY AT A GLANCE', 'Why choose AVELOF?', 'CLICK HERE TO CUSTOMIZE YOUR TRIP', '20% ADVANCE', '80% AFTER THE TRIP']) assert.ok(cover.includes(value), value)
+    const links = pdf.getPageInfo(1).pageContext.annotations.filter(annotation => annotation.type === 'link').map(annotation => annotation.options.url)
+    assert.ok(links.includes('https://www.avelof.in/#custom-trip'))
+    assert.ok(links.includes('tel:+919149418161'))
+  } finally {
+    jsPDF.API.events.splice(jsPDF.API.events.indexOf(event), 1)
+    globalThis.fetch = nativeFetch
+  }
+})
+
 test('PDF retains chain vehicles, auto-counted Gondola tickets, payment highlight and non-clickable photos', async () => {
   const nativeFetch = globalThis.fetch
   globalThis.fetch = async path => new Response(await readFile(new URL(`../public${path}`, import.meta.url)))
@@ -571,7 +603,7 @@ test('PDF retains chain vehicles, auto-counted Gondola tickets, payment highligh
     const gondolaPageUrls = pdf.getPageInfo(gondolaPageNumber).pageContext.annotations.filter(item => item.type === 'link').map(item => item.options.url)
     assert.ok(gondolaPageUrls.includes('https://etickets.jammukashmircablecar.com/Ticket/Login.aspx'))
     assert.ok(urls.includes('tel:+919149418161'))
-    for (const [index, page] of pages.entries()) assert.ok(page.includes('www.avelof.in'), `watermark appears on page ${index + 1}`)
+    for (const [index, page] of pages.entries()) assert.equal(page.includes('www.avelof.in'), index < pages.length - 1, `watermark visibility on page ${index + 1}`)
   } finally { globalThis.fetch = nativeFetch }
 })
 
