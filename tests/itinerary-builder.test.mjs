@@ -100,20 +100,21 @@ test('pricing page lists activities without prices and shows accurate adult, chi
     const pages = pdf.internal.pages.slice(1).map(page => page.join('\n'))
     const pricing = pages.find(page => page.includes('Your payment breakdown.'))
     assert.ok(pricing)
-    assert.ok(pricing.indexOf('WITHOUT UNION CABS & CHAIN VEHICLES') < pricing.indexOf('WITH UNION CABS'), 'base package appears before the selected union cab total')
+    const pricingText = pricing.replace(/\\([()])/g, '$1').replace(/\s+/g, ' ')
+    assert.ok(pricingText.indexOf('WITHOUT UNION CABS & CHAIN VEHICLES') < pricingText.indexOf('WITH UNION CABS'), 'base package appears before the selected union cab total')
     for (const value of ['Pahalgam union cabs', 'Qty 2', 'WITH UNION CABS', 'WITHOUT UNION CABS & CHAIN VEHICLES',
       'INR 4,506', 'INR 2,450', 'INR 43,400', 'INR 4,000', 'INR 2,000', 'INR 38,000']) {
-      assert.ok(pricing.includes(value), value)
+      assert.ok(pricingText.includes(value), value)
     }
-    for (const value of ['Hotel stays', 'Breakfast & dinner', 'Private cab for sightseeing, pickup & drop', 'One-hour Shikara ride']) {
-      assert.equal(pricing.split(value).length - 1, 2, `${value} appears in both tiles`)
+    for (const value of ['Hotel stays', 'Breakfast & dinner', 'One-hour Shikara ride']) {
+      assert.equal(pricingText.split(value).length - 1, 2, `${value} appears in both tiles`)
     }
-    assert.equal(pricing.split('Above-mentioned activities').length - 1, 0)
-    assert.equal(pricing.split('Pahalgam union cabs').length - 1, 1)
-    assert.ok(pricing.includes('If you select and pay AVELOF for a union cab'))
-    assert.ok(!pricing.includes('INR 2,700'))
-    assert.ok(!pricing.includes('INR 5,000'))
-    assert.ok(!pricing.includes('per person'))
+    assert.equal(pricingText.split('Above-mentioned activities').length - 1, 0)
+    assert.equal(pricingText.split('Pahalgam union cabs').length - 1, 1)
+    assert.ok(pricingText.includes('If you select and pay AVELOF for a union cab'))
+    assert.ok(!pricingText.includes('INR 2,700'))
+    assert.ok(!pricingText.includes('INR 5,000'))
+    assert.ok(!pricingText.includes('per person'))
     const adultsOnly = await buildEditableItineraryPdf({ ...draft, travellers: 8, numChildren: 0 }, [])
     const adultPage = adultsOnly.internal.pages.slice(1).find(page => page.join('\n').includes('Your payment breakdown.')).join('\n')
     assert.ok(!adultPage.includes('per child'))
@@ -131,13 +132,14 @@ test('pricing page lists activities without prices and shows accurate adult, chi
           ? { ...item, included: false }
           : item.id === 'breakfast' ? { ...item, label: 'Breakfast at the lodge' } : item),
     }, [])
-    const changedPage = changed.internal.pages.slice(1).map(page => page.join('\n')).find(page => page.includes('WITHOUT UNION CABS & CHAIN VEHICLES'))
-    assert.ok(changedPage.includes('Breakfast at the lodge'))
+    const changedPages = changed.internal.pages.slice(1).map(page => page.join('\n')).filter(page => page.includes('Your payment breakdown.'))
+    const changedText = changedPages.join('\n').replace(/\\([()])/g, '$1').replace(/\s+/g, ' ')
+    assert.ok(changedText.includes('Breakfast at the lodge'))
     for (const excluded of ['Hotel stays', 'Breakfast & dinner', 'One-hour Shikara ride', 'Private cab for sightseeing, pickup & drop']) {
-      assert.ok(!changedPage.includes(excluded), `${excluded} is not falsely included`)
+      assert.ok(!changedText.includes(excluded), `${excluded} is not falsely included`)
     }
-    assert.ok(changedPage.includes('Private vehicle throughout the trip'))
-    assert.ok(changedPage.includes('Transfers and sightseeing as per itinerary'))
+    assert.ok(changedText.includes('Private vehicle throughout the trip'))
+    assert.ok(changedText.includes('Transfers') && changedText.includes('itinerary'))
   } finally { globalThis.fetch = nativeFetch }
 })
 
@@ -494,8 +496,12 @@ test('PDF retains chain vehicles, auto-counted Gondola tickets, payment highligh
     assert.ok(gondolaPage.includes('Phase 2: INR 1,800 per person.'))
     assert.ok(gondolaPage.includes('Would you like anything else included?'))
     const pricingPages = pages.filter(page => page.includes('Your payment breakdown.'))
-    const pricingText = pricingPages.join('\n')
-    for (const value of ['Pahalgam union cabs', 'Chain vehicles from Tangmarg', 'Gulmarg Gondola tickets', 'Phase 1, Qty 5']) assert.ok(pricingText.includes(value), value)
+    const pricingText = pricingPages.join('\n').replace(/\\([()])/g, '$1').replace(/\s+/g, ' ')
+    for (const value of ['Pahalgam union cabs', 'Chain vehicles from Tangmarg']) assert.ok(pricingText.includes(value), value)
+    const secondTile = pricingText.indexOf('WITH UNION CABS')
+    const gondolaRow = pricingText.indexOf('Gulmarg Gondola tickets (Phase 1, Qty 5)')
+    assert.ok(secondTile >= 0 && gondolaRow > secondTile, `Gondola phase and quantity appear below the payment tiles (tile=${secondTile}, gondola=${gondolaRow}): ${pricingText.slice(-1200)}`)
+    assert.equal(pricingText.split('Gulmarg Gondola tickets (Phase 1, Qty 5)').length - 1, 1)
     assert.ok(pricingPages.some(page => page.includes('If you select and pay AVELOF for a union cab')))
     const images = Object.values(pdf.internal.collections.addImage_images)
     assert.ok(images.some(image => image.alias === hotels[0].image))

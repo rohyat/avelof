@@ -351,6 +351,8 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   const pricing = getPackagePricing(data)
   const { distribution } = pricing
   const activities = getActivityLabels(data)
+  const gondolaActivity = activities.find(activity => activity.startsWith('Gulmarg Gondola tickets'))
+  const tileActivities = activities.filter(activity => !activity.startsWith('Gulmarg Gondola tickets'))
   const selectedItems = data.packageItems.filter(item => item.included)
   const unionAndChainIds = new Set(['pahalgam-union', 'zojila-union', 'chain-vehicle', 'sonamarg-chain'])
   const baseDraft = { ...data, packageItems: data.packageItems.map(item => unionAndChainIds.has(item.id) ? { ...item, included: false } : item) }
@@ -381,9 +383,9 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   page('YOUR PACKAGE PRICE', 'Your payment breakdown.', 'The base price excludes union cabs and chain vehicles; selected extras are itemized in the second tile.')
   y = 70
   const serviceWidth = 58
-  const serviceFontSize = 7.5
-  const serviceHeight = (service: string) => Math.max(4.5, lines(service, serviceWidth, serviceFontSize).length * serviceFontSize * 0.45864 + 1)
-  const tileServices = (withActivities: boolean) => [...baseServices, ...(withActivities ? activities : baseActivities)]
+  const serviceFontSize = 8.5
+  const serviceHeight = (service: string) => Math.max(5, lines(service, serviceWidth, serviceFontSize, true).length * serviceFontSize * 0.45864 + 1.5)
+  const tileServices = (withActivities: boolean) => [...baseServices, ...(withActivities ? tileActivities : baseActivities.filter(activity => !activity.startsWith('Gulmarg Gondola tickets')))]
   const withExtrasHeading = [selectedUnionCab ? 'UNION CABS' : '', selectedChainVehicle ? 'CHAIN VEHICLES' : ''].filter(Boolean).join(' & ') || 'SELECTED ACTIVITIES'
   const refundNoteHeight = Math.max(9, lines(unionCabRefundNote, 162, 7.5, true).length * 7.5 * 0.45864 + 5)
   const tileServiceHeight = (withActivities: boolean) => tileServices(withActivities).reduce((height, service) => height + serviceHeight(service), 0)
@@ -392,9 +394,10 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     38,
     withActivities && selectedUnionCab
       ? refundNoteOffset(withActivities) + refundNoteHeight + 4
-      : 9 + tileServiceHeight(withActivities),
+      : Math.max(46, 9 + tileServiceHeight(withActivities)),
   )
-  const priceAreaHeight = 9 + (hasActivities ? tileHeight(true) + 4 : 0) + tileHeight(false) + 4
+    const gondolaRowHeight = gondolaActivity ? 18 : 0
+    const priceAreaHeight = 9 + (hasActivities ? tileHeight(true) + 4 : 0) + tileHeight(false) + gondolaRowHeight + 4
   if (y + priceAreaHeight > 260) {
     page('YOUR PACKAGE PRICE', 'Your payment breakdown.', 'Package prices with and without selected activities.')
     y = 70
@@ -434,7 +437,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     let serviceY = y + 9
     for (const service of tileServices(withActivities)) {
       check(62, serviceY - 2.5, false, yellow)
-      text(service, 67, serviceY, { size: serviceFontSize, color: white, width: serviceWidth })
+      text(service, 67, serviceY, { size: serviceFontSize, bold: true, color: white, width: serviceWidth })
       serviceY += serviceHeight(service)
     }
     if (withActivities && selectedUnionCab) {
@@ -446,6 +449,16 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   }
   priceTile(false)
   if (hasActivities) priceTile(true)
+  if (gondolaActivity) {
+    if (y + gondolaRowHeight > 260) {
+      page('YOUR PACKAGE PRICE', 'Your payment breakdown.', 'Gulmarg Gondola ticket details.')
+      y = 70
+    }
+    box(14, y, 182, 15, pale, 1)
+    check(19, y + 8, false, forest)
+    text(gondolaActivity, 26, y + 9.5, { size: 8.5, bold: true, color: forest, width: 164 })
+    y += gondolaRowHeight
+  }
   y += 3
   {
     page('A FEW SIMPLE ESSENTIALS', 'Before you travel.', 'Travel guidance and terms for your journey.')
