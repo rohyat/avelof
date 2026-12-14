@@ -8,7 +8,6 @@ import { itineraryDraftSchema } from './itineraryBuilderSchema.ts'
 import type { ItineraryDraft } from './itineraryBuilderSchema.ts'
 import type { Hotel } from '../types.ts'
 import { rentalCars, tourPackages } from '../data/catalog.ts'
-import { unionCabRefundNote } from '../data/unionCabs.ts'
 import { itineraryPaymentSchema, itineraryUpiUrl, loadItineraryPayment } from './itineraryPayment.ts'
 import type { ItineraryPayment } from './itineraryPayment.ts'
 import qrcode from 'qrcode-generator'
@@ -27,6 +26,7 @@ const paymentAppLogos = ['/images/phonepe.png', '/images/google-pay.png', '/imag
 const imageCache = new Map<string, Uint8Array>()
 const fontCache = new Map<string, string>()
 const gondolaAvailabilityUrl = 'https://etickets.jammukashmircablecar.com/Ticket/Login.aspx'
+const optionalTransportNote = 'AVELOF will refund or not collect the extra amount for union cabs or chain vehicles that are not used. Union cabs are optional. Chain vehicles in Sonamarg and Gulmarg are needed only during snowfall, depending on road conditions. Stay calm and book with AVELOF.'
 
 /** Builds the actual document used by both admin preview and download. */
 export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: Hotel[], signal?: AbortSignal, payment?: ItineraryPayment) {
@@ -37,6 +37,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   const cabIncluded = data.packageItems.some(item => item.id === 'private-cab' && item.included)
   const { jsPDF } = await import('jspdf')
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true })
+  const lightWatermarkRegions = new Map<number, { x: number; y: number; width: number; height: number }[]>([[1, [{ x: 0, y: 140, width: 210, height: 53 }]]])
   await Promise.all(['Regular', 'Bold'].map(async style => {
     const path = `/hind-Hind-${style}.ttf`
     let font = fontCache.get(path)
@@ -402,12 +403,22 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     y += 13
   }
   checklistHeadings()
+  const gondolaIncluded = data.packageItems.some(item => item.id === 'gondola' && item.included)
+  const inclusionClosing = 'Would you like anything else included? Let us know; we are happy to add it to your package.'
+  const gondolaNoteGap = gondolaIncluded ? 5 : 0
+  const gondolaNoteHeight = gondolaIncluded ? 38 : 0
+  const closingNoteHeight = Math.max(14, lines(inclusionClosing, 172, 8.5, true).length * 8.5 * 0.45864 + 7)
+  const reservedChecklistHeight = gondolaNoteGap + gondolaNoteHeight + closingNoteHeight + 4
+  let checklistFontSize = 9
+  const checklistRowHeight = (index: number) => Math.max(9, ...[inclusions[index], exclusions[index]].map(item => item ? lines(item, 68, checklistFontSize).length * checklistFontSize * 0.45864 + 5 : 0))
+  const checklistRows = Math.max(inclusions.length, exclusions.length)
+  while (checklistFontSize > 7.5 && 78 + Array.from({ length: checklistRows }, (_, index) => checklistRowHeight(index)).reduce((sum, height) => sum + height, 0) + reservedChecklistHeight > 260) checklistFontSize -= 0.5
   if (!inclusions.length) text('No listed services included.', 19, y + 7, { size: 9, width: 75, color: muted })
   if (!exclusions.length) text('No listed exclusions.', 112, y + 7, { size: 9, width: 75, color: muted })
-  for (let index = 0; index < Math.max(inclusions.length, exclusions.length); index++) {
+  for (let index = 0; index < checklistRows; index++) {
     const pair = [inclusions[index], exclusions[index]]
-    const height = Math.max(9, ...pair.map(item => item ? lines(item, 68, 9).length * 4.13 + 5 : 0))
-    if (y + height > 258) {
+    const height = checklistRowHeight(index)
+    if (y + height + reservedChecklistHeight > 260 && y > 78) {
       page('KNOW YOUR PACKAGE', 'Package checklist.', 'Your inclusions and exclusions, continued.')
       y = 65; checklistHeadings()
     }
@@ -418,15 +429,10 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       if (!item) return
       check(x + 4, y + 3, !!column)
       serviceIcon(item, x + 9, y + 2, column ? red : forest, 4.5)
-      text(item, x + 16, y + 6, { size: 9, width: 68, color: column ? red : forest })
+      text(item, x + 16, y + 6, { size: checklistFontSize, width: 68, color: column ? red : forest })
     })
     y += height
   }
-  const gondolaIncluded = data.packageItems.some(item => item.id === 'gondola' && item.included)
-  const inclusionClosing = 'Would you like anything else included? Let us know; we are happy to add it to your package.'
-  const gondolaNoteGap = gondolaIncluded ? 5 : 0
-  const gondolaNoteHeight = gondolaIncluded ? 38 : 0
-  const closingNoteHeight = Math.max(14, lines(inclusionClosing, 172, 8.5, true).length * 8.5 * 0.45864 + 7)
   if (y + gondolaNoteGap + gondolaNoteHeight + closingNoteHeight + 4 > 260) {
     page('KNOW YOUR PACKAGE', 'Package details.', 'Availability and customisation notes.')
     y = 65
@@ -478,23 +484,27 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   })
 
   const serviceWidth = 58
-  const serviceFontSize = 9
-  const serviceHeight = (service: string) => Math.max(5.5, lines(service, serviceWidth, serviceFontSize, true).length * serviceFontSize * 0.45864 + 3.5)
+  let serviceFontSize = 9
+  let serviceSpacing = 3.5
+  const serviceHeight = (service: string) => Math.max(5.5, lines(service, serviceWidth, serviceFontSize, true).length * serviceFontSize * 0.45864 + serviceSpacing)
   const tileServices = (withActivities: boolean) => [...baseServices, ...(withActivities ? tileActivities : baseActivities.filter(activity => !activity.startsWith('Gulmarg Gondola tickets')))]
   const withExtrasHeading = [selectedUnionCab ? 'UNION CABS' : '', selectedChainVehicle ? 'CHAIN VEHICLES' : ''].filter(Boolean).join(' & ') || 'SELECTED ACTIVITIES'
-  const refundNoteHeight = Math.max(9, lines(unionCabRefundNote, 162, 7.5, true).length * 7.5 * 0.45864 + 5)
+  const refundNoteHeight = Math.max(9, lines(optionalTransportNote, 162, 7.5, true).length * 7.5 * 0.45864 + 5)
   const tileServiceHeight = (withActivities: boolean) => tileServices(withActivities).reduce((height, service) => height + serviceHeight(service), 0)
   const serviceListOffset = 17
   const refundNoteOffset = (withActivities: boolean) => Math.max(36, serviceListOffset + tileServiceHeight(withActivities) + 3)
   const tileBaseHeight = (withActivities: boolean) => Math.max(
     38,
-    withActivities && selectedUnionCab
+    withActivities && (selectedUnionCab || selectedChainVehicle)
       ? refundNoteOffset(withActivities) + refundNoteHeight + 4
       : Math.max(46, serviceListOffset + tileServiceHeight(withActivities)),
   )
   const tileCount = hasActivities ? 2 : 1
   const gondolaRowHeight = gondolaActivity ? 28 : 0
-  const basePriceAreaHeight = 9 + (hasActivities ? tileBaseHeight(true) + 4 : 0) + tileBaseHeight(false) + gondolaRowHeight + 4
+  const priceAreaHeight = () => 9 + (hasActivities ? tileBaseHeight(true) + 4 : 0) + tileBaseHeight(false) + gondolaRowHeight + 4
+  while (serviceFontSize > 7 && priceAreaHeight() > 190) serviceFontSize -= 0.5
+  while (serviceSpacing > 1.5 && priceAreaHeight() > 190) serviceSpacing -= 0.5
+  const basePriceAreaHeight = priceAreaHeight()
   const tileBottomPadding = Math.max(0, Math.min(20, (260 - 70 - basePriceAreaHeight) / tileCount))
   const tileHeight = (withActivities: boolean) => tileBaseHeight(withActivities) + tileBottomPadding
   page('YOUR PACKAGE PRICE', 'Your payment breakdown.', 'The base price excludes union cabs and chain vehicles; selected extras are itemized in the second tile.')
@@ -511,6 +521,8 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       y = 70
     }
     box(14, y, 182, height, deep, 2)
+    const pageNumber = pdf.getNumberOfPages()
+    lightWatermarkRegions.set(pageNumber, [...(lightWatermarkRegions.get(pageNumber) ?? []), { x: 14, y, width: 182, height }])
     box(14, y, 182, 1.5, gold)
     text(withActivities ? `WITH ${withExtrasHeading}` : 'WITHOUT UNION CABS & CHAIN VEHICLES', 20, y + 7, { size: 7, bold: true, color: yellow, width: 102 })
     const price = (value: number, position: number, size: number) => {
@@ -538,10 +550,10 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       text(service, 67, serviceY, { size: serviceFontSize, bold: true, color: white, width: serviceWidth })
       serviceY += serviceHeight(service)
     }
-    if (withActivities && selectedUnionCab) {
+    if (withActivities && (selectedUnionCab || selectedChainVehicle)) {
       const noteY = y + refundNoteOffset(withActivities)
       box(20, noteY, 170, refundNoteHeight, yellow, 1)
-      text(unionCabRefundNote, 24, noteY + 5, { size: 7.5, bold: true, color: deep, width: 162 })
+      text(optionalTransportNote, 24, noteY + 5, { size: 7.5, bold: true, color: deep, width: 162 })
     }
     y += height + 4
   }
@@ -692,13 +704,20 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   const pageCount = pdf.getNumberOfPages()
   for (let n = 1; n <= pageCount; n++) {
     pdf.setPage(n)
-    if (n > 1 && n < pageCount) {
+    const watermark = (color: number[], opacity: number) => {
       pdf.saveGraphicsState()
-      pdf.setGState(pdf.GState({ opacity: 0.09 }))
-      pdf.setTextColor(forest[0], forest[1], forest[2])
+      pdf.setGState(pdf.GState({ opacity }))
+      pdf.setTextColor(color[0], color[1], color[2])
       pdf.setFont('helvetica', 'bold')
       pdf.setFontSize(46)
       pdf.text('www.avelof.in', 105, 148.5, { align: 'center', angle: 32 })
+      pdf.restoreGraphicsState()
+    }
+    watermark(n === pageCount ? white : forest, n === pageCount ? 0.3 : 0.16)
+    for (const region of lightWatermarkRegions.get(n) ?? []) {
+      pdf.saveGraphicsState()
+      pdf.rect(region.x, region.y, region.width, region.height, null); pdf.clip(); pdf.discardPath()
+      watermark(white, 0.3)
       pdf.restoreGraphicsState()
     }
     if (n === paymentPageNumber) drawQr(upiUrl, 22, 88, 59)

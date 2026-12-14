@@ -128,7 +128,8 @@ test('pricing page lists activities without prices and shows accurate adult, chi
     }
     assert.equal(pricingText.split('Above-mentioned activities').length - 1, 0)
     assert.equal(pricingText.split('Pahalgam union cabs').length - 1, 1)
-    assert.ok(pricingText.includes('If you select and pay AVELOF for a union cab'))
+    assert.ok(pricingText.includes('AVELOF will refund or not collect the extra amount'))
+    assert.ok(pricingText.includes('Stay calm and book with AVELOF.'))
     assert.ok(!pricingText.includes('₹ 2,700'))
     assert.ok(!pricingText.includes('₹ 5,000'))
     assert.ok(!pricingText.includes('INR'))
@@ -192,7 +193,7 @@ test('pricing tile services stay between individual prices and the total box', a
       assert.ok(texts.some(({ args }) => textLines(args[0]).some(line => line.startsWith('PACKAGE TOTAL')) && args[1] === 134 && Math.abs(args[2] - entry.args[2]) < 12))
     }
     assert.ok(texts.some(({ args }) => textLines(args[0]).some(line => line.includes('Pahalgam union cabs')) && args[1] === 67))
-    assert.ok(texts.some(({ args }) => textLines(args[0]).some(line => line.includes('will refund the amount you paid')) && args[1] === 24))
+    assert.ok(texts.some(({ args }) => textLines(args[0]).some(line => line.includes('will refund or not collect the extra amount')) && args[1] === 24))
     const serviceRows = texts.filter(({ args }) => args[1] === 67)
     for (let index = 1; index < serviceRows.length; index++) {
       const previous = serviceRows[index - 1]
@@ -543,12 +544,14 @@ test('PDF retains chain vehicles, auto-counted Gondola tickets, payment highligh
     assert.ok(pages[0].includes('20% ADVANCE') && pages[0].includes('80% AFTER THE TRIP'))
     const gondolaPage = pages.find(page => page.includes('GONDOLA AVAILABILITY'))
     assert.ok(gondolaPage)
+    assert.ok(gondolaPage.includes('Included.') && gondolaPage.includes('Not included.'), 'availability stays with the package checklist')
     assert.ok(gondolaPage.includes('Gulmarg Gondola tickets'))
     const gondolaText = textOnPage(pages.indexOf(gondolaPage) + 1)
     assert.ok(gondolaText.includes('Tickets are subject to availability.'))
     assert.ok(gondolaText.includes('Per person: Phase 1 only ₹ 800; Phase 1 + Phase 2 ₹ 1,800.'))
     assert.ok(gondolaPage.includes('Would you like anything else included?'))
     const pricingPages = pages.filter(page => page.includes('Your payment breakdown.'))
+    assert.equal(pricingPages.length, 1, 'prices and Gondola ticket details share one page')
     const pricingText = pricingPages.join('\n').replace(/\\([()])/g, '$1').replace(/\s+/g, ' ')
     for (const value of ['Pahalgam union cabs', 'Chain vehicles from Tangmarg']) assert.ok(pricingText.includes(value), value)
     const secondTile = pricingText.indexOf('WITH UNION CABS')
@@ -556,7 +559,7 @@ test('PDF retains chain vehicles, auto-counted Gondola tickets, payment highligh
     assert.ok(secondTile >= 0 && gondolaRow > secondTile, `Gondola phase and quantity appear below the payment tiles (tile=${secondTile}, gondola=${gondolaRow}): ${pricingText.slice(-1200)}`)
     assert.equal(pricingText.split('Gulmarg Gondola tickets (Phase 1, Qty 5)').length - 1, 1)
     assert.ok(pricingPages.some(page => textOnPage(pages.indexOf(page) + 1).includes('Per person: Phase 1 only ₹ 800; Phase 1 + Phase 2 ₹ 1,800. Subject to availability.')))
-    assert.ok(pricingPages.some(page => page.includes('If you select and pay AVELOF for a union cab')))
+    assert.ok(pricingPages.some(page => page.includes('AVELOF will refund or not collect the extra amount')))
     const images = Object.values(pdf.internal.collections.addImage_images)
     assert.ok(images.some(image => image.alias === hotels[0].image))
     assert.ok(images.some(image => image.alias === rentalCars[0].image))
@@ -568,6 +571,40 @@ test('PDF retains chain vehicles, auto-counted Gondola tickets, payment highligh
     const gondolaPageUrls = pdf.getPageInfo(gondolaPageNumber).pageContext.annotations.filter(item => item.type === 'link').map(item => item.options.url)
     assert.ok(gondolaPageUrls.includes('https://etickets.jammukashmircablecar.com/Ticket/Login.aspx'))
     assert.ok(urls.includes('tel:+919149418161'))
+    for (const [index, page] of pages.entries()) assert.ok(page.includes('www.avelof.in'), `watermark appears on page ${index + 1}`)
+  } finally { globalThis.fetch = nativeFetch }
+})
+
+test('Gondola and all selected local transport extras fit their respective PDF sections', async () => {
+  const nativeFetch = globalThis.fetch
+  globalThis.fetch = async path => new Response(await readFile(new URL(`../public${path}`, import.meta.url)))
+  try {
+    const draft = fresh()
+    draft.packageItems = draft.packageItems.map(item => ['pahalgam-union', 'zojila-union', 'chain-vehicle', 'sonamarg-chain', 'gondola'].includes(item.id)
+      ? { ...item, included: true, childOptions: item.childOptions?.map(option => ({ ...option, selected: option.id === 'gondola-phase2' })) }
+      : item)
+    const { pdf, textOnPage } = await capturePdfText(draft, [])
+    const pages = pdf.internal.pages.slice(1).map(page => page.join('\n'))
+    const checklist = pages.find(page => page.includes('GONDOLA AVAILABILITY'))
+    assert.ok(checklist?.includes('Included.') && checklist.includes('Not included.'))
+    const pricingPages = pages.filter(page => page.includes('Your payment breakdown.'))
+    assert.equal(pricingPages.length, 1)
+    const pricing = textOnPage(pages.indexOf(pricingPages[0]) + 1)
+    assert.ok(pricing.includes('Gulmarg Gondola tickets (Phase 1 & 2, Qty 2)'))
+    assert.ok(pricing.includes('Per person: Phase 1 only'))
+  } finally { globalThis.fetch = nativeFetch }
+})
+
+test('chain vehicles alone show the optional transport refund note', async () => {
+  const nativeFetch = globalThis.fetch
+  globalThis.fetch = async path => new Response(await readFile(new URL(`../public${path}`, import.meta.url)))
+  try {
+    const draft = fresh()
+    draft.packageItems = draft.packageItems.map(item => item.id === 'sonamarg-chain' ? { ...item, included: true } : item)
+    const { pdf, textOnPage } = await capturePdfText(draft, [])
+    const pricePage = pdf.internal.pages.findIndex(page => page?.join('\n').includes('Your payment breakdown.'))
+    const priceText = textOnPage(pricePage)
+    for (const phrase of ['AVELOF will refund or not collect the extra amount', 'Union cabs are optional.', 'Sonamarg and Gulmarg', 'during snowfall', 'Stay calm and book with AVELOF.']) assert.ok(priceText.includes(phrase), phrase)
   } finally { globalThis.fetch = nativeFetch }
 })
 
