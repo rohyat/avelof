@@ -41,7 +41,7 @@ test('homepage shortcuts follow the requested order and offer a full-width direc
     await page.goto(origin)
     const nav = page.getByRole('navigation', { name: 'Explore AVELOF' })
     assert.deepEqual(await nav.getByRole('link').allTextContents(), ['Plan in 30 Seconds', 'Plan a trip', 'Packages', 'Hotels', 'Cabs', 'Places'])
-    assert.equal(await nav.getByRole('link', { name: 'Plan in 30 Seconds', exact: true }).getAttribute('href'), '/kashmir-trip-enquiry')
+    assert.equal(await nav.getByRole('link', { name: 'Plan in 30 Seconds', exact: true }).getAttribute('href'), '/kashmir-trip-planner')
     const more = page.getByRole('button', { name: 'View more', exact: true })
     assert.equal(await more.getAttribute('aria-expanded'), 'false')
     assert.equal(await nav.getByRole('link', { name: 'Drivers', exact: true }).count(), 0)
@@ -109,18 +109,20 @@ test('Plan in 30 Seconds opens the trip enquiry', async () => {
   try {
     await page.goto(origin)
     await page.getByRole('navigation', { name: 'Explore AVELOF' }).getByRole('link', { name: 'Plan in 30 Seconds', exact: true }).click()
-    await page.waitForURL(`${origin}/kashmir-trip-enquiry`)
+    await page.waitForURL(`${origin}/kashmir-trip-planner`)
     await page.getByRole('heading', { name: 'Dates', exact: true }).waitFor()
   } finally { await browser.close() }
 })
 
-test('the previous trip enquiry URL redirects to the new address', async () => {
+test('previous trip enquiry URLs redirect to the planner', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   const page = await browser.newPage()
   try {
-    await page.goto(`${origin}/trip-enquiry`)
-    await page.waitForURL(`${origin}/kashmir-trip-enquiry`)
-    await page.getByRole('heading', { name: /Select your\s*travel date\./ }).waitFor()
+    for (const path of ['/trip-enquiry', '/kashmir-trip-enquiry']) {
+      await page.goto(`${origin}${path}`)
+      await page.waitForURL(`${origin}/kashmir-trip-planner`)
+      await page.getByRole('heading', { name: 'Dates', exact: true }).waitFor()
+    }
   } finally { await browser.close() }
 })
 

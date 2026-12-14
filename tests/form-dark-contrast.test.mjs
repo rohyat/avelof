@@ -32,7 +32,7 @@ test('trip enquiry remains readable in dark mode across choices and errors', asy
   try {
     await page.addInitScript(() => localStorage.setItem('avelof:theme', 'dark'))
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.goto(`${origin}/kashmir-trip-enquiry`)
+    await page.goto(`${origin}/kashmir-trip-planner`)
     await page.getByRole('heading', { name: 'Select your travel date.' }).waitFor()
     await page.getByRole('link', { name: 'Send your requirements on WhatsApp' }).click()
     await assertContrast(page, ['.wa-trip h1', '.wa-trip-intro', '.wa-trip-error', '.wa-trip-month', '.wa-trip-traveller-row strong', '.wa-trip-traveller-row span', '.wa-trip-counter output', '.wa-trip-child-note', '.wa-trip-place-card-name', '.wa-trip-place-card-status', '.wa-trip-stay-body strong', '.wa-trip-stay-body > span:not(.wa-trip-features)', '.wa-trip-stars', '.wa-trip-badge', '.wa-trip-features span', '.wa-trip-caption', '.wa-trip-caption summary', '.wa-trip-footer'])

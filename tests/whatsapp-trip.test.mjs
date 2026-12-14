@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { chromium, webkit } from 'playwright'
 
 const origin = process.env.AVELOF_TRIP_TEST_URL || 'http://127.0.0.1:8793'
-const url = `${origin}/kashmir-trip-enquiry`
+const url = `${origin}/kashmir-trip-planner`
 const place = (page, name) => page.locator('.wa-trip-place-card').filter({ has: page.locator('.wa-trip-place-card-name', { hasText: new RegExp(`^${name}$`) }) })
 const message = async (page) => new URL(await page.getByRole('link', { name: 'Send your requirements on WhatsApp' }).getAttribute('href')).searchParams.get('text')
 
@@ -71,7 +71,7 @@ test('Plan in 30 Seconds opens the date section at the top after home navigation
     await page.getByRole('heading', { name: 'Dates', exact: true }).waitFor()
     assert.equal(await page.getByRole('link', { name: 'Send your requirements on WhatsApp' }).locator('svg[viewBox="0 0 16 16"]').count(), 1)
     await page.waitForFunction(() => window.scrollY === 0)
-    assert.equal(new URL(page.url()).pathname, '/kashmir-trip-enquiry')
+    assert.equal(new URL(page.url()).pathname, '/kashmir-trip-planner')
   } finally { await browser.close() }
 })
 

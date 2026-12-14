@@ -11,7 +11,7 @@ npm run dev
 
 Create a production build with `npm run build`. Run the configured linter with `npm run lint`.
 
-The shareable `/kashmir-trip-enquiry` page is a separate, mobile-first Kashmir preference
+The shareable `/kashmir-trip-planner` page is a separate, mobile-first Kashmir preference
 form for WhatsApp and Instagram messages. On one scrollable page, guests select places
 from visual cards, choose one stay style for the trip, and request vehicles and eligible
 local union cabs. Guests choose one of the current and next five months, or enter exact
@@ -26,9 +26,8 @@ Dates, traveller counts and a Budget-friendly, Premium or Luxury stay preference
 are required. Two adults are preselected and can be adjusted. Places, vehicles and
 local cabs are optional; Srinagar can be deselected. The send link remains clickable
 and directs guests to any missing required answer before opening WhatsApp.
-The previous `/trip-enquiry` path redirects to the new path. The intended public
-address is `https://web.avelof.in/kashmir-trip-enquiry`; the hostname must be
-connected to the Cloudflare Pages project and DNS before it can work.
+The previous `/trip-enquiry` and `/kashmir-trip-enquiry` paths redirect to the new path.
+The public address is `https://www.avelof.in/kashmir-trip-planner`.
 The final link opens a prefilled WhatsApp message to the number in `src/config.ts`;
 the guest must review and send it themselves. It contains the selected requirements,
 without a separate review or notes section, and does not confirm receipt or a booking.
