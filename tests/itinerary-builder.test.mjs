@@ -546,10 +546,16 @@ test('itinerary cover keeps long guest and package names inside their sections',
     assert.ok(guest.args[2] <= 31 && [].concat(guest.args[0]).length === 1)
     assert.ok(title.args[2] + ([].concat(title.args[0]).length - 1) * title.size * 0.45864 < 135)
     const cover = pdf.internal.pages[1].join('\n')
-    for (const value of ['YOUR JOURNEY AT A GLANCE', 'Why choose AVELOF?', 'CLICK HERE TO CUSTOMIZE YOUR TRIP', '20% ADVANCE', '80% AFTER THE TRIP']) assert.ok(cover.includes(value), value)
+    for (const value of ['YOUR JOURNEY AT A GLANCE', 'Why choose AVELOF?', 'CLICK HERE TO CUSTOMIZE YOUR TRIP', '20% ADVANCE', '80% AFTER THE TRIP', 'START: Srinagar', 'Srinagar : END', '->']) assert.ok(cover.includes(value), value)
+    assert.ok(!cover.includes('www.avelof.in'), 'cover has no watermark')
     const links = pdf.getPageInfo(1).pageContext.annotations.filter(annotation => annotation.type === 'link').map(annotation => annotation.options.url)
     assert.ok(links.includes('https://www.avelof.in/#custom-trip'))
     assert.ok(links.includes('tel:+919149418161'))
+    let routeDraft = changeArrivalPlan(resizeItinerary(fresh(), 4), 'Jammu', 'Srinagar')
+    routeDraft = updateDayPlan(routeDraft, 1, { destination: 'Sonamarg', overnight: 'Srinagar' })
+    const routePdf = await buildEditableItineraryPdf(routeDraft, [])
+    const routeCover = routePdf.internal.pages[1].join('\n')
+    assert.ok(routeCover.includes('START: Jammu  ->  Srinagar  ->  Sonamarg  ->  Srinagar : END'))
   } finally {
     jsPDF.API.events.splice(jsPDF.API.events.indexOf(event), 1)
     globalThis.fetch = nativeFetch
@@ -603,7 +609,7 @@ test('PDF retains chain vehicles, auto-counted Gondola tickets, payment highligh
     const gondolaPageUrls = pdf.getPageInfo(gondolaPageNumber).pageContext.annotations.filter(item => item.type === 'link').map(item => item.options.url)
     assert.ok(gondolaPageUrls.includes('https://etickets.jammukashmircablecar.com/Ticket/Login.aspx'))
     assert.ok(urls.includes('tel:+919149418161'))
-    for (const [index, page] of pages.entries()) assert.equal(page.includes('www.avelof.in'), index < pages.length - 1, `watermark visibility on page ${index + 1}`)
+    for (const [index, page] of pages.entries()) assert.equal(page.includes('www.avelof.in'), index > 0 && index < pages.length - 1, `watermark visibility on page ${index + 1}`)
   } finally { globalThis.fetch = nativeFetch }
 })
 

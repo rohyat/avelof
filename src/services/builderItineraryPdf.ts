@@ -37,7 +37,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   const cabIncluded = data.packageItems.some(item => item.id === 'private-cab' && item.included)
   const { jsPDF } = await import('jspdf')
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true })
-  const lightWatermarkRegions = new Map<number, { x: number; y: number; width: number; height: number }[]>([[1, [{ x: 0, y: 35, width: 210, height: 64 }]]])
+  const lightWatermarkRegions = new Map<number, { x: number; y: number; width: number; height: number }[]>()
   await Promise.all(['Regular', 'Bold'].map(async style => {
     const path = `/hind-Hind-${style}.ttf`
     let font = fontCache.get(path)
@@ -140,7 +140,21 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     pdf.saveGraphicsState()
     pdf.setDrawColor(color[0], color[1], color[2])
     pdf.setLineWidth(0.4)
-    if (kind.includes('gondola')) {
+    if (kind.includes('support')) {
+      pdf.ellipse(px(2.5), py(2.4), 2 * scale, 2 * scale)
+      pdf.line(px(0.5), py(2.3), px(0.5), py(4))
+      pdf.line(px(4.5), py(2.3), px(4.5), py(4))
+      pdf.line(px(4.5), py(4), px(3.2), py(4.7))
+    } else if (kind.includes('safety')) {
+      pdf.lines([[2, 0.8], [-0.3, 2.4], [-1.7, 1.2], [-1.7, -1.2], [-0.3, -2.4], [2, -0.8]], px(0.5), py(1), [scale, scale], 'S', true)
+      pdf.line(px(1.5), py(2.5), px(2.2), py(3.2))
+      pdf.line(px(2.2), py(3.2), px(3.5), py(1.8))
+    } else if (kind.includes('package')) {
+      pdf.roundedRect(px(0.5), py(1.3), 4 * scale, 3.4 * scale, 0.3 * scale, 0.3 * scale)
+      pdf.line(px(1.7), py(1.3), px(1.7), py(0.4))
+      pdf.line(px(1.7), py(0.4), px(3.3), py(0.4))
+      pdf.line(px(3.3), py(0.4), px(3.3), py(1.3))
+    } else if (kind.includes('gondola')) {
       pdf.line(px(0), py(0.7), px(5), py(0.7))
       pdf.line(px(2.5), py(0.7), px(2.5), py(1.7))
       pdf.roundedRect(px(1), py(1.7), 3 * scale, 2.2 * scale, 0.3 * scale, 0.3 * scale)
@@ -263,7 +277,8 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   image(data.days[0].image, 0, 35, 210, 64)
   box(14, 41, 28, 8, deep, 1)
   text(data.tier.toUpperCase(), 18, 46.5, { size: 8, bold: true, color: yellow })
-  text('YOUR KASHMIR EXPERIENCE', 14, 106, { size: 7.5, bold: true, color: gold })
+  serviceIcon('package', 14, 102, gold, 4.5)
+  text('YOUR KASHMIR EXPERIENCE', 21, 106, { size: 7.5, bold: true, color: gold })
   let coverTitleSize = 19
   while (coverTitleSize > 8 && lines(data.title, 92, coverTitleSize, false, true).length * coverTitleSize * 0.45864 > 22) coverTitleSize -= 0.5
   if (lines(data.title, 92, coverTitleSize, false, true).length * coverTitleSize * 0.45864 > 22) throw new Error('Shorten the package title so it fits the cover.')
@@ -271,8 +286,10 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   text('YOUR JOURNEY AT A GLANCE', 117, 106, { size: 7.5, bold: true, color: gold })
   text(`${data.days.length} days / ${nights} ${nights === 1 ? 'night' : 'nights'}`, 117, 114, { size: 16, serif: true, color: forest })
   text(`${data.travellers} ${data.travellers === 1 ? 'guest' : 'guests'}${accommodationIncluded && data.roomsPerNight !== null ? ` / ${data.roomsPerNight} ${data.roomsPerNight === 1 ? 'room' : 'rooms'} per night` : ''}`, 117, 121, { size: 9, bold: true, color: deep, width: 79 })
-  text(`${data.advancePercent}% ADVANCE`, 117, 128, { size: 9, bold: true, color: forest })
-  text(`${100 - data.advancePercent}% AFTER THE TRIP`, 157, 128, { size: 8, bold: true, color: forest })
+  serviceIcon('payment', 117, 124, forest, 4)
+  text(`${data.advancePercent}% ADVANCE`, 123, 128, { size: 8.5, bold: true, color: forest })
+  serviceIcon('payment', 155, 124, forest, 4)
+  text(`${100 - data.advancePercent}% AFTER THE TRIP`, 161, 128, { size: 7.5, bold: true, color: forest })
   text('Package price and inclusions are on the Know Your Package page.', 14, 135, { size: 8, width: 182, color: muted })
   box(14, 140, 182, 23, pale, 1)
   box(14, 140, 1.5, 23, gold)
@@ -284,29 +301,32 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   text(itineraryContact.name, 143, 148, { size: 8, bold: true, color: forest })
   text('Why choose AVELOF?', 14, 172, { size: 14, serif: true, color: forest })
   const promises = [
-    ['No hidden charges', 'Clear inclusions, with no hidden charges'],
-    ['24/7 support', 'Always with you'],
-    ['Your safety first', 'Your safety and care, our priority'],
-    [`${data.advancePercent}% advance`, `${100 - data.advancePercent}% after the trip.`],
+    ['No hidden charges', 'Clear inclusions, with no hidden charges', 'payment'],
+    ['24/7 support', 'Always with you', 'support'],
+    ['Your safety first', 'Your safety and care, our priority', 'safety'],
+    [`${data.advancePercent}% advance`, `${100 - data.advancePercent}% after the trip.`, 'payment'],
   ]
-  promises.forEach(([heading, detail], i) => {
+  promises.forEach(([heading, detail, icon], i) => {
     const x = 14 + i % 2 * 93; const y = 176 + Math.floor(i / 2) * 16
     box(x, y, 89, 14, white, 1); box(x, y, 1.2, 14, gold)
-    text(`0${i + 1}`, x + 4, y + 5.5, { size: 7, bold: true, color: gold })
+    serviceIcon(icon, x + 4, y + 4.5, gold, 5)
     text(heading, x + 12, y + 6, { size: 9.5, bold: true, color: forest })
     text(detail, x + 12, y + 11, { size: 7.5, width: 72 })
   })
   const category = tourPackages.find(trip => trip.id === data.tier)!.hotelStandard
-  ;[[Object.keys(data.hotelTiers ?? {}).length ? 'DEFAULT HOTEL CATEGORY' : 'HOTEL CATEGORY', accommodationIncluded ? category : 'Accommodation not included'], ['MEAL PLAN', mealPlan], ['SELECTED VEHICLE', `${data.transport}${cabIncluded ? '' : ' (not included)'}`]].forEach(([label, value], i) => {
+  ;[[Object.keys(data.hotelTiers ?? {}).length ? 'DEFAULT HOTEL CATEGORY' : 'HOTEL CATEGORY', accommodationIncluded ? category : 'Accommodation not included', 'hotel'], ['MEAL PLAN', mealPlan, 'meal'], ['SELECTED VEHICLE', `${data.transport}${cabIncluded ? '' : ' (not included)'}`, 'vehicle']].forEach(([label, value, icon], i) => {
     const x = 14 + i * 62
     rule(x, 213, 55)
-    text(label, x, 220, { size: 7.5, bold: true, color: muted })
+    serviceIcon(icon, x, 216, gold, 4.5)
+    text(label, x + 6.5, 220, { size: 7, bold: true, color: muted })
     text(value, x, 227, { size: 8.2, bold: true, color: forest, width: 56 })
   })
-  box(14, 246, 182, 21, pale)
-  const route = [data.arrivalLocation, ...data.days.map(day => day.destination)].filter((place, i, places) => i === 0 || place !== places[i - 1]).join(' - ')
+  box(14, 241, 182, 26, pale)
+  const routeStops = [data.arrivalLocation, ...data.days.map(day => day.destination)].filter((place, i, places) => i === 0 || place !== places[i - 1])
+  const route = `START: ${(routeStops.length === 1 ? [...routeStops, routeStops[0]] : routeStops).join('  ->  ')} : END`
   const routeRows = lines(route, 171, 8.5, true)
-  text(routeRows.length <= 2 ? route : `${data.arrivalLocation} - ${data.days.length} days of discovery - ${data.days.at(-1)!.destination}`, 20, 253, { size: 8.5, bold: true, width: 171, color: forest })
+  text('YOUR ROUTE', 20, 246, { size: 6.5, bold: true, color: gold })
+  text(routeRows.length <= 2 ? route : `START: ${data.arrivalLocation} -> ${data.days.length} days of discovery -> ${data.days.at(-1)!.destination} : END`, 20, 253, { size: 8.5, bold: true, width: 171, color: forest })
   text(`${nights} overnight ${nights === 1 ? 'stay' : 'stays'} / ${stays.length} overnight destinations`, 20, 264, { size: 8.5, color: muted })
 
   let y = 0
@@ -713,7 +733,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       pdf.text('www.avelof.in', 105, 148.5, { align: 'center', angle: 32 })
       pdf.restoreGraphicsState()
     }
-    if (n < pageCount) {
+    if (n > 1 && n < pageCount) {
       watermark(forest, 0.16)
       for (const region of lightWatermarkRegions.get(n) ?? []) {
         pdf.saveGraphicsState()
