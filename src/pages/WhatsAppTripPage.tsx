@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
-import { ArrowRight, BedDouble, CalendarDays, CarFront, Check, CircleHelp, Crown, MapPin, Minus, MoonStar, PersonStanding, PiggyBank, PlaneLanding, PlaneTakeoff, Plus, Sparkles, UserRound, Users } from 'lucide-react'
+import { BedDouble, CalendarDays, CarFront, Check, CircleHelp, Crown, MapPin, Minus, MoonStar, PersonStanding, PiggyBank, PlaneLanding, PlaneTakeoff, Plus, Sparkles, UserRound, Users } from 'lucide-react'
 import SiteHeader from '../components/SiteHeader'
+import WhatsAppIcon from '../components/WhatsAppIcon'
 import { destinationOptions } from '../data/destinationOptions'
 import { tripDurationOptionsForPlaces, tripPlacePhotoOverrides, tripStayStyles, tripTransferCities, tripVehiclePhotoOverrides, whatsappCabOptions, whatsappVehiclesForTravellers } from '../data/whatsappTrip'
 import { formatTripMonth, whatsAppTripUrl, type WhatsAppTrip } from '../services/whatsappTrip'
@@ -227,7 +228,7 @@ export default function WhatsAppTripPage() {
         </section>}
 
         <div id="trip-send">
-          <a className="wa-trip-next wa-trip-whatsapp" href={validTrip ? whatsAppTripUrl(trip) : '#trip-send'} target={validTrip ? '_blank' : undefined} rel="noopener noreferrer" onClick={validateSend}>Send your requirements on WhatsApp <ArrowRight size={19} /></a>
+          <a className="wa-trip-next wa-trip-whatsapp" href={validTrip ? whatsAppTripUrl(trip) : '#trip-send'} target={validTrip ? '_blank' : undefined} rel="noopener noreferrer" onClick={validateSend}><WhatsAppIcon size={19} /> Send your requirements on WhatsApp</a>
         </div>
       </div>
       <footer className="wa-trip-footer">

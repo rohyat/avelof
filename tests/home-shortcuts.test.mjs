@@ -40,13 +40,13 @@ test('homepage shortcuts follow the requested order and offer a full-width direc
   try {
     await page.goto(origin)
     const nav = page.getByRole('navigation', { name: 'Explore AVELOF' })
-    assert.deepEqual(await nav.getByRole('link').allTextContents(), ['Plan via WhatsApp', 'Plan a trip', 'Packages', 'Hotels', 'Cabs', 'Places'])
-    assert.equal(await nav.getByRole('link', { name: 'Plan via WhatsApp', exact: true }).getAttribute('href'), '/kashmir-trip-enquiry')
+    assert.deepEqual(await nav.getByRole('link').allTextContents(), ['Plan in 30 Seconds', 'Plan a trip', 'Packages', 'Hotels', 'Cabs', 'Places'])
+    assert.equal(await nav.getByRole('link', { name: 'Plan in 30 Seconds', exact: true }).getAttribute('href'), '/kashmir-trip-enquiry')
     const more = page.getByRole('button', { name: 'View more', exact: true })
     assert.equal(await more.getAttribute('aria-expanded'), 'false')
     assert.equal(await nav.getByRole('link', { name: 'Drivers', exact: true }).count(), 0)
     await more.click()
-    assert.deepEqual(await nav.getByRole('link').allTextContents(), ['Plan via WhatsApp', 'Plan a trip', 'Packages', 'Hotels', 'Cabs', 'Places', 'Local Trips', 'Drivers', 'Activities', 'Food & Shopping', 'Bookings', 'Handicrafts'])
+    assert.deepEqual(await nav.getByRole('link').allTextContents(), ['Plan in 30 Seconds', 'Plan a trip', 'Packages', 'Hotels', 'Cabs', 'Places', 'Local Trips', 'Drivers', 'Activities', 'Food & Shopping', 'Bookings', 'Handicrafts'])
     assert.equal(await nav.locator('.home-shortcut-link .home-shortcut-icon').count(), 12)
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 })
@@ -102,15 +102,15 @@ test('homepage shortcuts follow the requested order and offer a full-width direc
   } finally { await browser.close() }
 })
 
-test('Plan via WhatsApp opens the trip enquiry', async () => {
+test('Plan in 30 Seconds opens the trip enquiry', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   const page = await browser.newPage()
   await page.route('**/api/pricing', (route) => route.fulfill({ json: { discountPercent: 23, version: 1 } }))
   try {
     await page.goto(origin)
-    await page.getByRole('navigation', { name: 'Explore AVELOF' }).getByRole('link', { name: 'Plan via WhatsApp', exact: true }).click()
+    await page.getByRole('navigation', { name: 'Explore AVELOF' }).getByRole('link', { name: 'Plan in 30 Seconds', exact: true }).click()
     await page.waitForURL(`${origin}/kashmir-trip-enquiry`)
-    await page.getByRole('heading', { name: /Select your\s*travel date\./ }).waitFor()
+    await page.getByRole('heading', { name: 'Dates', exact: true }).waitFor()
   } finally { await browser.close() }
 })
 

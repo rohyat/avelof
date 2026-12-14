@@ -56,17 +56,20 @@ test('mobile date choices leave the adult controls visible on first load', async
   } finally { await browser.close() }
 })
 
-test('Plan via WhatsApp opens the date section at the top after home navigation', async () => {
+test('Plan in 30 Seconds opens the date section at the top after home navigation', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
   try {
     await page.goto(origin)
-    const planLink = page.locator('.home-shortcut-link').filter({ hasText: 'Plan via WhatsApp' })
+    const planLink = page.locator('.home-shortcut-link').filter({ hasText: 'Plan in 30 Seconds' })
     await planLink.waitFor()
+    assert.equal(await planLink.locator('svg.lucide-timer').count(), 1)
+    assert.equal(await planLink.locator('.quick-plan-timer span').textContent(), '30')
     await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }))
     assert.ok(await page.evaluate(() => window.scrollY > 0))
     await planLink.click()
     await page.getByRole('heading', { name: 'Dates', exact: true }).waitFor()
+    assert.equal(await page.getByRole('link', { name: 'Send your requirements on WhatsApp' }).locator('svg[viewBox="0 0 16 16"]').count(), 1)
     await page.waitForFunction(() => window.scrollY === 0)
     assert.equal(new URL(page.url()).pathname, '/kashmir-trip-enquiry')
   } finally { await browser.close() }

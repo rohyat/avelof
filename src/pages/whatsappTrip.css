@@ -141,6 +141,7 @@
 .wa-trip-back { padding: 0 17px; display: flex; align-items: center; gap: 6px; font-weight: 700 !important; }
 .wa-trip-next { display: flex; align-items: center; justify-content: center; gap: 12px; margin-left: auto; min-height: 52px; padding: 0 24px; border: 0; border-radius: 12px; background: #294f39; color: #fff !important; font-weight: 700 !important; text-decoration: none; }
 .wa-trip-whatsapp { margin: 22px 0 0; }
+.wa-trip-whatsapp svg { flex: 0 0 auto; }
 #trip-send { scroll-margin-top: 98px; }
 .wa-trip-footer { text-align: center; padding: 55px 0 30px; color: #9aa69a; font-size: 11px; }
 .wa-trip-footer span { margin: 0 5px; }
