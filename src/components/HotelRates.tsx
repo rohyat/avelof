@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Check, X } from 'lucide-react'
 import type { Hotel } from '../types'
-import { hotelExtraBedPrice, hotelExtraBedTotal, hotelMealPrices, hotelNightlyPrice, selectedHotelRoom } from '../services/hotelService'
-import { hotelRoomOccupancy, hotelRoomRateBasis, minimumHotelRooms } from '../data/hotelRegistration'
+import { hotelExtraBedPrice, hotelExtraBedTotal, hotelMealPrices, hotelNightlyPrice, hotelRoomPriceOnRequest, selectedHotelRoom } from '../services/hotelService'
+import { hotelRoomOccupancy, hotelRoomRateBasis, minimumHotelRooms, roomDetailsOnRequest } from '../data/hotelRegistration'
 import NumberStepper from './NumberStepper'
 import RegularPrice from './RegularPrice'
 import { hotelPackagePriceInclusions } from '../services/pricing'
@@ -19,10 +19,12 @@ export default function HotelRates({ hotel, meals, roomType, date, showRooms = f
   const extraBedPrice = hotelExtraBedPrice(hotel)
   const extraBed = extraBedPrice > 0 && (meals ? Boolean(meals.extraBed) : localExtraBed)
   const { breakfast: breakfastPrice, dinner: dinnerPrice } = hotelMealPrices(hotel, selectedRoom?.roomType)
+  const priceOnRequest = hotelRoomPriceOnRequest(hotel, selectedRoom?.roomType)
+  const mealOptionsOnRequest = priceOnRequest && breakfastPrice === 0 && dinnerPrice === 0
   const rateBasis = hotel.registeredHotelId || selectedRoom ? hotelRoomRateBasis(selectedRoom?.roomType) : hotel.rateBasis ?? 'per night'
-  const price = hotelNightlyPrice(hotel, breakfast, dinner, selectedRoom?.roomType, date, extraBed)
+  const price = priceOnRequest ? undefined : hotelNightlyPrice(hotel, breakfast, dinner, selectedRoom?.roomType, date, extraBed)
   const originalPrice = selectedRoom?.originalPrice ?? hotel.originalPrice
-  const regularPrice = <RegularPrice price={hotelRoomPriceForDate(selectedRoom?.price ?? hotel.roomOnlyPrice ?? hotel.price, date)} originalPrice={originalPrice === undefined ? undefined : hotelRoomPriceForDate(originalPrice, date)} discountPercent={hotel.discountPercent} />
+  const regularPrice = !priceOnRequest && <RegularPrice price={hotelRoomPriceForDate(selectedRoom?.price ?? hotel.roomOnlyPrice ?? hotel.price, date)} originalPrice={originalPrice === undefined ? undefined : hotelRoomPriceForDate(originalPrice, date)} discountPercent={hotel.discountPercent} />
   const seasonalNote = showSeasonNotice && <small className="hotel-season-note">{date ? `Night of ${date}. ` : ''}{compact ? 'Rooms +10% from 6 Dec 2026. Meals unchanged.' : hotelSeasonNotice}</small>
   const acStatus = <span className="hotel-ac-status" role="img" aria-label={`Hot & cold AC ${hotel.hotColdAc ? 'available' : 'not available'}`}>
     {hotel.hotColdAc ? <Check size={15} aria-hidden="true" /> : <X size={15} aria-hidden="true" />}
@@ -32,7 +34,7 @@ export default function HotelRates({ hotel, meals, roomType, date, showRooms = f
   const roomQuantity = rooms === undefined ? minimum : Number(rooms)
   const mealPeople = hotelRoomOccupancy(selectedRoom?.roomType)
   const validRooms = Number.isInteger(roomQuantity) && roomQuantity >= minimum && roomQuantity <= 100
-  const roomControls = onRoomsChange && <><NumberStepper label="Number of rooms" name="roomCount" min={minimum} max={100} value={rooms ?? minimum} onChange={onRoomsChange} /><small>Availability on confirmation.</small>{validRooms && <strong className="hotel-rooms-total">Rooms total: ₹{(Math.round(price * roomQuantity * 100) / 100).toLocaleString('en-IN')} per night</strong>}</>
+  const roomControls = onRoomsChange && <><NumberStepper label="Number of rooms" name="roomCount" min={minimum} max={100} value={rooms ?? minimum} onChange={onRoomsChange} /><small>{selectedRoom?.roomType === roomDetailsOnRequest ? 'Room capacity and availability confirmed with the hotel.' : 'Availability on confirmation.'}</small>{validRooms && <strong className="hotel-rooms-total">{price === undefined ? 'Room total: Price on request' : `Rooms total: ₹${(Math.round(price * roomQuantity * 100) / 100).toLocaleString('en-IN')} per night`}</strong>}</>
 
   function updateMeals(nextBreakfast: boolean, nextDinner: boolean, nextExtraBed = extraBed) {
     setBreakfast(nextBreakfast)
@@ -47,9 +49,9 @@ export default function HotelRates({ hotel, meals, roomType, date, showRooms = f
   </fieldset>
 
   if (compact) return <div className="hotel-rates hotel-rates-compact">
-    {selectedRoom && <span className="hotel-rate-from">{selectedRoom.roomType} room</span>}
+    {selectedRoom && <span className="hotel-rate-from">{selectedRoom.roomType === roomDetailsOnRequest ? 'Room details on request' : `${selectedRoom.roomType} room`}</span>}
     {regularPrice}
-    <div className="hotel-compact-price"><strong>₹{price.toLocaleString('en-IN')}</strong><div><span className="hotel-rate-basis">{rateBasis}</span><span className="hotel-meal-summary">{hotel.breakfastPrice === undefined ? hotel.mealPlan : 'Room only · Meals optional'}</span></div></div>
+    <div className="hotel-compact-price"><strong>{price === undefined ? 'Price on request' : `₹${price.toLocaleString('en-IN')}`}</strong><div><span className="hotel-rate-basis">{rateBasis}</span><span className="hotel-meal-summary">{hotel.breakfastPrice === undefined ? hotel.mealPlan : 'Room only · Meals optional'}</span></div></div>
     {seasonalNote}
     {showInclusions && <small className="price-inclusions">{hotelPackagePriceInclusions}</small>}
     {acStatus}
@@ -58,7 +60,7 @@ export default function HotelRates({ hotel, meals, roomType, date, showRooms = f
   if (hotel.registeredHotelId && hotel.breakfastPrice === undefined && !hotel.roomRates) return <div className="hotel-rates">
     <span className="hotel-rate-basis">{rateBasis}</span>
     {regularPrice}
-    <div><strong>₹{price.toLocaleString('en-IN')}</strong><span>{hotel.mealPlan}</span></div>
+    <div><strong>{price === undefined ? 'Price on request' : `₹${price.toLocaleString('en-IN')}`}</strong><span>{hotel.mealPlan}</span></div>
     {acStatus}
     {seasonalNote}
     {extraBedOption}
@@ -72,14 +74,15 @@ export default function HotelRates({ hotel, meals, roomType, date, showRooms = f
     }}>{hotel.roomRates.map((room) => <option key={room.roomType} value={room.roomType}>{room.roomType}</option>)}</select></label> : <span className="hotel-rate-from">From · lowest available room rate</span>)}
     <span className="hotel-rate-basis">{rateBasis}</span>
     {regularPrice}
-    <div><strong role="status">₹{price.toLocaleString('en-IN')}</strong></div>
-    <span>{hotel.registeredHotelId && hotel.breakfastPrice === undefined ? hotel.mealPlan : breakfast && dinner ? 'Breakfast and dinner included' : breakfast ? 'Breakfast included; dinner excluded' : dinner ? 'Dinner included; breakfast excluded' : 'Without breakfast and dinner'}</span>
+    <div><strong role="status">{price === undefined ? 'Price on request' : `₹${price.toLocaleString('en-IN')}`}</strong></div>
+    <span>{selectedRoom?.roomType === roomDetailsOnRequest ? 'Room type, capacity, meals and price to be confirmed.' : hotel.registeredHotelId && hotel.breakfastPrice === undefined ? hotel.mealPlan : breakfast && dinner ? 'Breakfast and dinner included' : breakfast ? 'Breakfast included; dinner excluded' : dinner ? 'Dinner included; breakfast excluded' : 'Without breakfast and dinner'}</span>
+    {mealOptionsOnRequest && <span>Ask about meal options and prices.</span>}
     {acStatus}
     {seasonalNote}
-    {hotel.roomOnlyPrice !== undefined && <fieldset className="hotel-meal-options">
+    {hotel.roomOnlyPrice !== undefined && !mealOptionsOnRequest && <fieldset className="hotel-meal-options">
       <legend>Meals</legend>
-      <label><input type="checkbox" checked={breakfast} onChange={(event) => updateMeals(event.target.checked, dinner)} /> Breakfast for {mealPeople} people per room <span>+₹{breakfastPrice.toLocaleString('en-IN')}</span></label>
-      <label><input type="checkbox" checked={dinner} onChange={(event) => updateMeals(breakfast, event.target.checked)} /> Dinner for {mealPeople} people per room <span>+₹{dinnerPrice.toLocaleString('en-IN')}</span></label>
+      <label><input type="checkbox" checked={breakfast} onChange={(event) => updateMeals(event.target.checked, dinner)} /> Breakfast {selectedRoom?.roomType === roomDetailsOnRequest ? 'per room' : `for ${mealPeople} people per room`} <span>+₹{breakfastPrice.toLocaleString('en-IN')}</span></label>
+      <label><input type="checkbox" checked={dinner} onChange={(event) => updateMeals(breakfast, event.target.checked)} /> Dinner {selectedRoom?.roomType === roomDetailsOnRequest ? 'per room' : `for ${mealPeople} people per room`} <span>+₹{dinnerPrice.toLocaleString('en-IN')}</span></label>
       {(breakfast || dinner) && <p className="hotel-meal-coverage" role="status">Selected {breakfast && dinner ? 'breakfast and dinner' : breakfast ? 'breakfast' : 'dinner'} for {mealPeople} people per room per day{onRoomsChange && validRooms ? `; ${roomQuantity} rooms cover ${mealPeople * roomQuantity} people` : ''}.</p>}
     </fieldset>}
     {extraBedOption}

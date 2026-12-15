@@ -24,13 +24,13 @@ function bayesianRating(hotel: Hotel) {
 
 // Higher is better: review quality (smoothed so a single review cannot dominate), value for money and amenities.
 export function packageHotelScores(hotels: readonly Hotel[]) {
-  const prices = hotels.map((hotel) => hotel.price)
-  const minPrice = Math.min(...prices)
-  const priceRange = Math.max(...prices) - minPrice
+  const prices = hotels.map((hotel) => hotel.price).filter((price) => price > 0)
+  const minPrice = prices.length ? Math.min(...prices) : 0
+  const priceRange = prices.length ? Math.max(...prices) - minPrice : 0
   const maxAmenities = Math.max(1, ...hotels.map((hotel) => hotel.facilities.length))
   return new Map(hotels.map((hotel) => [hotel.id,
     scoreWeights.rating * (bayesianRating(hotel) / 5)
-    + scoreWeights.price * (priceRange > 0 ? 1 - (hotel.price - minPrice) / priceRange : 1)
+    + scoreWeights.price * (hotel.price <= 0 ? 0.5 : priceRange > 0 ? 1 - (hotel.price - minPrice) / priceRange : 1)
     + scoreWeights.amenities * (hotel.facilities.length / maxAmenities)]))
 }
 
@@ -46,7 +46,7 @@ export function hotelsForPackageStay(hotels: readonly Hotel[], packageId: string
     && categories.includes(hotel.category))
   const scores = packageHotelScores(candidates)
   return candidates
-    .sort((a, b) => (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0) || a.price - b.price || a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+    .sort((a, b) => (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0) || (a.price || Number.MAX_SAFE_INTEGER) - (b.price || Number.MAX_SAFE_INTEGER) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
     .slice(0, limit)
 }
 

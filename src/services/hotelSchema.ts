@@ -7,7 +7,7 @@ import { hotelLocationsByRegion, listingRegion, regions } from '../data/regions.
 
 const text = (max: number) => z.string().trim().min(1).max(max)
 export const hotelStatusSchema = z.enum(['pending', 'approved', 'rejected'])
-export const hotelPriceSchema = z.number().min(1).max(1000000).refine((price) => Math.abs(price * 100 - Math.round(price * 100)) < 0.00001, 'Use at most two decimal places.')
+export const hotelPriceSchema = z.number().min(0).max(1000000).refine((price) => Math.abs(price * 100 - Math.round(price * 100)) < 0.00001, 'Use at most two decimal places.')
 export const mealPriceSchema = z.number().min(0).max(1000000).refine((price) => Math.abs(price * 100 - Math.round(price * 100)) < 0.00001, 'Use at most two decimal places.')
 export const hotelRoomRateSchema = z.object({
   roomType: z.enum(hotelRoomTypes), count: z.number().int().min(1).max(10000).optional(), price: hotelPriceSchema,
@@ -17,7 +17,9 @@ export const hotelRoomRatesSchema = z.array(hotelRoomRateSchema).min(1).max(hote
 export type HotelRoomRate = z.infer<typeof hotelRoomRateSchema>
 export function validHotelRoomRates(details: { roomRates?: HotelRoomRate[]; roomTypes: string[]; totalRooms: number; price: number }) {
   const rates = details.roomRates
-  return !rates || details.price === Math.min(...rates.map(({ price }) => price))
+  const pricedRates = rates?.filter(({ price }) => price > 0) ?? []
+  const minimumPrice = pricedRates.length ? Math.min(...pricedRates.map(({ price }) => price)) : 0
+  return !rates || details.price === minimumPrice
     && details.totalRooms === rates.reduce((total, { count }) => total + (count ?? 0), 0)
     && details.roomTypes.length === rates.length
     && rates.every(({ roomType, count }) => details.roomTypes.includes(count === undefined ? roomType : `${roomType} (${count} ${count === 1 ? 'room' : 'rooms'})`))
@@ -33,7 +35,7 @@ const hotelDetailsObject = z.object({
   hotColdAc: z.boolean().optional(),
   amenities: z.array(z.enum(hotelAmenities)).max(hotelAmenities.length).refine((items) => new Set(items).size === items.length),
   highlights: z.array(text(160)).min(1).max(8),
-  roomTypes: z.array(text(100)).min(1).max(6),
+  roomTypes: z.array(text(100)).min(1).max(hotelRoomTypes.length),
   roomRates: hotelRoomRatesSchema.optional(),
   checkIn: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   checkOut: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),

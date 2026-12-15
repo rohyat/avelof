@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, BedDouble, CalendarDays, CarFront,
 import { Link, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
 import { business } from '../config'
 import { rentalCars } from '../data/catalog'
-import { hotelCategoryLabel, hotelLocationLabel, hotelPriceRanges, hotelRoomTypeName, propertyTypeOf, propertyTypes } from '../data/hotelRegistration'
+import { hotelCategoryLabel, hotelLocationLabel, hotelPriceRanges, hotelRoomOccupancy, hotelRoomTypeName, propertyTypeOf, propertyTypes, roomDetailsOnRequest } from '../data/hotelRegistration'
 import { providedDestinationPhotos } from '../data/previewPhotos'
 import TripPlanner from '../components/TripPlanner'
 import OfferPrice from '../components/OfferPrice'
@@ -23,7 +23,7 @@ import ReviewStars from '../components/ReviewStars'
 import PartnerReviewPreview from '../components/PartnerReviewPreview'
 import RotatingPhotos from '../components/RotatingPhotos'
 import { clearSavedTripPlan } from '../services/tripPlanStorage'
-import { hotelSelectionValue, useRegisteredHotels } from '../services/hotelService'
+import { hotelRoomPriceOnRequest, hotelSelectionValue, useRegisteredHotels } from '../services/hotelService'
 import { recordHotelClick } from '../services/hotelOrdering'
 import { driverSelectionValue, useRegisteredDrivers } from '../services/driverService'
 import type { CatalogItem, CatalogKind, Hotel, RentalCar, TourPackage } from '../types'
@@ -83,7 +83,7 @@ export function CatalogCard({ item: initialItem, kind, disabled }: { item: Catal
         {underDevelopment ? <div className="catalog-title"><h3>{item.name}</h3></div> : <Link to={detailUrl} className="catalog-title"><h3>{seatingOptions.length ? 'Tempo Traveller' : item.name}</h3></Link>}{item.kind !== 'hotel' && <p className="card-copy">{underDevelopment ? 'We’re working on this package. Please explore Deluxe or Premium for now.' : item.description}</p>}
         {item.kind === 'hotel' && <>{item.registeredHotelId && <div className="hotel-card-rating"><ReviewStars rating={item.hotelAverageRating ?? 0} label={item.hotelAverageRating ? `${item.hotelAverageRating.toFixed(1)} out of 5 stars from ${item.hotelReviewCount} reviews` : 'No hotel ratings yet'} /><span>{item.hotelAverageRating ? `${item.hotelAverageRating.toFixed(1)} · ${item.hotelReviewCount} ${item.hotelReviewCount === 1 ? 'review' : 'reviews'}` : 'No ratings yet'}</span></div>}{hotelCardFeatures.length > 0 && <ul className="hotel-card-highlights hotel-feature-list" aria-label="Key features">{hotelCardFeatures.map((feature) => <li key={feature} title={feature}><HotelFeature label={feature} /></li>)}</ul>}</>}
         {seatingOptions.length > 0 && <label className="vehicle-seat-select">Seating capacity<select value={item.id} onChange={(event) => setSelectedVehicleId(event.target.value)}>{seatingOptions.map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{vehicle.seats}-seater</option>)}</select></label>}
-        {item.kind === 'hotel' && <div className="hotel-card-rooms"><span>Room types</span><ul aria-label="Available room types">{(item.roomRates ? item.roomRates.map((room) => room.roomType) : item.roomTypes.map(hotelRoomTypeName)).map((room) => <li key={room}>{room}</li>)}</ul></div>}
+        {item.kind === 'hotel' && <div className="hotel-card-rooms"><span>Room types</span><ul aria-label="Available room types">{(item.roomRates ? item.roomRates.map((room) => room.roomType === roomDetailsOnRequest ? 'Room details on request' : `${room.roomType}${room.price === 0 ? ' · Price on request' : ''}`) : item.roomTypes.map(hotelRoomTypeName)).map((room) => <li key={room}>{room}</li>)}</ul></div>}
         {item.kind === 'hotel' && <MapLocationLink location={item} />}
         {item.kind === 'hotel' && item.exactLocation && <p className="hotel-exact-location"><MapPin size={14} aria-hidden="true" /> {hotelLocationLabel(item)}</p>}
         <div className={`catalog-bottom${kind === 'package' ? ' package-card-bottom' : ''}`}>
@@ -204,7 +204,7 @@ export function CollectionPage() {
   const categories = ['All', ...new Set(typeItems.map((item) => item.category))]
   const filtered = typeItems.filter((item) => {
     const matchPrice = kind !== 'hotel' || priceFilter === 'all'
-      || (priceFilter === 'above-10500' ? item.price > 10500
+      || item.price > 0 && (priceFilter === 'above-10500' ? item.price > 10500
         : Boolean(priceRange && item.price >= priceRange.minimum && (priceRange.maximum === 10500 ? item.price <= priceRange.maximum : item.price < priceRange.maximum)))
     const matchSeats = kind !== 'car' || seats === 'all' || (item as RentalCar).seats >= Number(seats) || (item.kind === 'car' && !item.registeredDriverId && item.category === 'Tempo Traveller' && rentalCars.some((car) => car.category === 'Tempo Traveller' && car.seats >= Number(seats)))
     const matchLocation = kind !== 'hotel' || locationFilter === 'all' || item.location === locationFilter
@@ -339,7 +339,7 @@ function CarDetail({ item }: { item: RentalCar }) {
 function HotelSummary({ item }: { item: Hotel }) {
   return <>
     {item.exactLocation && <p className="hotel-exact-location"><MapPin size={16} aria-hidden="true" /> {hotelLocationLabel(item)}</p>}
-    {item.registeredHotelId && <><p className="hotel-identifier">Hotel ID: {item.registeredHotelId} · {item.totalRooms} rooms</p><div className="hotel-card-rating"><ReviewStars rating={item.hotelAverageRating ?? 0} label={item.hotelAverageRating ? `${item.hotelAverageRating.toFixed(1)} out of 5 stars from ${item.hotelReviewCount} reviews` : 'No hotel ratings yet'} /><span>{item.hotelAverageRating ? `${item.hotelAverageRating.toFixed(1)} · ${item.hotelReviewCount} ${item.hotelReviewCount === 1 ? 'review' : 'reviews'}` : 'No ratings yet'}</span></div></>}
+    {item.registeredHotelId && <><p className="hotel-identifier">Hotel ID: {item.registeredHotelId}{item.totalRooms ? ` · ${item.totalRooms} rooms` : ' · Room count confirmed on enquiry'}</p><div className="hotel-card-rating"><ReviewStars rating={item.hotelAverageRating ?? 0} label={item.hotelAverageRating ? `${item.hotelAverageRating.toFixed(1)} out of 5 stars from ${item.hotelReviewCount} reviews` : 'No hotel ratings yet'} /><span>{item.hotelAverageRating ? `${item.hotelAverageRating.toFixed(1)} · ${item.hotelReviewCount} ${item.hotelReviewCount === 1 ? 'review' : 'reviews'}` : 'No ratings yet'}</span></div></>}
   </>
 }
 
@@ -349,7 +349,7 @@ function HotelDetail({ item }: { item: Hotel }) {
     <section className="detail-section"><Eyebrow>The stay</Eyebrow><h2>A softer place to land.</h2><p>{item.description}</p><div className="fact-list"><span><strong>Check-in</strong>{item.checkIn}</span><span><strong>Check-out</strong>{item.checkOut}</span><span><strong>Location</strong>{item.location}</span></div><MapLocationLink location={item} /></section>
     <section className="detail-section"><Eyebrow>Facilities</Eyebrow><h2>Make yourself at home.</h2><ul className="hotel-detail-features">{item.facilities.map((facility) => <li key={facility}><HotelFeature label={facility} /></li>)}</ul></section>
     <section className="detail-section"><Eyebrow>Highlights</Eyebrow><h2>What makes it special</h2><ul className="hotel-detail-features">{item.highlights.map((highlight) => <li key={highlight}><HotelFeature label={highlight} /></li>)}</ul></section>
-    <section className="detail-section"><Eyebrow>Room types available</Eyebrow><h2>Find your kind of comfort.</h2><ul className="hotel-detail-features hotel-room-types-available">{item.roomRates ? item.roomRates.map((room) => <li key={room.roomType}><HotelFeature label={`${room.roomType} room`} /></li>) : item.roomTypes.map((room) => <li key={hotelRoomTypeName(room)}><HotelFeature label={hotelRoomTypeName(room)} /></li>)}</ul><p className="privacy-note">Click Book Now to choose your room type and see its price. Family room rates cover 4 people, with optional breakfast and dinner at twice the base meal charges. Availability is confirmed by AVELOF.</p></section>
+    <section className="detail-section"><Eyebrow>Room types available</Eyebrow><h2>Find your kind of comfort.</h2><ul className="hotel-detail-features hotel-room-types-available">{item.roomRates ? item.roomRates.map((room) => <li key={room.roomType}><HotelFeature label={room.roomType === roomDetailsOnRequest ? 'Room details on request' : `${room.roomType} room · ${hotelRoomOccupancy(room.roomType)} people per room${room.price === 0 ? ' · Price on request' : ''}`} /></li>) : item.roomTypes.map((room) => <li key={hotelRoomTypeName(room)}><HotelFeature label={hotelRoomTypeName(room)} /></li>)}</ul><p className="privacy-note">{hotelRoomPriceOnRequest(item) ? 'Some room rates need a quote. ' : ''}Book Now to select a listed room or request details and pricing. Room rates, capacity, meals and availability are confirmed with AVELOF before booking.</p></section>
     <section className="detail-section"><Eyebrow>Nearby</Eyebrow><h2>Explore the neighbourhood</h2><p>Our local team can suggest nearby gardens, markets, walks and dining based on the season and your interests.</p></section>
   </>
 }

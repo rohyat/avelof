@@ -39,6 +39,15 @@ test('featured stays never fall back below Premium and only fill available locat
   ]).map(({ id }) => id), ['a'])
 })
 
+test('priced featured stays rank ahead of request-only stays in the same location and category', () => {
+  const featured = selectFeaturedHotels([
+    hotel('request', 'Srinagar', 'Luxury', 0),
+    hotel('priced', 'Srinagar', 'Luxury', 5000),
+  ])
+  assert.deepEqual(featured.map(({ id }) => id), ['priced'])
+  assert.deepEqual(selectFeaturedHotels([hotel('request', 'Srinagar', 'Luxury', 0)]).map(({ id }) => id), ['request'])
+})
+
 test('new star categories rank above basic stays and keep their package-grade labels', () => {
   const hotels = [
     hotel('classic-3', 'Srinagar', 'Classic - 3-star', 1000),

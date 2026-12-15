@@ -38,7 +38,7 @@ async function makePhoto(page) {
   })
   return { name: 'hotel.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64') }
 }
-async function fillRegistration(page) {
+async function fillRegistration(page, { requestRooms = [], includeGeneric = false } = {}) {
   await page.getByLabel('Hotel name', { exact: true }).fill(hotel.name)
   await page.getByLabel("Contact person's name (private)").fill(hotel.contactName)
   await page.getByLabel('Phone number (private)').fill(hotel.phone)
@@ -48,9 +48,11 @@ async function fillRegistration(page) {
   assert.equal(await page.locator('input[name^="roomCount_"]').count(), 0)
   assert.equal(await page.locator('.hotel-amenity-options').getByLabel('Family rooms', { exact: true }).count(), 0)
   for (const [index, roomType] of ['Deluxe', 'Premium', 'Family', 'Suite'].entries()) {
-    assert.equal(await page.getByLabel(`${roomType} rate (INR)`, { exact: true }).inputValue(), '0')
-    await page.getByLabel(`${roomType} rate (INR)`, { exact: true }).fill(String(hotel.submittedPrice + index * 1000))
+    assert.equal(await page.getByLabel(`${roomType} rate (INR)`, { exact: true }).inputValue(), '')
+    if (requestRooms.includes(roomType)) await page.getByLabel(`Price on request for ${roomType}`, { exact: true }).check()
+    else await page.getByLabel(`${roomType} rate (INR)`, { exact: true }).fill(String(hotel.submittedPrice + index * 1000))
   }
+  if (includeGeneric) await page.getByLabel('Room types and prices to be confirmed', { exact: true }).check()
   assert.equal(await page.getByLabel('Breakfast add-on (INR)', { exact: true }).inputValue(), '0')
   assert.equal(await page.getByLabel('Dinner add-on (INR)', { exact: true }).inputValue(), '0')
   assert.equal(await page.getByLabel('Extra bed charge (INR)', { exact: true }).inputValue(), '0')
@@ -58,8 +60,10 @@ async function fillRegistration(page) {
   await page.getByLabel('Dinner add-on (INR)', { exact: true }).fill('500')
   await page.getByRole('button', { name: 'Increase Breakfast add-on (INR)', exact: true }).click()
   await page.getByRole('button', { name: 'Decrease Dinner add-on (INR)', exact: true }).click()
-  await page.getByLabel('Deluxe rate (INR)', { exact: true }).pressSequentially('abc')
-  assert.equal(await page.getByLabel('Deluxe rate (INR)', { exact: true }).inputValue(), String(hotel.submittedPrice))
+  if (!requestRooms.includes('Deluxe')) {
+    await page.getByLabel('Deluxe rate (INR)', { exact: true }).pressSequentially('abc')
+    assert.equal(await page.getByLabel('Deluxe rate (INR)', { exact: true }).inputValue(), String(hotel.submittedPrice))
+  }
   const heating = page.getByLabel('Heating system')
   assert.equal(await page.locator('select[name="taxDetails"]').count(), 0)
   assert.deepEqual(await heating.locator('option:not([disabled])').allTextContents(), ['Centralised heating', 'Hot & cold AC', 'Room heaters', 'No heating'])
@@ -110,6 +114,34 @@ test('new hotel registration saves categories and rates without room counts', as
       { roomType: 'Family', price: 7000 }, { roomType: 'Suite', price: 8000 },
     ])
     await page.close()
+  } finally { await browser.close() }
+})
+
+test('new hotel registration accepts request-only rates and unknown room details', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  try {
+    const page = await browser.newPage()
+    let submitted
+    await page.route('**/api/hotels', async (route) => {
+      const body = route.request().postData() ?? ''
+      const detailsPart = body.match(/name="details"\r\n\r\n([^\r\n]*)/)
+      assert.ok(detailsPart)
+      submitted = JSON.parse(detailsPart[1])
+      await route.fulfill({ json: { saved: true, id: submitted.id, hotelId, accessCode, status: 'pending' } })
+    })
+    await page.goto(`${origin}/register-hotel`)
+    await page.getByLabel('Hotel photos (1-5 required)').setInputFiles(await makePhoto(page))
+    await page.locator('.hotel-photo-grid img').waitFor()
+    await fillRegistration(page, { requestRooms: ['Deluxe'], includeGeneric: true })
+    await page.getByRole('button', { name: 'Submit hotel for approval' }).click()
+    await page.getByRole('heading', { name: 'Your hotel registration has been saved.' }).waitFor()
+    assert.equal(submitted.price, 6000)
+    assert.deepEqual(submitted.roomRates, [
+      { roomType: 'Deluxe', price: 0 }, { roomType: 'Premium', price: 6000 },
+      { roomType: 'Family', price: 7000 }, { roomType: 'Suite', price: 8000 },
+      { roomType: 'Room details on request', price: 0 },
+    ])
+    assert.deepEqual(submitted.roomTypes, ['Deluxe', 'Premium', 'Family', 'Suite', 'Room details on request'])
   } finally { await browser.close() }
 })
 
@@ -845,7 +877,7 @@ test('hotel registration, private lookup and moderation integrate with public st
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
         for (const roomType of ['Deluxe', 'Premium', 'Family', 'Suite']) await page.getByLabel(`${roomType} rate (INR)`, { exact: true }).fill('0')
         await page.getByRole('button', { name: 'Submit hotel for approval' }).click()
-        await page.getByRole('alert').filter({ hasText: 'Enter a nightly rate greater than INR 0 for at least one room type' }).waitFor()
+        await page.getByRole('alert').filter({ hasText: 'Select a room type and enter its rate' }).waitFor()
         assert.equal(saved, undefined)
         for (const [index, roomType] of ['Deluxe', 'Premium', 'Family', 'Suite'].entries()) await page.getByLabel(`${roomType} rate (INR)`, { exact: true }).fill(String(5000 + index * 1000))
         await page.getByRole('button', { name: 'Submit hotel for approval' }).click()

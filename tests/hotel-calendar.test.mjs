@@ -157,3 +157,66 @@ test('priced hotel calendars and mixed-season enquiries use nightly room rates w
     assert.equal(enquiry.fields.arrivalBetween6PmAnd7Am, 'Yes')
   } finally { await browser.close() }
 })
+
+test('request-only hotel rooms accept dates and save an enquiry without a zero total', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  const page = await browser.newPage({ viewport: { width: 390, height: 900 } })
+  let enquiry
+  const requestHotel = {
+    ...hotel, price: 0, originalPrice: 0, totalRooms: 0, breakfastPrice: 0, dinnerPrice: 0,
+    roomRates: [
+      { roomType: 'Deluxe', price: 0 },
+      { roomType: 'Room details on request', price: 0 },
+    ],
+    roomTypes: ['Deluxe', 'Room details on request'],
+  }
+  await page.route('**/api/pricing', (route) => route.fulfill({ json: { discountPercent: 23, version: 1 } }))
+  await page.route('**/api/hotels*', (route) => route.fulfill({ json: { hotels: [requestHotel], total: 1, page: 1, pageSize: 25 } }))
+  await page.route('**/api/enquiries', (route) => {
+    enquiry = route.request().postDataJSON()
+    return route.fulfill({ status: 201, json: { saved: true, requestReference: enquiry.reference, reference: 'AVELOF_HTL_10001' } })
+  })
+  await page.route('**/api/hotel-images/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"/>' }))
+  try {
+    await page.goto(`${origin}/hotels`)
+    const card = page.locator('.hotel-card')
+    await card.waitFor()
+    assert.ok((await card.locator('.hotel-rates').innerText()).includes('Price on request'))
+    assert.doesNotMatch(await card.locator('.hotel-rates').innerText(), /₹0(?:\D|$)/)
+    await card.getByRole('button', { name: 'Book Now', exact: true }).click()
+    const form = page.locator('.enquiry-form')
+    await form.waitFor()
+    await form.getByLabel('Room type', { exact: true }).selectOption('Room details on request')
+    assert.ok((await form.locator('.hotel-rates').innerText()).includes('Price on request'))
+    assert.doesNotMatch(await form.locator('.hotel-rates').innerText(), /₹0(?:\D|$)/)
+    await form.getByLabel('Check-in date', { exact: true }).fill('2026-12-05')
+    await form.getByLabel('Check-out date', { exact: true }).fill('2026-12-07')
+    await form.getByLabel('Name', { exact: true }).fill('Request Price Guest')
+    await form.getByLabel('Phone number').fill('9876543210')
+    await form.getByRole('button', { name: 'Submit enquiry', exact: true }).click()
+    await page.getByRole('heading', { name: 'Thank you for submitting your details.' }).waitFor()
+    assert.equal(enquiry.fields.roomType, 'Room details on request')
+    assert.match(enquiry.fields.hotelNightlyTotal, /Price on request for 1 room per night/)
+    assert.match(enquiry.fields.hotelStayEstimate, /Price on request for 1 room over 2 nights/)
+    assert.match(enquiry.fields.hotelPriceBreakdown, /room capacity.*confirmed/i)
+    assert.doesNotMatch(JSON.stringify(enquiry.fields), /₹0/)
+  } finally { await browser.close() }
+})
+
+test('named family rooms keep their stated occupancy on hotel details', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  const page = await browser.newPage({ viewport: { width: 390, height: 900 } })
+  const familyHotel = {
+    ...hotel, price: 2000, originalPrice: 3000, roomRates: [{ roomType: 'Family', count: 3, price: 2000, originalPrice: 3000 }],
+    roomTypes: ['Family (3 rooms)'], totalRooms: 3,
+  }
+  await page.route('**/api/pricing', (route) => route.fulfill({ json: { discountPercent: 23, version: 1 } }))
+  await page.route('**/api/hotels*', (route) => route.fulfill({ json: { hotels: [familyHotel], total: 1, page: 1, pageSize: 25 } }))
+  await page.route('**/api/hotel-images/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"/>' }))
+  try {
+    await page.goto(`${origin}/hotels/${id}`)
+    const familyRoom = page.locator('.hotel-room-types-available li').filter({ hasText: 'Family room' })
+    await familyRoom.waitFor()
+    assert.match(await familyRoom.innerText(), /4 people per room/)
+  } finally { await browser.close() }
+})

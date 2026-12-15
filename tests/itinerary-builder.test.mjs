@@ -18,7 +18,7 @@ async function capturePdfText(draft, hotels) {
   const event = ['initialized', function () {
     const original = this.text
     this.text = function (...args) {
-      texts.push({ page: this.getCurrentPageInfo().pageNumber, value: Array.isArray(args[0]) ? args[0].join(' ') : args[0] })
+      texts.push({ page: this.getCurrentPageInfo().pageNumber, value: Array.isArray(args[0]) ? args[0].join(' ') : args[0], x: args[1], y: args[2] })
       return original.apply(this, args)
     }
   }]
@@ -547,7 +547,7 @@ test('itinerary cover keeps long guest and package names inside their sections',
     assert.ok(title.args[2] + ([].concat(title.args[0]).length - 1) * title.size * 0.45864 < 135)
     const cover = pdf.internal.pages[1].join('\n')
     for (const value of ['YOUR JOURNEY AT A GLANCE', 'Why choose AVELOF?', 'CLICK HERE TO CUSTOMIZE YOUR TRIP', '20% ADVANCE', '80% AFTER THE TRIP', 'START: Srinagar', 'Srinagar : END', '->']) assert.ok(cover.includes(value), value)
-    assert.ok(!cover.includes('www.avelof.in'), 'cover has no watermark')
+    assert.ok(cover.includes('www.avelof.in'), 'cover displays the website address in the header')
     const links = pdf.getPageInfo(1).pageContext.annotations.filter(annotation => annotation.type === 'link').map(annotation => annotation.options.url)
     assert.ok(links.includes('https://www.avelof.in/#custom-trip'))
     assert.ok(links.includes('tel:+919149418161'))
@@ -659,6 +659,27 @@ test('payment and final-page QR codes have clickable prompts and destinations', 
     const paymentPage = pdf.internal.pages.findIndex(page => page?.join('\n').includes('CLICK TO PAY'))
     assert.ok(paymentPage > 0, 'payment QR has a click prompt')
     assert.ok(pdf.getPageInfo(paymentPage).pageContext.annotations.some(annotation => annotation.type === 'link' && annotation.options.url.startsWith('upi://pay?')), 'payment QR links to UPI')
+  } finally { globalThis.fetch = nativeFetch }
+})
+
+test('cover payment and package summaries use consistent alignment', async () => {
+  const nativeFetch = globalThis.fetch
+  globalThis.fetch = async path => new Response(await readFile(new URL(`../public${path}`, import.meta.url)))
+  try {
+    const { pdf, texts } = await capturePdfText(resizeItinerary(fresh(), 6), [])
+    const coverTexts = texts.filter(entry => entry.page === 1)
+    const websiteAddress = coverTexts.find(entry => String(entry.value).includes('www.avelof.in'))
+    assert.ok(websiteAddress && websiteAddress.y < 35, 'website address sits in the green header above the homepage preview')
+    assert.ok(Object.values(pdf.internal.collections.addImage_images).some(image => image.alias === '/images/itinerary-homepage-desktop.png'), 'desktop homepage screenshot is embedded')
+    const advance = coverTexts.find(entry => String(entry.value).includes('20% ADVANCE'))
+    const afterTrip = coverTexts.find(entry => String(entry.value).includes('80% AFTER THE TRIP'))
+    assert.equal(advance?.y, afterTrip?.y, 'payment amounts share a baseline')
+    for (const label of ['HOTEL CATEGORY', 'MEAL PLAN', 'SELECTED VEHICLE']) {
+      const heading = coverTexts.find(entry => String(entry.value).includes(label))
+      assert.ok(heading, `${label} appears on the cover`)
+      const value = coverTexts.find(entry => entry.x === heading.x && entry.y > heading.y && entry.y < heading.y + 10)
+      assert.ok(value, `${label} value aligns with its heading`)
+    }
   } finally { globalThis.fetch = nativeFetch }
 })
 

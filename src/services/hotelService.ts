@@ -138,9 +138,12 @@ export const includedHotelMeals = (hotel: Hotel) => ({
   }),
 })
 export function selectedHotelRoom(hotel: Pick<Hotel, 'roomRates'>, roomType?: string) {
-  return hotel.roomRates?.find((room) => room.roomType === roomType)
-    ?? hotel.roomRates?.reduce((lowest, room) => room.price < lowest.price ? room : lowest)
+  const rates = hotel.roomRates ?? []
+  if (roomType) return rates.find((room) => room.roomType === roomType) ?? rates.find((room) => room.price > 0) ?? rates[0]
+  return rates.filter((room) => room.price > 0).reduce((lowest, room) => !lowest || room.price < lowest.price ? room : lowest, undefined as (typeof rates)[number] | undefined) ?? rates[0]
 }
+export const hotelRoomPriceOnRequest = (hotel: Pick<Hotel, 'roomRates' | 'roomOnlyPrice' | 'price'>, roomType?: string) =>
+  (selectedHotelRoom(hotel, roomType)?.price ?? hotel.roomOnlyPrice ?? hotel.price) <= 0
 export const hotelExtraBedPrice = (hotel: Pick<Hotel, 'extraBedPrice'>) => hotel.extraBedPrice && hotel.extraBedPrice > 0 ? hotel.extraBedPrice : 0
 export function hotelExtraBedTotal(hotel: Hotel, breakfast: boolean, dinner: boolean) {
   const bed = hotelExtraBedPrice(hotel)

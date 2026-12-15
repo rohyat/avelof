@@ -8,14 +8,14 @@ import { rentalCars } from '../data/catalog'
 import { destinationOptionId, destinationOptions, isSrinagarExcursion } from '../data/destinationOptions'
 import { classicDefaultPlaceIds, comfortDefaultPlaceIds, defaultOvernightLocation, defaultPlaceIdsForDays, isDefaultPlaceSelection, itineraryStops, overnightOptions, type ValleyRoute } from '../data/tripPlannerItinerary'
 import { clearSavedTripPlan, tripPlanStorageKey, tripReturnStorageKey } from '../services/tripPlanStorage'
-import { hotelExtraBedPrice, hotelNightlyPrice, hotelsInLocation, includedHotelMeals, selectedHotelRoom, useRegisteredHotels } from '../services/hotelService'
+import { hotelExtraBedPrice, hotelNightlyPrice, hotelRoomPriceOnRequest, hotelsInLocation, includedHotelMeals, selectedHotelRoom, useRegisteredHotels } from '../services/hotelService'
 import type { Hotel, PreparedRequest } from '../types'
 import HotelRates from './HotelRates'
 import OfferPrice from './OfferPrice'
 import DestinationPhotos from './DestinationPhotos'
 import RotatingPhotos from './RotatingPhotos'
 import TripPlannerSteps from './TripPlannerSteps'
-import { hotelRoomOccupancy, hotelRoomRateBasis, minimumHotelRooms } from '../data/hotelRegistration'
+import { hotelRoomOccupancy, hotelRoomRateBasis, minimumHotelRooms, roomDetailsOnRequest } from '../data/hotelRegistration'
 import NumberStepper from './NumberStepper'
 import { EnquiryForm } from './BookingModal'
 import { SubmissionSuccess } from './SubmissionFeedback'
@@ -303,17 +303,22 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
   }, [])
   const selectedStays = dayPlans.slice(0, -1).flatMap((day, index) => {
     const hotel = availableHotels.find((hotel) => hotel.id === day.hotelId)
-    return hotel ? [hotelNightlyPrice(hotel, Boolean(day.breakfast), Boolean(day.dinner), day.roomType, addDays(startDate, index), Boolean(day.extraBed)) * Number(day.roomCount ?? minimumHotelRooms(people, selectedHotelRoom(hotel, day.roomType)?.roomType))] : []
+    return hotel && !hotelRoomPriceOnRequest(hotel, day.roomType) ? [hotelNightlyPrice(hotel, Boolean(day.breakfast), Boolean(day.dinner), day.roomType, addDays(startDate, index), Boolean(day.extraBed)) * Number(day.roomCount ?? minimumHotelRooms(people, selectedHotelRoom(hotel, day.roomType)?.roomType))] : []
   })
+  const quoteRequiredStays = dayPlans.slice(0, -1).filter((day) => {
+    const hotel = availableHotels.find((hotel) => hotel.id === day.hotelId)
+    return hotel && hotelRoomPriceOnRequest(hotel, day.roomType)
+  }).length
   const invalidRooms = dayPlans.slice(0, -1).some((day) => {
     const hotel = availableHotels.find((hotel) => hotel.id === day.hotelId)
     if (!hotel || day.roomCount === undefined) return false
     return !/^(?:[1-9]\d?|100)$/.test(day.roomCount) || Number(day.roomCount) < minimumHotelRooms(people, selectedHotelRoom(hotel, day.roomType)?.roomType)
   })
   const hotelTotal = selectedStays.reduce((total, rate) => total + rate, 0)
+  const pricedHotelTotal = selectedStays.length ? `₹${(Math.round(hotelTotal * 100) / 100).toLocaleString('en-IN')}` : 'No priced stays selected'
   const pendingNights = nights - selectedStays.length
   const stayOccupancyNote = `Room quantities cover ${people} people, including children: Family rooms cover 4 people; other room types cover 2 people.`
-  const estimateSummary = `Vehicle + selected stays estimate: ₹${(Math.round((vehicleTotal + hotelTotal) * 100) / 100).toLocaleString('en-IN')}. Vehicle: ₹${vehicleTotal.toLocaleString('en-IN')}; selected stays: ₹${(Math.round(hotelTotal * 100) / 100).toLocaleString('en-IN')} for ${selectedStays.length} of ${nights} nights. ${stayOccupancyNote}${pendingNights > 0 ? ` ${pendingNights} unselected hotel nights are not included.` : ''} Excludes optional extras and charges not included in the listed rates. Not a final quote.`
+  const estimateSummary = `Vehicle + priced selected stays estimate: ₹${(Math.round((vehicleTotal + hotelTotal) * 100) / 100).toLocaleString('en-IN')}. Vehicle: ₹${vehicleTotal.toLocaleString('en-IN')}; priced selected stays: ${pricedHotelTotal} for ${selectedStays.length} of ${nights} nights.${quoteRequiredStays > 0 ? ` ${quoteRequiredStays} selected hotel ${quoteRequiredStays === 1 ? 'stay needs' : 'stays need'} a price quote and are not included.` : ''} ${stayOccupancyNote}${pendingNights > 0 ? ` ${pendingNights} unpriced or unselected hotel nights are not included.` : ''} Excludes optional extras and charges not included in the listed rates. Not a final quote.`
 
   useEffect(() => {
     try {
@@ -473,11 +478,13 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
       const overnight = index < dayPlans.length - 1 ? `; stay overnight in ${stopName(day.stayAt)}` : '; departure day'
       const selectedHotel = day.hotelId ? availableHotels.find((hotel) => hotel.id === day.hotelId) : undefined
       const room = selectedHotel ? selectedHotelRoom(selectedHotel, day.roomType) : undefined
-      const rate = selectedHotel ? hotelNightlyPrice(selectedHotel, Boolean(day.breakfast), Boolean(day.dinner), room?.roomType, addDays(startDate, index), Boolean(day.extraBed)) : 0
+      const rateOnRequest = Boolean(selectedHotel && hotelRoomPriceOnRequest(selectedHotel, room?.roomType))
+      const rate = selectedHotel && !rateOnRequest ? hotelNightlyPrice(selectedHotel, Boolean(day.breakfast), Boolean(day.dinner), room?.roomType, addDays(startDate, index), Boolean(day.extraBed)) : 0
       const roomCount = Number(day.roomCount ?? minimumHotelRooms(people, room?.roomType))
       const included = selectedHotel?.registeredHotelId && selectedHotel.breakfastPrice === undefined ? includedHotelMeals(selectedHotel) : { breakfast: day.breakfast, dinner: day.dinner }
-      const mealNote = selectedHotel ? `; breakfast: ${included.breakfast ? 'included' : 'not included'}; dinner: ${included.dinner ? 'included' : 'not included'}; ${included.breakfast || included.dinner ? `meals cover ${hotelRoomOccupancy(room?.roomType)} people per room per day` : 'no meals selected'}${day.extraBed && hotelExtraBedPrice(selectedHotel) ? `; extra bed in each room${day.breakfast || day.dinner ? ' with selected meals for 1 extra person' : ' without meals'}` : ''}${selectedHotel.registeredHotelId ? `; hotel ID: ${selectedHotel.registeredHotelId}` : ''}; hotel rate: ₹${rate.toLocaleString('en-IN')} ${hotelRoomRateBasis(room?.roomType)}` : ''
-      const hotelNote = index < dayPlans.length - 1 ? `; hotel: ${selectedHotel?.name ?? 'please recommend a stay'}${room ? `; room type: ${room.roomType}` : ''}${selectedHotel ? `; rooms: ${roomCount}; all rooms per night: ₹${(Math.round(rate * roomCount * 100) / 100).toLocaleString('en-IN')}` : ''}${mealNote}` : ''
+      const mealCoverage = room?.roomType === roomDetailsOnRequest ? 'room occupancy to be confirmed' : included.breakfast || included.dinner ? `meals cover ${hotelRoomOccupancy(room?.roomType)} people per room per day` : 'no meals selected'
+      const mealNote = selectedHotel ? `; breakfast: ${included.breakfast ? 'included' : 'not included'}; dinner: ${included.dinner ? 'included' : 'not included'}; ${mealCoverage}${day.extraBed && hotelExtraBedPrice(selectedHotel) ? `; extra bed in each room${day.breakfast || day.dinner ? ' with selected meals for 1 extra person' : ' without meals'}` : ''}${selectedHotel.registeredHotelId ? `; hotel ID: ${selectedHotel.registeredHotelId}` : ''}; hotel rate: ${rateOnRequest ? 'Price on request' : `₹${rate.toLocaleString('en-IN')} ${hotelRoomRateBasis(room?.roomType)}`}` : ''
+      const hotelNote = index < dayPlans.length - 1 ? `; hotel: ${selectedHotel?.name ?? 'please recommend a stay'}${room ? `; room type: ${room.roomType}` : ''}${selectedHotel ? `; rooms: ${roomCount}; all rooms per night: ${rateOnRequest ? 'Price on request' : `₹${(Math.round(rate * roomCount * 100) / 100).toLocaleString('en-IN')}`}` : ''}${mealNote}` : ''
       return `Day ${index + 1} (${date}): ${route}${overnight}${hotelNote}.`
     }).join('\n')
 
@@ -527,14 +534,15 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
       const selectedHotel = day.hotelId ? availableHotels.find((hotel) => hotel.id === day.hotelId) : undefined
       const room = selectedHotel ? selectedHotelRoom(selectedHotel, day.roomType) : undefined
       if (!selectedHotel) return `${formatDate(addDays(startDate, index))}: no hotel selected in ${stopName(day.stayAt)}; AVELOF recommendation requested.`
-      const rate = hotelNightlyPrice(selectedHotel, Boolean(day.breakfast), Boolean(day.dinner), room?.roomType, addDays(startDate, index), Boolean(day.extraBed))
+      const rateOnRequest = hotelRoomPriceOnRequest(selectedHotel, room?.roomType)
+      const rate = rateOnRequest ? undefined : hotelNightlyPrice(selectedHotel, Boolean(day.breakfast), Boolean(day.dinner), room?.roomType, addDays(startDate, index), Boolean(day.extraBed))
       const rooms = Number(day.roomCount ?? minimumHotelRooms(people, room?.roomType))
-      return `${formatDate(addDays(startDate, index))}: ${selectedHotel.name}, ${stopName(day.stayAt)}${room ? ` - ${room.roomType} room` : ''}, ${rooms} room(s). Selected rate: INR ${(rate * rooms).toLocaleString('en-IN')} for the night.`
+      return `${formatDate(addDays(startDate, index))}: ${selectedHotel.name}, ${stopName(day.stayAt)}${room ? ` - ${room.roomType} room` : ''}, ${rooms} room(s). ${rate === undefined ? 'Price on request; not included in the estimate.' : `Selected rate: INR ${(rate * rooms).toLocaleString('en-IN')} for the night.`}`
     }),
     vehicle: `${selectedVehicle.name} - INR ${selectedVehicle.price.toLocaleString('en-IN')} per day, ${tripDays} days; vehicle estimate INR ${vehicleTotal.toLocaleString('en-IN')}.`,
     activities: selectedActivities ? selectedActivities.split('\n').filter(Boolean) : [],
     unionCabs: unionCabsForPlaces(unionCabIds, placeIds).map((option) => `${option.label}. ${option.description}`),
-    estimate: `Vehicle plus selected stays estimate: INR ${(Math.round((vehicleTotal + hotelTotal) * 100) / 100).toLocaleString('en-IN')}. Selected stays cover ${selectedStays.length} of ${nights} nights. ${pendingNights > 0 ? `${pendingNights} hotel night(s) are not included yet. ` : ''}Estimate only; not a final quote.`,
+    estimate: `Vehicle plus priced selected stays estimate: INR ${(Math.round((vehicleTotal + hotelTotal) * 100) / 100).toLocaleString('en-IN')}. Priced selected stays: ${selectedStays.length ? `INR ${(Math.round(hotelTotal * 100) / 100).toLocaleString('en-IN')}` : 'none selected'}; cover ${selectedStays.length} of ${nights} nights. ${quoteRequiredStays > 0 ? `${quoteRequiredStays} selected stay(s) need a price quote. ` : ''}${pendingNights > 0 ? `${pendingNights} unpriced or unselected hotel night(s) are not included yet. ` : ''}Estimate only; not a final quote.`,
     inclusions: [
       `Requested private vehicle: ${selectedVehicle.name} for ${tripDays} days.`,
       `${selectedStays.length} selected hotel night(s); see the selected-stays section for details.`,
@@ -707,7 +715,7 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
         </div> : <p className="planner-empty">{capacityError ? 'Your itinerary will appear once your selected places fit within your dates.' : 'Choose your start and end dates to build your day-by-day plan.'}</p>)}
 
         {step === 4 && invalidRooms && <p className="enquiry-error" role="alert">Enter a whole number of rooms with enough capacity for everyone, including children.</p>}
-        {step === 4 && !invalidRooms && dayPlans.length > 0 && <div className="planner-trip-estimate" role="status"><strong>Vehicle + selected stays: ₹{(Math.round((vehicleTotal + hotelTotal) * 100) / 100).toLocaleString('en-IN')}</strong><span>Vehicle: ₹{vehicleTotal.toLocaleString('en-IN')} · Selected stays: ₹{(Math.round(hotelTotal * 100) / 100).toLocaleString('en-IN')} ({selectedStays.length}/{nights} nights)</span><span>{stayOccupancyNote} Selected meals are included. {pendingNights > 0 ? `${pendingNights} unselected hotel nights are not included. ` : ''}Optional extras and charges outside the listed rates are excluded. Estimate only; AVELOF will confirm a final quote.</span></div>}
+        {step === 4 && !invalidRooms && dayPlans.length > 0 && <div className="planner-trip-estimate" role="status"><strong>Vehicle + priced selected stays: ₹{(Math.round((vehicleTotal + hotelTotal) * 100) / 100).toLocaleString('en-IN')}</strong><span>Vehicle: ₹{vehicleTotal.toLocaleString('en-IN')} · Priced selected stays: {pricedHotelTotal} ({selectedStays.length}/{nights} nights)</span><span>{quoteRequiredStays > 0 ? `${quoteRequiredStays} selected hotel ${quoteRequiredStays === 1 ? 'stay needs' : 'stays need'} a price quote and is not included. ` : ''}{stayOccupancyNote} Selected meals are included. {pendingNights > 0 ? `${pendingNights} unpriced or unselected hotel nights are not included. ` : ''}Optional extras and charges outside the listed rates are excluded. Estimate only; AVELOF will confirm a final quote.</span></div>}
         {step === 5 && (receipt ? <section className="review-ready" role="status"><h3>Thank you for submitting your details.</h3><p>Your enquiry has been saved. This is not a confirmed booking. AVELOF will help refine your selections and arrange a final itinerary with you.</p><p>Booking enquiry ID: <strong>{receipt.reference}</strong></p>{submittedTripPdfData && <DownloadItineraryPdfButton data={submittedTripPdfData} label="Download your trip PDF" />}<a className="text-link" href={enquiryPath(receipt)}>View your bookings <ArrowRight size={16} /></a></section> : <>
           <section className="planner-pdf-prompt" aria-label="Download your itinerary">
             <div><h3>Your trip plan is ready.</h3><p>Download a branded PDF of your selected dates, places, stays, vehicle, activities and estimates before you send your contact details.</p><p className="planner-pdf-assurance"><FileDown size={16} aria-hidden="true" /> This is a planning guide, not your final trip. AVELOF will help refine and arrange your itinerary.</p></div>

@@ -82,3 +82,49 @@ test('planner follows package defaults and stitches custom day trips through Sri
     await browser.close()
   }
 })
+
+test('planner excludes request-only hotel rates from estimates and calls them out', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  const id = '00000000-0000-4000-8000-000000000091'
+  const hotel = {
+    id, hotelId: 'AVELOF_HTL_10091SRG', name: 'Srinagar Price Request Stay', propertyType: 'Hotel',
+    location: 'Srinagar', category: 'Premium', description: 'A Srinagar hotel available by enquiry.',
+    price: 0, originalPrice: 0, discountPercent: 23, roomRates: [{ roomType: 'Room details on request', price: 0 }],
+    roomTypes: ['Room details on request'], mealPlan: 'Room only', breakfastPrice: 0, dinnerPrice: 0,
+    heating: 'Room heaters', hotColdAc: false, amenities: ['Wi-Fi'], highlights: ['Near the market'],
+    checkIn: '14:00', checkOut: '11:00', photos: [`/api/hotel-images/${id}/0`], averageRating: null, reviewCount: 0,
+  }
+  let enquiry
+  await page.route('**/api/hotels*', (route) => route.fulfill({ json: { hotels: [hotel], total: 1, page: 1, pageSize: 25 } }))
+  await page.route('**/api/hotel-images/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"/>' }))
+  await page.route('**/api/enquiries', (route) => {
+    enquiry = route.request().postDataJSON()
+    return route.fulfill({ status: 201, json: { saved: true, requestReference: enquiry.reference, reference: 'AVELOF_CSTM_10091' } })
+  })
+  try {
+    await page.goto(origin)
+    const planner = page.locator('.trip-planner')
+    await planner.getByLabel('Start date').fill('2099-06-01')
+    await planner.getByLabel('End date').fill('2099-06-05')
+    await planner.getByRole('button', { name: 'Next: places' }).click()
+    await planner.getByRole('button', { name: 'Next: vehicle' }).click()
+    await planner.getByRole('button', { name: 'Next: activities' }).click()
+    await planner.getByRole('button', { name: 'Next: hotels' }).click()
+    const card = planner.locator('.planner-hotel-card').filter({ hasText: hotel.name }).first()
+    await card.locator('.planner-hotel-tile').click()
+    assert.equal(await card.locator('.hotel-rates strong[role="status"]').innerText(), 'Price on request')
+    const estimate = await planner.locator('.planner-trip-estimate').innerText()
+    assert.match(estimate, /selected hotel stay needs a price quote/i)
+    assert.doesNotMatch(estimate, /₹0/)
+    await planner.getByRole('button', { name: 'Continue with this plan' }).click()
+    const form = page.locator('.enquiry-form')
+    await form.getByLabel('Name', { exact: true }).fill('Planner Request Price Guest')
+    await form.getByLabel('Phone number').fill('9876543210')
+    await form.getByRole('button', { name: 'Submit enquiry', exact: true }).click()
+    await page.getByRole('heading', { name: 'Thank you for submitting your details.' }).waitFor()
+    assert.match(enquiry.fields.placesToVisit, /hotel rate: Price on request/i)
+    assert.match(enquiry.fields.planningNote, /needs a price quote/i)
+    assert.doesNotMatch(JSON.stringify(enquiry.fields), /₹0/)
+  } finally { await browser.close() }
+})

@@ -40,8 +40,8 @@ export default function OfferBanner() {
   const registered = useRegisteredHotels(true)
   const hotels = selectFeaturedHotels(registered.hotels.map((hotel) => ({
     ...hotel,
-    price: hotelNightlyPrice(hotel, false, false),
-    originalPrice: selectedHotelRoom(hotel)?.originalPrice ?? hotel.originalPrice,
+    price: hotel.price > 0 ? hotelNightlyPrice(hotel, false, false) : 0,
+    originalPrice: hotel.price > 0 ? selectedHotelRoom(hotel)?.originalPrice ?? hotel.originalPrice : undefined,
   })))
   const offers: BannerOffer[] = [
   ...tourPackages.filter((item) => !item.underDevelopment).map((item) => ({
@@ -59,8 +59,8 @@ export default function OfferBanner() {
   ...hotels.map((hotel) => ({
     id: `hotels-${hotel.id}`, title: `Hotels · ${hotel.location}`,
     description: `${hotel.name} · ${hotelCategoryLabel(hotel.category)}`,
-    image: hotel.image, price: hotel.price, originalPrice: hotel.originalPrice, discountPercent: hotel.discountPercent,
-    priceLabel: `from / room / night · ${hotel.breakfastPrice === undefined ? hotel.mealPlan ?? 'Room only' : 'Room only'}`,
+    image: hotel.image, price: hotel.price > 0 ? hotel.price : undefined, originalPrice: hotel.price > 0 ? hotel.originalPrice : undefined, discountPercent: hotel.price > 0 ? hotel.discountPercent : undefined,
+    priceLabel: hotel.price > 0 ? `from / room / night · ${hotel.breakfastPrice === undefined ? hotel.mealPlan ?? 'Room only' : 'Room only'}` : 'Price on request',
     referenceLabel: 'Original price', href: `/hotels/${hotel.id}`,
   })),
   ...(!hotels.length ? [{

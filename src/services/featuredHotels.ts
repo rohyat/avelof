@@ -15,7 +15,7 @@ const categoryRanks: Record<string, number> = {
 
 export function selectFeaturedHotels<T extends Pick<Hotel, 'id' | 'category' | 'location' | 'price'>>(hotels: readonly T[]): T[] {
   const ranked = hotels.filter((hotel) => (categoryRanks[hotel.category] ?? 0) > 0)
-    .sort((a, b) => categoryRanks[b.category] - categoryRanks[a.category] || a.price - b.price || a.id.localeCompare(b.id))
+    .sort((a, b) => categoryRanks[b.category] - categoryRanks[a.category] || (a.price > 0 ? a.price : Number.MAX_SAFE_INTEGER) - (b.price > 0 ? b.price : Number.MAX_SAFE_INTEGER) || a.id.localeCompare(b.id))
   const locations = new Set<string>()
   return ranked.filter((hotel) => {
     const location = hotel.location.trim().toLowerCase()

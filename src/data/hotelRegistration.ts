@@ -83,15 +83,20 @@ export function hotelCategoryOptionLabel(category: string, currentCategory?: str
     : label
 }
 export const registrationRoomTypes = ['Deluxe', 'Premium', 'Family', 'Suite', 'Dal view'] as const
-export const hotelRoomTypes = ['Standard', ...registrationRoomTypes] as const
+export const roomDetailsOnRequest = 'Room details on request' as const
+export const hotelRoomTypes = ['Standard', ...registrationRoomTypes, roomDetailsOnRequest] as const
 export function roomTypesFor(exactLocation?: string): readonly (typeof registrationRoomTypes)[number][] {
   const isDalLake = exactLocation === 'Dal Lake' || exactLocation === 'Near Dal Lake'
   return isDalLake ? registrationRoomTypes : registrationRoomTypes.filter((rt) => rt !== 'Dal view') as unknown as (typeof registrationRoomTypes)[number][]
 }
 export const hotelRoomOccupancy = (roomType?: string) => roomType === 'Family' ? 4 : roomType === 'Dal view' ? 2 : 2
 export const hotelRoomMealMultiplier = (roomType?: string) => roomType === 'Family' ? 2 : 1
-export const hotelRoomRateBasis = (roomType?: string) => `per room per night for ${hotelRoomOccupancy(roomType)} people`
-export const minimumHotelRooms = (people: number, roomType?: string) => Math.max(1, Math.ceil(people / hotelRoomOccupancy(roomType)))
+export const hotelRoomRateBasis = (roomType?: string) => roomType === roomDetailsOnRequest
+  ? 'per room per night; room type and capacity to be confirmed'
+  : `per room per night for ${hotelRoomOccupancy(roomType)} people`
+export const minimumHotelRooms = (people: number, roomType?: string) => roomType === roomDetailsOnRequest
+  ? 1
+  : Math.max(1, Math.ceil(people / hotelRoomOccupancy(roomType)))
 const roomComfortHighlights = ['Private attached bathrooms', 'In-room tea & coffee facilities'] as const
 export const hotelHighlightOptions = ['Mountain views', 'Near the market', 'Near local attractions', 'Garden or outdoor space', 'On-site restaurant', 'Room service', 'Family-friendly stay', 'Centralised heating', ...roomComfortHighlights, 'On-site cafe'] as const
 export const houseboatHighlightOptions = ['Lake views', 'Traditional walnut-wood interiors', 'Near the Boulevard', 'Family-friendly stay', 'Home-cooked Kashmiri meals', 'Peaceful location', ...roomComfortHighlights] as const

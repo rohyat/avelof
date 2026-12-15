@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromium } from 'playwright'
-import { hotelSubmissionSchema, validHotelRoomRates } from '../src/services/hotelSchema.ts'
+import { hotelModerationSchema, hotelSubmissionSchema, publicHotelSchema, validHotelRoomRates } from '../src/services/hotelSchema.ts'
 import { hotelIdPattern, hotelLookupIdPattern } from '../src/data/hotelRegistration.ts'
 
 const origin = process.env.AVELOF_HOTEL_TEST_URL || 'http://localhost:8792'
@@ -26,6 +26,16 @@ test('houseboat schema rules', () => {
   const countFree = { ...base, roomRates: [{ roomType: 'Deluxe', price: 4000 }], roomTypes: ['Deluxe'], totalRooms: 0 }
   assert.equal(hotelSubmissionSchema.safeParse(countFree).success, true)
   assert.equal(validHotelRoomRates(countFree), true)
+  const onRequest = { ...base, price: 0, roomRates: [{ roomType: 'Room details on request', price: 0 }], roomTypes: ['Room details on request'], totalRooms: 0 }
+  assert.equal(hotelSubmissionSchema.safeParse(onRequest).success, true)
+  assert.equal(validHotelRoomRates(onRequest), true)
+  assert.equal(hotelModerationSchema.safeParse({ id: base.id, version: 0, status: 'approved', ownerNote: 'Confirm the rate on request.', price: 0, roomRates: onRequest.roomRates }).success, true)
+  const { contactName, phone, publicationConsent, ...publicOnRequest } = onRequest
+  void contactName; void phone; void publicationConsent
+  assert.equal(publicHotelSchema.safeParse({ ...publicOnRequest, hotelId: 'AVELOF_HB_10001SXR', photos: photo(base.id), averageRating: null, reviewCount: 0 }).success, true)
+  const mixedRates = { ...base, roomRates: [{ roomType: 'Deluxe', price: 0 }, { roomType: 'Family', price: 4000 }], roomTypes: ['Deluxe', 'Family'], totalRooms: 0 }
+  assert.equal(hotelSubmissionSchema.safeParse(mixedRates).success, true)
+  assert.equal(validHotelRoomRates(mixedRates), true)
   assert.equal(hotelSubmissionSchema.safeParse({ ...base, extraBedPrice: 800 }).success, true)
   assert.equal(hotelSubmissionSchema.safeParse({ ...base, extraBedPrice: -100 }).success, false)
   assert.equal(hotelSubmissionSchema.safeParse({ ...base, location: 'Gulmarg', exactLocation: 'Dal Lake' }).success, false)
@@ -61,12 +71,12 @@ test('houseboat registration and stays filter', async (context) => {
         assert.equal(await page.locator('.registration-room-rate').count(), 4)
         for (const roomType of ['Deluxe', 'Premium', 'Family', 'Suite']) {
           assert.equal(await page.getByLabel(`${roomType} bedrooms`, { exact: true }).count(), 0)
-          assert.equal(await page.getByLabel(`${roomType} rate (INR)`, { exact: true }).inputValue(), '0')
+          assert.equal(await page.getByLabel(`${roomType} rate (INR)`, { exact: true }).inputValue(), '')
         }
         for (const label of ['Breakfast add-on (INR)', 'Dinner add-on (INR)', 'Extra bed charge (INR)']) {
           assert.equal(await page.getByLabel(label, { exact: true }).inputValue(), '0')
         }
-        assert.match(await page.locator('.hotel-room-types').innerText(), /Enter your B2B travel-agent rate for each room type you offer/)
+        assert.match(await page.locator('.hotel-room-types').innerText(), /Leave the rate blank and select Price on request/)
         await page.getByRole('button', { name: 'Submit houseboat for approval' }).waitFor()
         await page.getByLabel('Hotel', { exact: true }).check()
         assert.equal(await page.getByRole('combobox', { name: 'Location', exact: true }).inputValue(), '')

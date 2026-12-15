@@ -67,6 +67,11 @@ test('package options rank by smoothed reviews, value and amenities, never showi
   assert.deepEqual(hotelsForPackageStay(single, 'deluxe', stay).map(({ name }) => name), ['Many strong reviews', 'One perfect review'])
 })
 
+test('a price-on-request hotel is not scored as the cheapest package option', () => {
+  const hotels = [hotel('request', 'Rate on request', 'Deluxe', 0), hotel('priced', 'Priced stay', 'Deluxe', 2500)]
+  assert.deepEqual(hotelsForPackageStay(hotels, 'deluxe', stay).map(({ name }) => name), ['Priced stay', 'Rate on request'])
+})
+
 test('every itinerary stay link points at an existing stay card for the right destination', () => {
   for (const item of tourPackages) {
     for (const stop of item.itinerary) {

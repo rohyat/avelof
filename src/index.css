@@ -1072,6 +1072,8 @@ body.enquiry-open { overflow: hidden; }
 .partner-registration-page .hotel-room-types .number-stepper-label { display: block; font-size: 13px; line-height: 20px; }
 .partner-registration-page .hotel-room-types > small { margin: 0; }
 .registration-room-rate { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding-bottom: 20px; border-bottom: 1px solid #dfe8e1; min-width: 0; }
+.room-rate-on-request { display: flex !important; align-items: center; gap: 8px !important; }
+.room-rate-on-request input { width: auto !important; }
 .hotel-feature { display: inline-flex; align-items: center; gap: 9px; min-width: 0; line-height: 1.5; }
 .hotel-feature svg { flex: 0 0 18px; color: var(--forest); }
 .hotel-feature-list { display: grid; gap: 12px; padding: 0; list-style: none; }
