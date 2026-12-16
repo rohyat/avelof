@@ -58,6 +58,13 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   const { forest, deep, gold, ink, muted, paper, pale, goldPale, bluePale, red, blush, white, yellow } = colors
   const stays = itineraryStays(data)
   const hotelGroups = stays.map(stay => ({ ...stay, hotels: selectedStayHotels(data, hotels, stay.location, stay.propertyType) }))
+  const allStaysHaveExactNames = hotelGroups.length > 0 && hotelGroups.every(group => {
+    const naming = data.hotelNames[group.key]
+    return group.hotels.length > 0 || Boolean(naming && !naming.useCategory && naming.name.trim())
+  })
+  const hotelAvailabilityLine = allStaysHaveExactNames
+    ? 'Based on availability, one of these exact hotels will be confirmed for each stay.'
+    : "Choose exact hotel names for each stay; we'll confirm availability before booking."
   const vehicle = rentalCars.find(item => item.name === data.transport)!
   const paths = new Set([avelofLogo, hdfcLogo, upiLogo, desktopHomepageImage, ...paymentAppLogos, gallery.valleyRiver.image, gallery.houseboat.image, vehicle.image, ...data.days.map(day => day.image),
     ...hotelGroups.flatMap(group => group.hotels.map(hotel => data.hotelPhotos[hotel.id] ?? hotel.image))])
@@ -400,8 +407,8 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     const stayLabelHeight = lines(stayLabel, 170, 17, false, true).length * 7.8
     const height = group.hotels.length ? headingHeight + 30 + 3 + nameHeight + 9 : headingHeight + stayLabelHeight + 25
     if (y + height > 266) {
-      page('YOUR HOTEL STAYS', accommodationIncluded ? 'Selected hotel stays.' : 'Optional hotel stays.', accommodationIncluded ? 'Named properties are requested; availability must be confirmed before booking.' : 'Accommodation is excluded from this quote. These stays are suggestions only.')
-      text(accommodationIncluded ? 'Final hotels will be confirmed at booking.' : 'Contact AVELOF to add accommodation.', 14, 65, { size: 9, color: muted })
+      page('YOUR HOTEL STAYS', accommodationIncluded ? 'Exact hotel stays.' : 'Optional hotel stays.', accommodationIncluded ? hotelAvailabilityLine : 'Accommodation is excluded from this quote. These stays are suggestions only.')
+      if (!accommodationIncluded) text('Contact AVELOF to add accommodation.', 14, 65, { size: 9, color: muted })
       y = 74
     }
     const top = y
@@ -409,7 +416,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     if (!group.hotels.length) {
       box(14, top + headingHeight, 182, height - headingHeight, pale)
       text(stayLabel, 20, top + headingHeight + 11, { size: 17, serif: true, color: forest, width: 170 })
-      text(hasExactName ? 'Named property requested; availability must be confirmed before booking.' : 'Choose a specific property or enter its exact name. Availability must be confirmed before booking.', 20, top + headingHeight + stayLabelHeight + 15, { size: 9, color: muted, width: 170 })
+      text(hasExactName ? 'Exact property requested.' : 'Choose a specific property or enter its exact name.', 20, top + headingHeight + stayLabelHeight + 15, { size: 9, color: muted, width: 170 })
     }
     group.hotels.forEach((hotel, i) => {
       const x = 14 + i * 62

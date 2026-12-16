@@ -96,6 +96,26 @@ test('PDF shows upgraded stay categories and photographs without changing the pa
   } finally { globalThis.fetch = nativeFetch }
 })
 
+test('hotel pages use exact stay names and one availability line', async () => {
+  const nativeFetch = globalThis.fetch
+  globalThis.fetch = async path => new Response(await readFile(new URL(`../public${path}`, import.meta.url)))
+  try {
+    const draft = resizeItinerary(fresh(), 6)
+    for (const stay of itineraryStays(draft)) {
+      draft.hotelNames[stay.key] = { useCategory: false, name: `${stay.location} Exact Hotel` }
+    }
+    const { pdf } = await capturePdfText(draft, [])
+    const pages = pdf.internal.pages.slice(1).map(page => page.join('\n'))
+    const hotelPages = pages.filter(page => page.includes('YOUR HOTEL STAYS'))
+    assert.ok(hotelPages.length)
+    assert.ok(hotelPages.every(page => page.includes('Exact hotel stays.')))
+    assert.ok(hotelPages.every(page => page.includes('Based on availability, one of these exact hotels will be confirmed for each stay.')))
+    assert.ok(hotelPages.every(page => !page.includes('Final hotels will be confirmed at booking.')))
+    assert.ok(hotelPages.every(page => !page.toLowerCase().includes('similar')))
+    for (const stay of itineraryStays(draft)) assert.ok(hotelPages.some(page => page.includes(`${stay.location} Exact Hotel`)))
+  } finally { globalThis.fetch = nativeFetch }
+})
+
 test('pricing page lists activities without prices and shows accurate adult, child and package totals', async () => {
   const nativeFetch = globalThis.fetch
   globalThis.fetch = async path => new Response(await readFile(new URL(`../public${path}`, import.meta.url)))
