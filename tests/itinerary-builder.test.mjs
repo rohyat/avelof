@@ -90,6 +90,7 @@ test('PDF shows upgraded stay categories and photographs without changing the pa
     assert.ok(output.includes('Premium hotel'))
     assert.ok(output.includes('Classic hotel'))
     assert.ok(output.includes(upgraded.name))
+    assert.ok(!output.toLowerCase().includes('similar'), 'PDF does not suggest substitute hotels')
     assert.ok(Object.values(pdf.internal.collections.addImage_images).some(image => image.alias === upgraded.image))
     assert.equal(draft.tier, 'classic')
   } finally { globalThis.fetch = nativeFetch }
@@ -693,6 +694,10 @@ test('dynamic PDF embeds selected hotels and preserves the design, links and edi
     const standardPdf = await buildEditableItineraryPdf(resizeItinerary(fresh(), 6), [])
     assert.ok(standardPdf.getNumberOfPages() >= 6, 'expanded checklist retains branded sections with adaptive pagination')
     assert.ok(standardPdf.output().includes('Aisha Khan'), 'guest name embedded in PDF title')
+    const standardHotelPages = standardPdf.internal.pages.slice(1).filter(page => page.join('\n').includes('YOUR HOTEL STAYS'))
+    assert.ok(standardHotelPages.length)
+    assert.ok(standardHotelPages.some(page => page.join('\n').includes('Choose a specific property or enter its exact name.')))
+    assert.ok(standardHotelPages.every(page => !page.join('\n').toLowerCase().includes('similar')))
     const draft = resizeItinerary(fresh(), 9)
     draft.pricePerPerson = 21000; draft.travellers = 4; draft.roomsPerNight = 3; draft.roomTypes = ['Double', 'Family', 'Double']; draft.roomExtraBeds = [false, false, true]
     draft.days[1] = destinationDay('Sonamarg', 1)
@@ -720,6 +725,8 @@ test('dynamic PDF embeds selected hotels and preserves the design, links and edi
     assert.equal(dayText.split('1 DOUBLE, 1 FAMILY, 1 DOUBLE + EXTRA BED').length - 1, draft.days.length - 1, 'every overnight shows the room types')
     const hotelText = pages.filter(page => page.includes('YOUR HOTEL STAYS')).flatMap(page => [...page.matchAll(/\((.*?)\) Tj/g)].map(match => match[1])).join(' ')
     assert.ok(hotelText.includes('3 ROOMS PER NIGHT') && hotelText.includes('1 DOUBLE, 1 FAMILY, 1 DOUBLE + EXTRA BED'))
+    assert.ok(hotelText.includes(hotels[0].name), 'selected website hotel appears by its exact property name')
+    assert.ok(!hotelText.toLowerCase().includes('similar'), 'hotel section does not imply unnamed alternatives')
     const pageText = page => [...page.matchAll(/\((.*?)\) Tj/g)].map(match => match[1]).join(' ')
     assert.ok(pageText(pages[0]).includes('20% ADVANCE') && pageText(pages[0]).includes('80% AFTER THE TRIP'))
     assert.ok(pages.some(page => page.includes('YOUR SELECTED VEHICLE')))

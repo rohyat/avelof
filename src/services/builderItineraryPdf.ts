@@ -395,10 +395,12 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     const headingHeight = lines(heading, 182, 9, true).length * 4.2 + 3
     const nameHeight = Math.max(0, ...group.hotels.map(hotel => lines(hotel.name, 52, 12, false, true).length * 5.51))
     const stayLabel = stayDisplayName(data, group.location, group.propertyType)
+    const hotelNaming = data.hotelNames[group.key]
+    const hasExactName = Boolean(hotelNaming && !hotelNaming.useCategory && hotelNaming.name.trim())
     const stayLabelHeight = lines(stayLabel, 170, 17, false, true).length * 7.8
     const height = group.hotels.length ? headingHeight + 30 + 3 + nameHeight + 9 : headingHeight + stayLabelHeight + 25
     if (y + height > 266) {
-      page('YOUR HOTEL STAYS', accommodationIncluded ? 'These hotels or similar stays.' : 'Optional hotel stays.', accommodationIncluded ? 'The hotels shown or similar alternatives will be provided, subject to availability.' : 'Accommodation is excluded from this quote. These stays are suggestions only.')
+      page('YOUR HOTEL STAYS', accommodationIncluded ? 'Selected hotel stays.' : 'Optional hotel stays.', accommodationIncluded ? 'Named properties are requested; availability must be confirmed before booking.' : 'Accommodation is excluded from this quote. These stays are suggestions only.')
       text(accommodationIncluded ? 'Final hotels will be confirmed at booking.' : 'Contact AVELOF to add accommodation.', 14, 65, { size: 9, color: muted })
       y = 74
     }
@@ -407,7 +409,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     if (!group.hotels.length) {
       box(14, top + headingHeight, 182, height - headingHeight, pale)
       text(stayLabel, 20, top + headingHeight + 11, { size: 17, serif: true, color: forest, width: 170 })
-      text('Exact or similar stay, subject to availability. Final property confirmed at booking.', 20, top + headingHeight + stayLabelHeight + 15, { size: 9, color: muted, width: 170 })
+      text(hasExactName ? 'Named property requested; availability must be confirmed before booking.' : 'Choose a specific property or enter its exact name. Availability must be confirmed before booking.', 20, top + headingHeight + stayLabelHeight + 15, { size: 9, color: muted, width: 170 })
     }
     group.hotels.forEach((hotel, i) => {
       const x = 14 + i * 62
