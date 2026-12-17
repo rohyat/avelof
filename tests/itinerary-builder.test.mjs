@@ -521,8 +521,8 @@ test('Gondola counts all adults and children and legacy chain vehicles remain vi
   draft.packageItems = draft.packageItems.map(item => item.id === 'gondola'
     ? { ...item, included: true, quantity: 1, childOptions: item.childOptions.map(option => ({ ...option, selected: option.id === 'gondola-phase1' })) }
     : item.id === 'chain-vehicle' ? { ...item, included: true, pricePerUnit: undefined, quantity: 2 } : item)
-  assert.equal(getPackagePricing(draft).activityTotal, 9900)
-  assert.equal(getPackagePricing({ ...draft, numAdults: undefined }).activityTotal, 9900)
+  assert.equal(getPackagePricing(draft).activityTotal, 6000)
+  assert.equal(getPackagePricing({ ...draft, numAdults: undefined }).activityTotal, 6000)
 })
 
 test('snowfall chain vehicles are optional at INR 3,000 and old labels are updated', () => {

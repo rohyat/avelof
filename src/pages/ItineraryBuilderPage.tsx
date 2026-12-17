@@ -336,6 +336,7 @@ export default function ItineraryBuilderPage() {
                     <label htmlFor={`qty-${item.id}`}>Number of Gondola guests</label>
                     <input type="number" id={`qty-${item.id}`} value={getGuestDistribution(draft).total} readOnly />
                   </div>
+                  <p className="itinerary-gondola-price-note"><strong>Gondola tickets:</strong> INR {gondolaPhasePrices.phase1.toLocaleString('en-IN')} per person for Phase 1; INR {gondolaPhasePrices.phase2.toLocaleString('en-IN')} per person for Phase 1 &amp; 2. Subject to availability; charged separately from the package total.</p>
                 </div>}
                 <button type="button" className="button button-outline" aria-label={`Remove item ${index + 1}`} disabled={draft.packageItems.length <= 1} onClick={() => edit({ ...draft, packageItems: draft.packageItems.filter(value => value.id !== item.id) })}><Trash2 size={16} /></button>
               </div>)}</div>
@@ -355,6 +356,10 @@ export default function ItineraryBuilderPage() {
               const pricing = getPackagePricing(draft)
               const activitiesSummary = getActivitiesSummary(draft)
               const amount = (value: number) => value.toLocaleString('en-IN', { maximumFractionDigits: 0 })
+              const gondola = draft.packageItems.find(item => item.id === 'gondola' && item.included)
+              const gondolaPhase2 = gondola?.childOptions?.some(option => option.id === 'gondola-phase2' && option.selected)
+              const gondolaSelected = gondola?.childOptions?.some(option => option.selected)
+              const pricedActivitiesSummary = activitiesSummary.split(', ').filter(activity => !activity.startsWith('Gulmarg Gondola tickets')).join(', ')
               
               return <div className="itinerary-pricing-tiles">
                 <div className="itinerary-price-tile">
@@ -368,7 +373,12 @@ export default function ItineraryBuilderPage() {
                   {pricing.distribution.numAdults > 0 && <p className="itinerary-price-per-person">INR {amount(pricing.adultWithActivities)} per adult</p>}
                   {pricing.distribution.numChildren > 0 && <p className="itinerary-price-per-person">INR {amount(pricing.childWithActivities)} per child</p>}
                   <p className="itinerary-price-total">Total: INR {amount(pricing.totalWithActivities)}</p>
-                  <p className="itinerary-activities-included"><strong>Included activities:</strong> {activitiesSummary}</p>
+                  <p className="itinerary-activities-included"><strong>Included activities:</strong> {pricedActivitiesSummary}</p>
+                </div>}
+                {gondola && gondolaSelected && <div className="itinerary-gondola-price-note itinerary-gondola-price-breakdown">
+                  <strong>Gulmarg Gondola tickets, priced separately</strong>
+                  <span>INR {amount(gondolaPhase2 ? gondolaPhasePrices.phase2 : gondolaPhasePrices.phase1)} per person · {gondolaPhase2 ? 'Phase 1 & 2' : 'Phase 1'}</span>
+                  <span>Subject to availability. This ticket rate is not added to the package total.</span>
                 </div>}
               </div>
             })()}

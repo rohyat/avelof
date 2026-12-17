@@ -100,7 +100,9 @@ export function calculateActivityPrice(item: ItineraryDraft['packageItems'][numb
   return item.pricePerUnit * (item.quantity ?? 1)
 }
 export function totalActivityPrice(draft: ItineraryDraft): number {
-  return synchronizeActivityGuests(draft).packageItems.reduce((sum, item) => sum + calculateActivityPrice(item), 0)
+  return synchronizeActivityGuests(draft).packageItems
+    .filter(item => item.id !== 'gondola')
+    .reduce((sum, item) => sum + calculateActivityPrice(item), 0)
 }
 export function formatActivityDisplay(item: ItineraryDraft['packageItems'][number]): { label: string; quantity?: number } {
   // For gondola, show phase selection instead of quantity

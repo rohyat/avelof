@@ -15,19 +15,19 @@ test('requested rates apply per vehicle and per guest, including saved drafts', 
   Object.assign(gondola, { included: true, pricePerUnit: 900 })
   gondola.childOptions = gondola.childOptions.map(option => ({ ...option, price: 1000, selected: false }))
   const synced = synchronizeActivityGuests(draft)
-  assert.equal(synced.packageItems.find(item => item.id === 'chain-vehicle').label, 'Chain vehicles from Tangmarg to Gulmarg')
+  assert.equal(synced.packageItems.find(item => item.id === 'chain-vehicle').label, 'Chain vehicles from Tangmarg to Gulmarg during snowfall')
   assert.equal(synced.packageItems.find(item => item.id === 'gondola').childOptions[1].price, 1800)
   assert.equal(getPackagePricing(draft).activityTotal, 5700)
   gondola.childOptions[0].selected = true
-  assert.equal(getPackagePricing(draft).activityTotal, 7300)
+  assert.equal(getPackagePricing(draft).activityTotal, 5700)
   gondola.childOptions[1].selected = true
-  assert.equal(getPackagePricing(draft).activityTotal, 9300)
+  assert.equal(getPackagePricing(draft).activityTotal, 5700)
   gondola.childOptions[0].selected = false
-  assert.equal(getPackagePricing(draft).activityTotal, 9300)
+  assert.equal(getPackagePricing(draft).activityTotal, 5700)
   assert.match(getActivityLabels(draft).join(', '), /Phase 1 & 2/)
   union.quantity = 2
   chain.quantity = 2
-  assert.equal(getPackagePricing(draft).activityTotal, 15000)
+  assert.equal(getPackagePricing(draft).activityTotal, 11400)
 })
 
 test('PDF shows the combined price and included activities', async () => {
@@ -42,7 +42,7 @@ test('PDF shows the combined price and included activities', async () => {
     }
     const pdf = await buildEditableItineraryPdf(draft, [])
     const output = pdf.internal.pages.slice(1).map(page => page.join('\n')).join('\n')
-    assert.ok(output.includes('INR 9,300'))
+    assert.ok(output.includes('INR 5,700'))
     assert.ok(output.includes('Phase 1 & 2, Qty 2'))
     assert.ok(output.includes('Chain vehicles from Tangmarg to Gulmarg'))
   } finally { globalThis.fetch = nativeFetch }
