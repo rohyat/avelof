@@ -26,6 +26,8 @@
 .itinerary-package-item .itinerary-checkbox, .itinerary-package-item > input { grid-column: 1 / -1; }
 .itinerary-package-item input[type=checkbox] { flex-shrink: 0; width: 20px; height: 20px; }
 .itinerary-package-item > span { align-self: center; font-size: 13px; font-weight: 600; }
+.itinerary-shikara-duration { grid-column: 1 / -1; display: grid; gap: 7px; padding: 10px 12px; border-left: 4px solid var(--forest); background: var(--glacier); }
+.itinerary-shikara-duration p { margin: 0; font-size: 12px; }
 .itinerary-hotel-option { display: grid; gap: 8px; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
 .itinerary-hotel-categories { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
 .itinerary-hotel-categories button { min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--forest); font: inherit; font-size: 12px; cursor: pointer; }

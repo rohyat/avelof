@@ -78,6 +78,22 @@ test('Daksum can be selected as an overnight and assigned a custom hotel', async
   } finally { await browser.close() }
 })
 
+test('Shikara duration can be changed to 90 minutes and is marked for confirmation', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  try {
+    const page = await browser.newPage()
+    await setup(page)
+    await page.goto(`${origin}/admin/panel/itineraries`)
+    await page.locator('.itinerary-package-checklist summary').click()
+    const duration = page.getByLabel('Shikara ride duration')
+    assert.equal(await duration.inputValue(), '60')
+    await duration.selectOption('90')
+    assert.equal(await duration.inputValue(), '90')
+    await page.getByRole('checkbox', { name: '90-minute Shikara ride request (availability and any extra charge to be confirmed)', exact: true }).waitFor()
+    await page.getByText('90 minutes is a request; confirm availability and any additional charge before confirming the itinerary.', { exact: true }).waitFor()
+  } finally { await browser.close() }
+})
+
 test('payment configuration errors block preview until retry succeeds', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   try {

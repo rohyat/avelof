@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowDown, ArrowUp, Download, Plus, RefreshCw, Share2, Trash2 } from 'lucide-react'
 import { z } from 'zod'
 import { rentalCars } from '../data/catalog'
-import { getGuestDistribution, gondolaPhasePrices, itineraryBuilderDestinations, itineraryPackageItems, synchronizeActivityGuests } from '../data/itineraryBuilder'
+import { getGuestDistribution, gondolaPhasePrices, itineraryBuilderDestinations, itineraryPackageItems, shikaraDurationLabel, synchronizeActivityGuests } from '../data/itineraryBuilder'
 import { changeStayHotelTier, itineraryTierNames, stayHotelTier } from '../data/itineraryBuilder'
 import { itineraryTerms } from '../data/itineraryTerms'
 import { changeArrivalPlan, changeItineraryMeals, createItineraryDraft, dayStart, destinationImages, eligibleStayHotels, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, stayDisplayName, suggestedOvernightForDestination, synchronizeItinerary, updateDayPlan, getPackagePricing, getActivitiesSummary } from '../data/itineraryBuilder'
@@ -317,6 +317,13 @@ export default function ItineraryBuilderPage() {
                 <label className="sr-only" htmlFor={`package-item-${item.id}`}>Edit item {index + 1} wording</label>
                 <input id={`package-item-${item.id}`} maxLength={160} value={item.label} onChange={event => edit({ ...draft, packageItems: draft.packageItems.map(value => value.id === item.id ? { ...value, label: event.target.value } : value) })} />
                 <span>{item.included ? 'Included' : 'Excluded'}</span>
+                {item.included && item.id === 'shikara' && <div className="itinerary-shikara-duration">
+                  <label htmlFor="shikara-duration">Shikara ride duration<select id="shikara-duration" value={String(item.durationMinutes ?? 60)} onChange={event => {
+                    const durationMinutes = Number(event.target.value) as 60 | 90
+                    edit({ ...draft, packageItems: draft.packageItems.map(value => value.id === item.id ? { ...value, durationMinutes, label: shikaraDurationLabel(durationMinutes) } : value) })
+                  }}><option value="60">1 hour (complimentary)</option><option value="90">90 minutes (extra charge, if any, to be confirmed)</option></select></label>
+                  {item.durationMinutes === 90 && <p>90 minutes is a request; confirm availability and any additional charge before confirming the itinerary.</p>}
+                </div>}
                 {item.included && (item.id === 'pahalgam-union' || item.id === 'zojila-union' || item.id === 'chain-vehicle' || item.id === 'sonamarg-chain') && <div className="itinerary-quantity-control">
                   <label htmlFor={`qty-${item.id}`}>Number of vehicles</label>
                   <input type="number" id={`qty-${item.id}`} min={1} max={100} value={quantityInputs[item.id] ?? String(item.quantity ?? 1)} onChange={event => changeQuantity(item.id, event.target.value)} onBlur={() => normalizeQuantity(item.id)} />

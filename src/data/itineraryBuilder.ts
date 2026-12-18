@@ -20,7 +20,7 @@ export const itineraryPackageItems = [
   { id: 'pickup-drop', label: 'Arrival pickup and departure drop', included: true, quantity: 1 },
   { id: 'sightseeing', label: 'Transfers and sightseeing as per itinerary', included: true, quantity: 1 },
   { id: 'tolls', label: 'Toll taxes', included: true, quantity: 1 },
-  { id: 'shikara', label: 'Complementary one-hour Shikara ride', included: true, quantity: 1 },
+  { id: 'shikara', label: 'Complementary one-hour Shikara ride', included: true, quantity: 1, durationMinutes: 60 as const },
   { id: 'pahalgam-union', label: 'Pahalgam union cabs for Aru Valley, Betaab Valley and Chandanwari', included: false, pricePerUnit: 2700, quantity: 1 },
   { id: 'chain-vehicle', label: 'Chain vehicles from Tangmarg to Gulmarg during snowfall', included: false, pricePerUnit: 3000, quantity: 1 },
   { id: 'sonamarg-chain', label: 'Chain vehicles in Sonamarg during snowfall', included: false, pricePerUnit: 3000, quantity: 1 },
@@ -34,6 +34,11 @@ export const itineraryPackageItems = [
   { id: 'lunch', label: 'Lunch', included: false, quantity: 1 },
   { id: 'flights', label: 'Flights and travel insurance', included: false, quantity: 1 },
 ]
+export function shikaraDurationLabel(durationMinutes: number | undefined) {
+  return durationMinutes === 90
+    ? '90-minute Shikara ride request (availability and any extra charge to be confirmed)'
+    : 'Complementary one-hour Shikara ride'
+}
 export function itineraryMealChoice(draft: ItineraryDraft) {
   const included = (id: string) => draft.packageItems.some(item => item.id === id && item.included)
   return included('breakfast') ? included('dinner') ? 'both' : 'breakfast' : included('dinner') ? 'dinner' : 'none'

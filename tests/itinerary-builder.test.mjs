@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { arrivalDay, changeArrivalPlan, changeItineraryMeals, createItineraryDraft, destinationByName, destinationDay, destinationImages, eligibleStayHotels, getActivityLabels, getPackagePricing, itineraryBuilderDestinations, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, stayDisplayName, suggestedOvernightForDestination, synchronizeActivityGuests, synchronizeItinerary, updateDayPlan } from '../src/data/itineraryBuilder.ts'
+import { arrivalDay, changeArrivalPlan, changeItineraryMeals, createItineraryDraft, destinationByName, destinationDay, destinationImages, eligibleStayHotels, getActivityLabels, getPackagePricing, itineraryBuilderDestinations, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, shikaraDurationLabel, stayDisplayName, suggestedOvernightForDestination, synchronizeActivityGuests, synchronizeItinerary, updateDayPlan } from '../src/data/itineraryBuilder.ts'
 import { destinations, rentalCars } from '../src/data/catalog.ts'
 import { itineraryContact } from '../src/config.ts'
 import { itineraryDraftSchema } from '../src/services/itineraryBuilderSchema.ts'
@@ -314,6 +314,27 @@ test('Daksum can be selected as an overnight with southern Kashmir route stops a
   assert.ok(itineraryStays(draft).some((stay) => stay.location === 'Daksum' && stay.nights === 1))
   draft.hotelNames.Daksum = { useCategory: false, name: 'My Daksum Hotel' }
   assert.equal(stayDisplayName(draft, 'Daksum'), 'My Daksum Hotel')
+})
+
+test('90-minute Shikara requests appear in inclusions and PDF without changing package price', async () => {
+  const nativeFetch = globalThis.fetch
+  globalThis.fetch = async path => new Response(await readFile(new URL(`../public${path}`, import.meta.url)))
+  try {
+    const draft = {
+      ...fresh(),
+      packageItems: fresh().packageItems.map(item => item.id === 'shikara'
+        ? { ...item, durationMinutes: 90, label: shikaraDurationLabel(90) }
+        : item),
+    }
+    assert.ok(itineraryPackageDetails(draft).inclusions.includes(shikaraDurationLabel(90)))
+    assert.equal(getPackagePricing(draft).baseTotal, getPackagePricing(fresh()).baseTotal)
+    const { pdf, textOnPage } = await capturePdfText(draft, [])
+    const pages = pdf.internal.pages.slice(1).map(page => page.join('\n'))
+    const checklistPage = pages.findIndex(page => page.includes('Clearly included. Clearly extra.')) + 1
+    const paymentPage = pages.findIndex(page => page.includes('Your payment breakdown.')) + 1
+    assert.ok(textOnPage(checklistPage).includes(shikaraDurationLabel(90)))
+    assert.ok(textOnPage(paymentPage).includes(shikaraDurationLabel(90)))
+  } finally { globalThis.fetch = nativeFetch }
 })
 
 test('builder starts fresh for every tier with no guest, preset route, package price or template', () => {
