@@ -28,7 +28,7 @@ const paymentAppLogos = ['/images/phonepe.png', '/images/google-pay.png', '/imag
 const imageCache = new Map<string, Uint8Array>()
 const fontCache = new Map<string, string>()
 const gondolaAvailabilityUrl = 'https://etickets.jammukashmircablecar.com/Ticket/Login.aspx'
-const optionalTransportNote = 'AVELOF will refund or not collect the extra amount for union cabs or chain vehicles that are not used. Union cabs are optional. Chain vehicles in Sonamarg and Gulmarg are needed only during snowfall, depending on road conditions. Stay calm and book with AVELOF.'
+const optionalTransportNote = 'Unused union-cab and snow-chain charges will be refunded or not collected. Union cabs are optional; chains depend on snowfall and road conditions.'
 
 /** Builds the actual document used by both admin preview and download. */
 export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: Hotel[], signal?: AbortSignal, payment?: ItineraryPayment) {
@@ -502,6 +502,10 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   const { distribution } = pricing
   const activities = getActivityLabels(data)
   const gondolaActivity = activities.find(activity => activity.startsWith('Gulmarg Gondola tickets'))
+  const gondolaItem = data.packageItems.find(item => item.id === 'gondola')
+  const gondolaPhase2Selected = gondolaItem?.childOptions?.some(option => option.id === 'gondola-phase2' && option.selected) ?? false
+  const gondolaTicketRate = gondolaPhase2Selected ? gondolaPhasePrices.phase2 : gondolaPhasePrices.phase1
+  const gondolaTicketCount = distribution.total
   const tileActivities = activities.filter(activity => !activity.startsWith('Gulmarg Gondola tickets'))
   const selectedItems = data.packageItems.filter(item => item.included)
   const unionAndChainIds = new Set(['pahalgam-union', 'zojila-union', 'chain-vehicle', 'sonamarg-chain'])
@@ -536,7 +540,8 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   const serviceHeight = (service: string) => Math.max(5.5, lines(service, serviceWidth, serviceFontSize, true).length * serviceFontSize * 0.45864 + serviceSpacing)
   const tileServices = (withActivities: boolean) => [...baseServices, ...(withActivities ? tileActivities : baseActivities.filter(activity => !activity.startsWith('Gulmarg Gondola tickets')))]
   const withExtrasHeading = [selectedUnionCab ? 'UNION CABS' : '', selectedChainVehicle ? 'CHAIN VEHICLES' : ''].filter(Boolean).join(' & ') || 'SELECTED ACTIVITIES'
-  const refundNoteHeight = Math.max(9, lines(optionalTransportNote, 162, 7.5, true).length * 7.5 * 0.45864 + 5)
+  const refundNoteFontSize = 8.5
+  const refundNoteHeight = Math.max(12, lines(optionalTransportNote, 162, refundNoteFontSize, true).length * refundNoteFontSize * 0.45864 + 7)
   const tileServiceHeight = (withActivities: boolean) => tileServices(withActivities).reduce((height, service) => height + serviceHeight(service), 0)
   const serviceListOffset = 17
   const refundNoteOffset = (withActivities: boolean) => Math.max(36, serviceListOffset + tileServiceHeight(withActivities) + 3)
@@ -547,7 +552,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       : Math.max(46, serviceListOffset + tileServiceHeight(withActivities)),
   )
   const tileCount = hasActivities ? 2 : 1
-  const gondolaRowHeight = gondolaActivity ? 28 : 0
+  const gondolaRowHeight = gondolaActivity ? 38 : 0
   const priceAreaHeight = () => 9 + (hasActivities ? tileBaseHeight(true) + 4 : 0) + tileBaseHeight(false) + gondolaRowHeight + 4
   while (serviceFontSize > 7 && priceAreaHeight() > 190) serviceFontSize -= 0.5
   while (serviceSpacing > 1.5 && priceAreaHeight() > 190) serviceSpacing -= 0.5
@@ -600,7 +605,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     if (withActivities && (selectedUnionCab || selectedChainVehicle)) {
       const noteY = y + refundNoteOffset(withActivities)
       box(20, noteY, 170, refundNoteHeight, yellow, 1)
-      text(optionalTransportNote, 24, noteY + 5, { size: 7.5, bold: true, color: deep, width: 162 })
+      text(optionalTransportNote, 24, noteY + 5, { size: refundNoteFontSize, bold: true, color: deep, width: 162 })
     }
     y += height + 4
   }
@@ -611,10 +616,14 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       page('YOUR PACKAGE PRICE', 'Your payment breakdown.', 'Gulmarg Gondola ticket details.')
       y = 70
     }
-    box(14, y, 182, 25, pale, 1)
-    serviceIcon(gondolaActivity, 19, y + 5, forest, 5)
-    text(gondolaActivity, 26, y + 8, { size: 8.5, bold: true, color: forest, width: 164 })
-    text(`Per person: Phase 1 only ${money(gondolaPhasePrices.phase1)}; Phase 1 + Phase 2 ${money(gondolaPhasePrices.phase2)}. Subject to availability.`, 26, y + 18, { size: 7.5, color: muted, width: 164 })
+    box(14, y, 182, gondolaRowHeight, deep, 2)
+    box(14, y, 182, 1.5, gold)
+    const pageNumber = pdf.getNumberOfPages()
+    lightWatermarkRegions.set(pageNumber, [...(lightWatermarkRegions.get(pageNumber) ?? []), { x: 14, y, width: 182, height: gondolaRowHeight }])
+    serviceIcon(gondolaActivity, 19, y + 5, yellow, 5)
+    text(gondolaActivity, 26, y + 8, { size: 8.5, bold: true, color: white, width: 164 })
+    text(`Phase 1: ${money(gondolaPhasePrices.phase1)} per person / Phase 1 + Phase 2: ${money(gondolaPhasePrices.phase2)} per person`, 26, y + 18, { size: 7.5, bold: true, color: yellow, width: 164 })
+    text(`Selected ticket total: ${gondolaTicketCount} x ${money(gondolaTicketRate)} = ${money(gondolaTicketCount * gondolaTicketRate)}. Separate from package price.`, 26, y + 28, { size: 7, bold: true, color: white, width: 164 })
     y += gondolaRowHeight
   }
   y += 3

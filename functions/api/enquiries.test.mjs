@@ -712,12 +712,15 @@ test('room-type rates persist, require consistent minimum prices and remain edit
     const Cookie = login.headers.get('Set-Cookie').split(';')[0]
     const reviewed = roomRates.map((room) => ({ ...room, price: room.price + 100 }))
     const edit = { id: input.id, version: 0, status: 'approved', ownerNote: '', price: 2600.50, breakfastPrice: 0, dinnerPrice: 700, roomRates: reviewed }
-    for (const invalid of [{ roomRates: undefined }, { price: 6100 }, { roomRates: [reviewed[0]] }, { roomRates: reviewed.map((room) => ({ ...room, count: 9 })) }]) {
+    for (const invalid of [{ roomRates: undefined }, { price: 0 }, { price: 6100 }, { roomRates: [reviewed[0]] }, { roomRates: reviewed.map((room) => ({ ...room, count: 9 })) }]) {
       assert.equal((await hotelRequest(DB, bucket, 'PATCH', { ...edit, ...invalid }, { headers: { Cookie } })).status, 400)
     }
     assert.equal((await hotelRequest(DB, bucket, 'PATCH', edit, { headers: { Cookie } })).status, 200)
     const published = (await (await hotelRequest(DB, bucket, 'GET')).json()).hotels[0]
-    assert.deepEqual(published.roomRates, [{ ...reviewed[0], originalPrice: 3901, price: 3004 }, { ...reviewed[1], originalPrice: 9150, price: 7046 }])
+    assert.deepEqual(published.roomRates, [
+      { roomType: 'Standard', originalPrice: 3901, price: 3004 },
+      { roomType: 'Suite', originalPrice: 9150, price: 7046 },
+    ])
     assert.equal(published.price, 3004)
     assert.equal(published.breakfastPrice, 0)
     assert.equal(published.dinnerPrice, 700)
@@ -827,6 +830,7 @@ test('hotel prices add 50% then apply default 23% off, ignoring legacy GST witho
     DB.sqlite.exec('DROP TABLE pricing_settings')
     const independent = await hotelRequest(DB, bucket, 'GET')
     assert.equal(independent.status, 503)
+    assert.equal((await independent.json()).debug_error, undefined)
   } finally { DB.sqlite.close() }
 })
 

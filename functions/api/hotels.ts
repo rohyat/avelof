@@ -51,11 +51,7 @@ export const onRequest: PagesFunction<HotelEnv> = async ({ request, env, waitUnt
       console.error('Hotel listing query failed', { message: errorMsg, error: err })
       const parsed = listSchema.safeParse(Object.fromEntries(new URL(request.url).searchParams))
       if (!parsed.success) return privateReply({ error: 'Invalid hotel filters.' }, 400)
-      const { scope } = parsed.data
-      if (scope !== 'public') return privateReply({ error: `Hotel database error: ${errorMsg}` }, 503)
-      
-      // Return empty list with error for debugging
-      return privateReply({ hotels: [], total: 0, page: 1, pageSize: 25, debug_error: errorMsg })
+      return privateReply({ error: 'Hotel listings are temporarily unavailable. Please try again later.' }, 503)
     }
   }
   

@@ -8,6 +8,7 @@ import { hotelLocationsByRegion, listingRegion, regions } from '../data/regions.
 const text = (max: number) => z.string().trim().min(1).max(max)
 export const hotelStatusSchema = z.enum(['pending', 'approved', 'rejected'])
 export const hotelPriceSchema = z.number().min(0).max(1000000).refine((price) => Math.abs(price * 100 - Math.round(price * 100)) < 0.00001, 'Use at most two decimal places.')
+export const hotelBasePriceSchema = hotelPriceSchema.refine((price) => price > 0, 'Price must be greater than zero.')
 export const mealPriceSchema = z.number().min(0).max(1000000).refine((price) => Math.abs(price * 100 - Math.round(price * 100)) < 0.00001, 'Use at most two decimal places.')
 export const hotelRoomRateSchema = z.object({
   roomType: z.enum(hotelRoomTypes), count: z.number().int().min(1).max(10000).optional(), price: hotelPriceSchema,
@@ -27,7 +28,7 @@ export function validHotelRoomRates(details: { roomRates?: HotelRoomRate[]; room
 const hotelDetailsObject = z.object({
   name: text(120), propertyType: z.enum(propertyTypes).optional(), location: z.enum(registrationLocations), region: z.enum(regions).optional(), category: z.enum(stayCategories),
   exactLocation: text(120).optional(),
-  description: text(1600).min(20), price: hotelPriceSchema,
+  description: text(1600).min(20), price: hotelBasePriceSchema,
   mealPlan: z.enum(hotelMealPlans), taxDetails: z.enum(hotelTaxOptions).optional(),
   gstPercent: z.unknown().optional(), // Accept historical stored metadata without applying it.
   breakfastPrice: mealPriceSchema.optional(), dinnerPrice: mealPriceSchema.optional(), extraBedPrice: mealPriceSchema.optional(),
@@ -68,7 +69,7 @@ const publicHotelObject = hotelDetailsObject.omit({ totalRooms: true }).extend({
 export const publicHotelSchema = publicHotelObject.refine(coordinatesPaired, coordinatePairError)
 const privateHotelObject = hotelDetailsObject.extend(hotelListingFields)
 export const adminHotelSchema = privateHotelObject.extend({
-  contactName: z.string(), phone: z.string(), submittedPrice: hotelPriceSchema,
+  contactName: z.string(), phone: z.string(), submittedPrice: hotelBasePriceSchema,
   status: hotelStatusSchema, version: z.number().int().min(0),
   ownerNote: z.string(), createdAt: z.string(), updatedAt: z.string(),
 }).refine(coordinatesPaired, coordinatePairError)
@@ -82,7 +83,7 @@ export const hotelReceiptSchema = z.object({
 export const hotelModerationObject = z.object({
   hotColdAc: z.boolean().optional(),
   id: z.uuidv4().toLowerCase(), version: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
-  status: hotelStatusSchema, price: hotelPriceSchema, ownerNote: z.string().trim().max(1000),
+  status: hotelStatusSchema, price: hotelBasePriceSchema, ownerNote: z.string().trim().max(1000),
   breakfastPrice: mealPriceSchema.optional(), dinnerPrice: mealPriceSchema.optional(), extraBedPrice: mealPriceSchema.optional(),
   roomRates: hotelRoomRatesSchema.optional(),
   ...coordinateFields,

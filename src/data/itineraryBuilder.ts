@@ -25,7 +25,7 @@ export const itineraryPackageItems = [
   { id: 'chain-vehicle', label: 'Chain vehicles from Tangmarg to Gulmarg during snowfall', included: false, pricePerUnit: 3000, quantity: 1 },
   { id: 'sonamarg-chain', label: 'Chain vehicles in Sonamarg during snowfall', included: false, pricePerUnit: 3000, quantity: 1 },
   { id: 'zojila-union', label: 'Sonamarg union cabs for Zojila Pass', included: false, pricePerUnit: 5000, quantity: 1 },
-  { id: 'gondola', label: 'Gulmarg Gondola tickets', included: false, pricePerUnit: gondolaPhasePrices.phase1, quantity: 1, childOptions: [
+  { id: 'gondola', label: 'Gulmarg Gondola tickets (subject to availability)', included: false, pricePerUnit: gondolaPhasePrices.phase1, quantity: 1, childOptions: [
     { id: 'gondola-phase1', label: 'Phase 1', price: gondolaPhasePrices.phase1, selected: false },
     { id: 'gondola-phase2', label: 'Phase 2 (includes Phase 1)', price: gondolaPhasePrices.phase2, selected: false },
   ] },
@@ -70,6 +70,7 @@ export function synchronizeActivityGuests(draft: ItineraryDraft): ItineraryDraft
           : defaults?.pricePerUnit !== undefined && item.pricePerUnit === undefined ? { pricePerUnit: defaults.pricePerUnit } : {}),
         ...(item.id === 'chain-vehicle' && ['Chain vehicles from Tangmarg to Gulmarg', 'Chain vehicle in Gulmarg during bad weather', 'Changed vehicles in Gulmarg during bad weather'].includes(item.label) ? { label: defaults!.label } : {}),
         ...(item.id === 'sonamarg-chain' && item.label === 'Chain vehicles in Sonamarg' ? { label: defaults!.label } : {}),
+        ...(item.id === 'gondola' && item.label === 'Gulmarg Gondola tickets' ? { label: defaults!.label } : {}),
         ...(item.id === 'gondola' ? {
           quantity,
           childOptions: (item.childOptions ?? itineraryPackageItems.find(value => value.id === 'gondola')!.childOptions)?.map(option => ({
@@ -237,8 +238,22 @@ export function getActivitiesSummary(draft: ItineraryDraft): string {
 }
 
 export function destinationByName(name: string) {
-  return destinationOptions.find(place => [place.id, place.name, ...place.aliases].some(value => value.toLowerCase() === name.toLowerCase()))
+  return itineraryBuilderDestinations.find(place => [place.id, place.name, ...place.aliases].some(value => value.toLowerCase() === name.toLowerCase()))
 }
+const daksumDestination = {
+  id: 'daksum', name: 'Daksum', aliases: ['Daksum Valley'],
+  detail: 'Travel from Srinagar through south Kashmir toward Daksum. Kokernag Spring and Achabal Mughal Garden can be added as stops when time and access allow, followed by Daksum valley and Bringhi River scenery. Confirm stop order, road conditions and travel time locally.',
+  image: kashmirPhotoGallery.valleyRiver.image,
+  additionalPhotos: [],
+  attractions: [
+    { name: 'Kokernag Spring and Garden', detail: 'A possible southern Kashmir stop for the spring, stream and gardens, subject to route timing and access.' },
+    { name: 'Achabal Mughal Garden', detail: 'A possible route stop to explore the historic garden and its water channels.' },
+    { name: 'Daksum valley and Bringhi River scenery', detail: 'Enjoy the forested valley and river scenery from accessible, established areas.' },
+    { name: 'Daksum forest walks', detail: 'Check local trail conditions and follow established routes.' },
+  ],
+}
+export const itineraryBuilderDestinations = [...destinationOptions, daksumDestination]
+
 export function suggestedOvernightForDestination(destination: string, startLocation: string) {
   const place = destinationByName(destination)
   return place && isSrinagarExcursion(place.id) ? startLocation : destination

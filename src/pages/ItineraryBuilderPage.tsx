@@ -3,9 +3,8 @@ import { Link } from 'react-router-dom'
 import { ArrowDown, ArrowUp, Download, Plus, RefreshCw, Share2, Trash2 } from 'lucide-react'
 import { z } from 'zod'
 import { rentalCars } from '../data/catalog'
-import { getGuestDistribution, gondolaPhasePrices, itineraryPackageItems, synchronizeActivityGuests } from '../data/itineraryBuilder'
+import { getGuestDistribution, gondolaPhasePrices, itineraryBuilderDestinations, itineraryPackageItems, synchronizeActivityGuests } from '../data/itineraryBuilder'
 import { changeStayHotelTier, itineraryTierNames, stayHotelTier } from '../data/itineraryBuilder'
-import { destinationOptions } from '../data/destinationOptions'
 import { itineraryTerms } from '../data/itineraryTerms'
 import { changeArrivalPlan, changeItineraryMeals, createItineraryDraft, dayStart, destinationImages, eligibleStayHotels, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, stayDisplayName, suggestedOvernightForDestination, synchronizeItinerary, updateDayPlan, getPackagePricing, getActivitiesSummary } from '../data/itineraryBuilder'
 import { formatItineraryRouteLeg, itineraryRouteLegs } from '../data/itineraryRoutes'
@@ -250,7 +249,7 @@ export default function ItineraryBuilderPage() {
                   const destination = event.target.value
                   const overnight = index === draft.days.length - 1 ? '' : suggestedOvernightForDestination(destination, dayStart(draft, index))
                   changeDay(index, { destination, overnight, overnightType: 'Hotel' })
-                }}>{(index === draft.days.length - 1 ? ['Srinagar', 'Jammu'] : [...destinationOptions.map(place => place.name), 'Jammu', 'Katra', 'Patnitop', 'Shiv Khori']).map(name => <option key={name}>{name}</option>)}</select></label>
+                }}>{(index === draft.days.length - 1 ? ['Srinagar', 'Jammu'] : [...itineraryBuilderDestinations.map(place => place.name), 'Jammu', 'Katra', 'Patnitop', 'Shiv Khori']).map(name => <option key={name}>{name}</option>)}</select></label>
                 <label>Day {index + 1} overnight<select value={day.overnight} disabled={index === draft.days.length - 1 || day.dayType === 'Leisure'} onChange={event => changeDay(index, { overnight: event.target.value })}>{index === draft.days.length - 1 && <option value="">No overnight stay</option>}{overnightOptions(draft, index).map(name => <option key={name}>{name}</option>)}</select></label>
                 {index < draft.days.length - 1 && <label>Day {index + 1} stay type<select value={day.overnightType} onChange={event => changeDay(index, { overnightType: event.target.value === 'Houseboat' ? 'Houseboat' : 'Hotel' })}><option>Hotel</option>{day.overnight === 'Srinagar' && <option>Houseboat</option>}</select></label>}
                 <label>Day {index + 1} title<input value={day.title} maxLength={160} onChange={event => changeDay(index, { title: event.target.value })} /></label>
@@ -359,6 +358,7 @@ export default function ItineraryBuilderPage() {
               const gondola = draft.packageItems.find(item => item.id === 'gondola' && item.included)
               const gondolaPhase2 = gondola?.childOptions?.some(option => option.id === 'gondola-phase2' && option.selected)
               const gondolaSelected = gondola?.childOptions?.some(option => option.selected)
+              const gondolaRate = gondolaPhase2 ? gondolaPhasePrices.phase2 : gondolaPhasePrices.phase1
               const pricedActivitiesSummary = activitiesSummary.split(', ').filter(activity => !activity.startsWith('Gulmarg Gondola tickets')).join(', ')
               
               return <div className="itinerary-pricing-tiles">
@@ -376,9 +376,9 @@ export default function ItineraryBuilderPage() {
                   <p className="itinerary-activities-included"><strong>Included activities:</strong> {pricedActivitiesSummary}</p>
                 </div>}
                 {gondola && gondolaSelected && <div className="itinerary-gondola-price-note itinerary-gondola-price-breakdown">
-                  <strong>Gulmarg Gondola tickets, priced separately</strong>
-                  <span>INR {amount(gondolaPhase2 ? gondolaPhasePrices.phase2 : gondolaPhasePrices.phase1)} per person · {gondolaPhase2 ? 'Phase 1 & 2' : 'Phase 1'}</span>
-                  <span>Subject to availability. This ticket rate is not added to the package total.</span>
+                  <strong>Gulmarg Gondola tickets (subject to availability)</strong>
+                  <span>Phase 1: INR {amount(gondolaPhasePrices.phase1)} per person · Phase 1 &amp; 2: INR {amount(gondolaPhasePrices.phase2)} per person</span>
+                  <span>Selected: {gondolaPhase2 ? 'Phase 1 & 2' : 'Phase 1'} · {pricing.distribution.total} tickets · INR {amount(gondolaRate * pricing.distribution.total)} total, separate from the package price.</span>
                 </div>}
               </div>
             })()}

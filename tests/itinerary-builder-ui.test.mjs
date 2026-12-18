@@ -63,6 +63,21 @@ test('preview lists missing and invalid fields and generates when corrected', as
   } finally { await browser.close() }
 })
 
+test('Daksum can be selected as an overnight and assigned a custom hotel', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  try {
+    const page = await browser.newPage()
+    await setup(page)
+    await page.goto(`${origin}/admin/panel/itineraries`)
+    await page.getByLabel('Number of days', { exact: true }).fill('3')
+    await page.getByLabel('Day 2 destination').selectOption({ label: 'Daksum' })
+    const stay = page.getByRole('group', { name: 'Daksum · 1 night', exact: true })
+    await stay.waitFor()
+    await stay.getByLabel('Daksum hotel name (optional)', { exact: true }).fill('My Daksum Hotel')
+    await stay.getByText('My Daksum Hotel', { exact: true }).waitFor()
+  } finally { await browser.close() }
+})
+
 test('payment configuration errors block preview until retry succeeds', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   try {
@@ -191,7 +206,7 @@ test('cab quantities can be cleared and Gondola tickets follow adults and childr
     const sonamargQuantity = page.locator('#qty-sonamarg-chain')
     assert.equal(await sonamargQuantity.inputValue(), '1')
     assert.equal(await page.getByText('INR 3,000 per vehicle', { exact: true }).count(), 2)
-    await page.getByRole('checkbox', { name: 'Gulmarg Gondola tickets', exact: true }).check()
+    await page.getByRole('checkbox', { name: 'Gulmarg Gondola tickets (subject to availability)', exact: true }).check()
     const tickets = page.getByLabel('Number of Gondola guests', { exact: true })
     assert.equal(await tickets.inputValue(), '5')
     assert.equal(await tickets.getAttribute('readonly'), '')

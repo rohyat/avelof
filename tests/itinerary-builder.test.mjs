@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { arrivalDay, changeArrivalPlan, changeItineraryMeals, createItineraryDraft, destinationDay, destinationImages, eligibleStayHotels, getActivityLabels, getPackagePricing, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, stayDisplayName, suggestedOvernightForDestination, synchronizeActivityGuests, synchronizeItinerary, updateDayPlan } from '../src/data/itineraryBuilder.ts'
+import { arrivalDay, changeArrivalPlan, changeItineraryMeals, createItineraryDraft, destinationByName, destinationDay, destinationImages, eligibleStayHotels, getActivityLabels, getPackagePricing, itineraryBuilderDestinations, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, stayDisplayName, suggestedOvernightForDestination, synchronizeActivityGuests, synchronizeItinerary, updateDayPlan } from '../src/data/itineraryBuilder.ts'
 import { destinations, rentalCars } from '../src/data/catalog.ts'
 import { itineraryContact } from '../src/config.ts'
 import { itineraryDraftSchema } from '../src/services/itineraryBuilderSchema.ts'
@@ -149,8 +149,7 @@ test('pricing page lists activities without prices and shows accurate adult, chi
     }
     assert.equal(pricingText.split('Above-mentioned activities').length - 1, 0)
     assert.equal(pricingText.split('Pahalgam union cabs').length - 1, 1)
-    assert.ok(pricingText.includes('AVELOF will refund or not collect the extra amount'))
-    assert.ok(pricingText.includes('Stay calm and book with AVELOF.'))
+    assert.ok(pricingText.includes('Unused union-cab and snow-chain charges will be refunded or not collected.'))
     assert.ok(!pricingText.includes('₹ 2,700'))
     assert.ok(!pricingText.includes('₹ 5,000'))
     assert.ok(!pricingText.includes('INR'))
@@ -214,7 +213,7 @@ test('pricing tile services stay between individual prices and the total box', a
       assert.ok(texts.some(({ args }) => textLines(args[0]).some(line => line.startsWith('PACKAGE TOTAL')) && args[1] === 134 && Math.abs(args[2] - entry.args[2]) < 12))
     }
     assert.ok(texts.some(({ args }) => textLines(args[0]).some(line => line.includes('Pahalgam union cabs')) && args[1] === 67))
-    assert.ok(texts.some(({ args }) => textLines(args[0]).some(line => line.includes('will refund or not collect the extra amount')) && args[1] === 24))
+    assert.ok(texts.some(({ args }) => textLines(args[0]).some(line => line.includes('Unused union-cab and snow-chain charges will be refunded or not collected.')) && args[1] === 24))
     const serviceRows = texts.filter(({ args }) => args[1] === 67)
     for (let index = 1; index < serviceRows.length; index++) {
       const previous = serviceRows[index - 1]
@@ -300,6 +299,21 @@ test('combined day-trip destinations use correct names and return to the current
     assert.equal(day.bullets.length, 3)
   }
   assert.equal(destinationDay('Kokernag & Achal', 1).destination, 'Kokernag, Achabal & Verinag')
+})
+
+test('Daksum can be selected as an overnight with southern Kashmir route stops and a custom hotel name', () => {
+  assert.ok(itineraryBuilderDestinations.some((place) => place.id === 'daksum'))
+  assert.equal(destinationByName('Daksum Valley')?.name, 'Daksum')
+  const day = destinationDay('Daksum', 1)
+  assert.equal(day.destination, 'Daksum')
+  assert.deepEqual(day.bullets, ['Kokernag Spring and Garden', 'Achabal Mughal Garden', 'Daksum valley and Bringhi River scenery'])
+  assert.equal(suggestedOvernightForDestination('Daksum', 'Srinagar'), 'Daksum')
+
+  let draft = resizeItinerary(fresh(), 3)
+  draft = updateDayPlan(draft, 1, { destination: 'Daksum', overnight: 'Daksum' })
+  assert.ok(itineraryStays(draft).some((stay) => stay.location === 'Daksum' && stay.nights === 1))
+  draft.hotelNames.Daksum = { useCategory: false, name: 'My Daksum Hotel' }
+  assert.equal(stayDisplayName(draft, 'Daksum'), 'My Daksum Hotel')
 })
 
 test('builder starts fresh for every tier with no guest, preset route, package price or template', () => {
@@ -598,7 +612,7 @@ test('PDF retains chain vehicles, auto-counted Gondola tickets, payment highligh
       : item.id === 'chain-vehicle'
       ? { ...item, included: true, pricePerUnit: undefined, quantity: 2 }
       : item.id === 'gondola' ? { ...item, included: true, quantity: 1, childOptions: item.childOptions.map(option => ({ ...option, selected: option.id === 'gondola-phase1' })) } : item)
-    const { pdf, textOnPage } = await capturePdfText(draft, [{ ...hotels[0], category: 'Premium - 3-star' }])
+    const { pdf, texts, textOnPage } = await capturePdfText(draft, [{ ...hotels[0], category: 'Premium - 3-star' }])
     const pages = pdf.internal.pages.slice(1).map(page => page.join('\n'))
     assert.ok(pages[0].includes('20% ADVANCE') && pages[0].includes('80% AFTER THE TRIP'))
     const gondolaPage = pages.find(page => page.includes('GONDOLA AVAILABILITY'))
@@ -614,11 +628,12 @@ test('PDF retains chain vehicles, auto-counted Gondola tickets, payment highligh
     const pricingText = pricingPages.join('\n').replace(/\\([()])/g, '$1').replace(/\s+/g, ' ')
     for (const value of ['Pahalgam union cabs', 'Chain vehicles from Tangmarg']) assert.ok(pricingText.includes(value), value)
     const secondTile = pricingText.indexOf('WITH UNION CABS')
-    const gondolaRow = pricingText.indexOf('Gulmarg Gondola tickets (Phase 1, Qty 5)')
+    const gondolaRow = pricingText.indexOf('Gulmarg Gondola tickets (subject to availability) (Phase 1, Qty 5)')
     assert.ok(secondTile >= 0 && gondolaRow > secondTile, `Gondola phase and quantity appear below the payment tiles (tile=${secondTile}, gondola=${gondolaRow}): ${pricingText.slice(-1200)}`)
-    assert.equal(pricingText.split('Gulmarg Gondola tickets (Phase 1, Qty 5)').length - 1, 1)
-    assert.ok(pricingPages.some(page => textOnPage(pages.indexOf(page) + 1).includes('Per person: Phase 1 only ₹ 800; Phase 1 + Phase 2 ₹ 1,800. Subject to availability.')))
-    assert.ok(pricingPages.some(page => page.includes('AVELOF will refund or not collect the extra amount')))
+    assert.equal(pricingText.split('Gulmarg Gondola tickets (subject to availability) (Phase 1, Qty 5)').length - 1, 1)
+    assert.ok(pricingPages.some(page => textOnPage(pages.indexOf(page) + 1).includes('Phase 1: ₹ 800 per person / Phase 1 + Phase 2: ₹ 1,800 per person')))
+    assert.ok(pricingPages.some(page => textOnPage(pages.indexOf(page) + 1).includes('Selected ticket total: 5 x ₹ 800 = ₹ 4,000. Separate from package price.')))
+    assert.ok(pricingPages.some(page => page.includes('Unused union-cab and snow-chain charges will be refunded or not collected.')))
     const images = Object.values(pdf.internal.collections.addImage_images)
     assert.ok(images.some(image => image.alias === hotels[0].image))
     assert.ok(images.some(image => image.alias === rentalCars[0].image))
@@ -630,7 +645,10 @@ test('PDF retains chain vehicles, auto-counted Gondola tickets, payment highligh
     const gondolaPageUrls = pdf.getPageInfo(gondolaPageNumber).pageContext.annotations.filter(item => item.type === 'link').map(item => item.options.url)
     assert.ok(gondolaPageUrls.includes('https://etickets.jammukashmircablecar.com/Ticket/Login.aspx'))
     assert.ok(urls.includes('tel:+919149418161'))
-    for (const [index, page] of pages.entries()) assert.equal(page.includes('www.avelof.in'), index > 0 && index < pages.length - 1, `watermark visibility on page ${index + 1}`)
+    for (const [index] of pages.entries()) {
+      const watermarkVisible = texts.some(entry => entry.page === index + 1 && entry.value === 'www.avelof.in' && entry.x === 105 && entry.y === 148.5)
+      assert.equal(watermarkVisible, index > 0 && index < pages.length - 1, `watermark visibility on page ${index + 1}`)
+    }
   } finally { globalThis.fetch = nativeFetch }
 })
 
@@ -646,11 +664,13 @@ test('Gondola and all selected local transport extras fit their respective PDF s
     const pages = pdf.internal.pages.slice(1).map(page => page.join('\n'))
     const checklist = pages.find(page => page.includes('GONDOLA AVAILABILITY'))
     assert.ok(checklist?.includes('Included.') && checklist.includes('Not included.'))
+    assert.ok(textOnPage(pages.indexOf(checklist) + 1).includes('Gulmarg Gondola tickets (subject to availability)'))
     const pricingPages = pages.filter(page => page.includes('Your payment breakdown.'))
     assert.equal(pricingPages.length, 1)
     const pricing = textOnPage(pages.indexOf(pricingPages[0]) + 1)
-    assert.ok(pricing.includes('Gulmarg Gondola tickets (Phase 1 & 2, Qty 2)'))
-    assert.ok(pricing.includes('Per person: Phase 1 only'))
+    assert.ok(pricing.includes('Gulmarg Gondola tickets (subject to availability) (Phase 1 & 2, Qty 2)'))
+    assert.ok(pricing.includes('Phase 1: ₹ 800 per person'))
+    assert.ok(pricing.includes('Selected ticket total: 2 x ₹ 1,800 = ₹ 3,600. Separate from package price.'))
   } finally { globalThis.fetch = nativeFetch }
 })
 
@@ -663,7 +683,7 @@ test('chain vehicles alone show the optional transport refund note', async () =>
     const { pdf, textOnPage } = await capturePdfText(draft, [])
     const pricePage = pdf.internal.pages.findIndex(page => page?.join('\n').includes('Your payment breakdown.'))
     const priceText = textOnPage(pricePage)
-    for (const phrase of ['AVELOF will refund or not collect the extra amount', 'Union cabs are optional.', 'Sonamarg and Gulmarg', 'during snowfall', 'Stay calm and book with AVELOF.']) assert.ok(priceText.includes(phrase), phrase)
+    for (const phrase of ['Unused union-cab and snow-chain charges will be refunded or not collected.', 'Union cabs are optional', 'chains depend on snowfall and road conditions']) assert.ok(priceText.includes(phrase), phrase)
   } finally { globalThis.fetch = nativeFetch }
 })
 
