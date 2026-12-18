@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Pencil, Phone, Plus, RefreshCw, Save, Search, Trash2, X } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Pencil, Phone, Plus, RefreshCw, Save, Search, Trash2, X } from 'lucide-react'
 import { guestFieldsSchema } from '../services/guestSchema'
 import type { GuestFields, GuestRecord } from '../services/guestSchema'
 import { createGuest, deleteGuest, listGuests, resetGuests, updateGuest } from '../services/guestService'
@@ -22,7 +22,19 @@ export default function GuestManagementPage() {
   const [search, setSearch] = useState('')
   const [filters, setFilters] = useState({ page: 1, search: '', revision: 0 })
   const [editor, setEditor] = useState<Editor | null>(null)
+  const [expanded, setExpanded] = useState<string[]>([])
   const inFlight = useRef(false)
+  const editorFocus = useRef<'name' | 'comment' | null>(null)
+  const nameInput = useRef<HTMLInputElement>(null)
+  const commentInput = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    if (!editor || !editorFocus.current) return
+    const target = editorFocus.current === 'comment' ? commentInput.current : nameInput.current
+    editorFocus.current = null
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView({ block: 'center', behavior: 'auto' })
+  }, [editor])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -45,8 +57,9 @@ export default function GuestManagementPage() {
     if (failure instanceof HotelError && failure.status === 401) { setSignedOut(true); setListing(null); setEditor(null) }
     else setError(errorText(failure))
   }
-  function edit(record: GuestRecord) {
+  function edit(record: GuestRecord, focus: 'name' | 'comment' = 'name') {
     setError(''); setNotice('')
+    editorFocus.current = focus
     setEditor({ record, id: record.id, name: record.name, phone: record.phone, startDate: record.startDate, days: String(record.days), people: String(record.people), pricePerPerson: String(record.pricePerPerson), comment: record.comment })
   }
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -88,31 +101,40 @@ export default function GuestManagementPage() {
       <div className="guest-toolbar">
         <form className="admin-enquiry-search" onSubmit={event => { event.preventDefault(); reload(1, search.trim()) }}><label><span className="sr-only">Search guest name or phone</span><input value={search} onChange={event => setSearch(event.target.value)} maxLength={60} placeholder="Search name or phone" /></label><button className="icon-button" type="submit" title="Search guests" aria-label="Search guests" disabled={loading}><Search size={19} /></button></form>
         <button type="button" className="icon-button" title="Refresh guests" aria-label="Refresh guests" disabled={loading} onClick={() => reload()}><RefreshCw size={18} /></button>
-        <button type="button" className="button button-dark" disabled={busy} onClick={() => { setError(''); setNotice(''); setEditor(emptyEditor()) }}><Plus size={16} /> Add guest</button>
+        <button type="button" className="button button-dark" disabled={busy} onClick={() => { setError(''); setNotice(''); editorFocus.current = 'name'; setEditor(emptyEditor()) }}><Plus size={16} /> Add guest</button>
         <button type="button" className="button admin-record-delete" disabled={busy || loading || !listing} onClick={() => void reset()}><Trash2 size={16} /> Reset all</button>
       </div>
-      {error && <p className="enquiry-error" role="alert">{error}</p>}
+      {error && !editor && <p className="enquiry-error" role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {editor && <form className="guest-editor" onSubmit={save}>
         <fieldset disabled={busy}>
-        <h2>{editor.record ? 'Edit guest' : 'Add guest'}</h2>
+        <h2>{editor.record ? `Edit ${editor.record.name}` : 'Add guest'}</h2>
         <div className="guest-editor-fields">
-          <label>Name<input value={editor.name} onChange={event => change('name', event.target.value)} maxLength={60} required /></label>
-          <label>Phone<input type="tel" value={editor.phone} onChange={event => change('phone', event.target.value)} maxLength={30} autoComplete="tel" required /></label>
-          <label>Start date<input type="date" value={editor.startDate} onChange={event => change('startDate', event.target.value)} /></label>
+          <label className="guest-editor-name">Name<input ref={nameInput} value={editor.name} onChange={event => change('name', event.target.value)} maxLength={60} required /></label>
+          <label className="guest-editor-phone">Phone<input type="tel" value={editor.phone} onChange={event => change('phone', event.target.value)} maxLength={30} autoComplete="tel" placeholder="+91 98765 43210 or 98765 43210" required /></label>
+          <label className="guest-editor-date">Start date<input type="date" value={editor.startDate} onChange={event => change('startDate', event.target.value)} /></label>
           <label>Days<input type="number" min="2" max="15" value={editor.days} onChange={event => change('days', event.target.value)} required /></label>
           <label>People<input type="number" min="1" max="100" value={editor.people} onChange={event => change('people', event.target.value)} required /></label>
-          <label>Price per person (INR)<input type="number" min="0" max="10000000" step="0.01" value={editor.pricePerPerson} onChange={event => change('pricePerPerson', event.target.value)} required /></label>
-          <label className="guest-comment-field">Latest comment<textarea value={editor.comment} onChange={event => change('comment', event.target.value)} maxLength={1000} rows={2} /></label>
+          <label className="guest-editor-price">Price per person (INR)<input type="number" min="0" max="10000000" step="0.01" value={editor.pricePerPerson} onChange={event => change('pricePerPerson', event.target.value)} required /></label>
+          <label className="guest-comment-field">Latest comment<textarea ref={commentInput} value={editor.comment} onChange={event => change('comment', event.target.value)} maxLength={1000} rows={3} /></label>
         </div>
+        {error && <p className="enquiry-error" role="alert">{error}</p>}
         <div className="guest-actions"><button className="button button-dark" type="submit" disabled={busy}><Save size={16} /> {busy ? 'Saving...' : 'Save guest'}</button><button type="button" className="button button-outline" disabled={busy} onClick={() => setEditor(null)}><X size={16} /> Cancel</button></div>
         </fieldset>
       </form>}
       {loading ? <p role="status">Loading guests...</p> : listing && <>
         <p>{listing.total} {listing.total === 1 ? 'guest' : 'guests'}</p>
-        {listing.guests.length ? <div className="guest-table-wrap"><table className="guest-table"><thead><tr><th>Name</th><th>Phone</th><th>Start date</th><th>Days</th><th>People</th><th>Price per person</th><th>Latest comment</th><th>Updated</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{listing.guests.map(record => <tr key={record.id}>
-          <td data-label="Name"><strong>{record.name}</strong></td><td data-label="Phone"><a href={`tel:+91${record.phone}`}><Phone size={15} /> {record.phone}</a></td><td data-label="Start date">{record.startDate || 'Not set'}</td><td data-label="Days">{record.days}</td><td data-label="People">{record.people}</td><td data-label="Price per person">₹{record.pricePerPerson.toLocaleString('en-IN')}</td><td data-label="Latest comment" className="guest-comment">{record.comment || '—'}</td><td data-label="Updated">{new Date(record.updatedAt).toLocaleDateString('en-IN')}</td><td data-label="Actions"><div className="guest-actions"><button type="button" className="icon-button" title={`Edit ${record.name}`} aria-label={`Edit ${record.name}`} disabled={busy} onClick={() => edit(record)}><Pencil size={17} /></button><button type="button" className="icon-button" title={`Delete ${record.name}`} aria-label={`Delete ${record.name}`} disabled={busy} onClick={() => void remove(record)}><Trash2 size={17} /></button></div></td>
-        </tr>)}</tbody></table></div> : <p>No guests found.</p>}
+        {listing.guests.length ? <ul className="guest-list">{listing.guests.map(record => {
+          const isExpanded = expanded.includes(record.id)
+          return <li className="guest-record" key={record.id}>
+            <div className="guest-summary"><strong className="guest-name">{record.name}</strong><a className="guest-phone" href={`tel:+91${record.phone}`} aria-label={`Call ${record.phone}`}><Phone size={15} aria-hidden="true" /> {record.phone}</a><button type="button" className="guest-expand" aria-label={`${isExpanded ? 'View less' : 'View more'} details for ${record.name}`} aria-expanded={isExpanded} aria-controls={`guest-details-${record.id}`} onClick={() => setExpanded(current => current.includes(record.id) ? current.filter(id => id !== record.id) : [...current, record.id])}>{isExpanded ? 'View less' : 'View more'} <ChevronDown size={16} aria-hidden="true" /></button></div>
+            <div className="guest-details" id={`guest-details-${record.id}`} hidden={!isExpanded}>
+              <dl className="guest-details-grid"><div><dt>Start date</dt><dd>{record.startDate || 'Not set'}</dd></div><div><dt>Days</dt><dd>{record.days}</dd></div><div><dt>People</dt><dd>{record.people}</dd></div><div><dt>Price per person</dt><dd>₹{record.pricePerPerson.toLocaleString('en-IN')}</dd></div><div><dt>Updated</dt><dd>{new Date(record.updatedAt).toLocaleDateString('en-IN')}</dd></div></dl>
+              <div className="guest-comment"><strong>Latest comment</strong><div className="guest-note"><span>{record.comment || '—'}</span><button type="button" className="guest-note-edit" title={`Edit comment for ${record.name}`} aria-label={`Edit comment for ${record.name}`} disabled={busy} onClick={() => edit(record, 'comment')}><Pencil size={14} aria-hidden="true" /> Edit comment</button></div></div>
+              <div className="guest-actions"><button type="button" className="icon-button" title={`Edit ${record.name}`} aria-label={`Edit ${record.name}`} disabled={busy} onClick={() => edit(record)}><Pencil size={17} /></button><button type="button" className="icon-button" title={`Delete ${record.name}`} aria-label={`Delete ${record.name}`} disabled={busy} onClick={() => void remove(record)}><Trash2 size={17} /></button></div>
+            </div>
+          </li>
+        })}</ul> : <p>No guests found.</p>}
         <div className="guest-pagination"><button type="button" className="icon-button" title="Previous page" aria-label="Previous page" disabled={filters.page <= 1} onClick={() => reload(filters.page - 1)}><ChevronLeft size={18} /></button><span>Page {listing.page}</span><button type="button" className="icon-button" title="Next page" aria-label="Next page" disabled={filters.page * listing.pageSize >= listing.total} onClick={() => reload(filters.page + 1)}><ChevronRight size={18} /></button></div>
       </>}
     </>}

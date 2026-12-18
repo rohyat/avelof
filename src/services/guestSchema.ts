@@ -3,7 +3,7 @@ import { indianPhoneNumber } from './phoneNumbers.ts'
 
 export const guestFieldsSchema = z.object({
   name: z.string().trim().min(1).max(60),
-  phone: z.string().trim().max(30).transform(indianPhoneNumber).refine(Boolean, 'Enter a valid 10-digit Indian phone number.'),
+  phone: z.string().trim().max(30).transform(indianPhoneNumber).refine(Boolean, 'Enter 10 digits, with or without +91. Spaces are allowed.'),
   startDate: z.union([z.literal(''), z.iso.date()]),
   days: z.number().int().min(2).max(15),
   people: z.number().int().min(1).max(100),

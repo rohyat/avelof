@@ -95,6 +95,9 @@
 .payment-full-width { grid-column: 1 / -1; }
 .payment-form-card input:not([type=checkbox]), .payment-form-card select { border-radius: 10px; min-height: 48px; padding: 13px; transition: border-color 150ms, box-shadow 150ms; }
 .payment-form-card input:focus-visible, .payment-form-card select:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; }
+.receipt-number-input { display: flex; align-items: center; min-width: 0; gap: 6px; }
+.receipt-number-input > span { flex: 0 0 auto; color: var(--forest); font-weight: 700; }
+.payment-form-card .receipt-number-input input { flex: 1 1 0; width: 0; min-width: 0; }
 .payment-form-card input[readonly] { background: var(--glacier); color: var(--muted); }
 .payment-pricing-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; padding: 5px; background: var(--glacier); border: 1px solid var(--line); border-radius: 12px; }
 .payment-pricing-toggle button { border: 0; background: transparent; color: var(--muted); padding: 12px 8px; border-radius: 8px; font: inherit; font-size: 12px; cursor: pointer; }

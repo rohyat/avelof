@@ -28,6 +28,7 @@ export default function PaymentReceiptBuilder() {
   const [imageBusy, setImageBusy] = useState(false)
   const [generated, setGenerated] = useState<{ file: File; fingerprint: string; number: string; url: string } | null>(null)
   const [nextSequence, setNextSequence] = useState<number | null>(null)
+  const [requestedSequence, setRequestedSequence] = useState<string | null>(null)
   const [newNextSequence, setNewNextSequence] = useState('')
   const [counterMessage, setCounterMessage] = useState('')
   const previewRequest = useRef(0)
@@ -35,7 +36,7 @@ export default function PaymentReceiptBuilder() {
   const pricing = perPersonPricingSchema.safeParse({ pricePerPerson: pricePerPerson.trim() ? Number(pricePerPerson) : NaN, persons: persons.trim() ? Number(persons) : NaN })
   const input = { guestName, guestPhone, title, total: pricingMode === 'per-person' ? pricing.success ? receiptTotalForPersons(pricing.data.pricePerPerson, pricing.data.persons) : NaN : total.trim() ? Number(total) : NaN, received: received.trim() ? Number(received) : NaN, receiptNumber, receiptDate, paymentMethod, transactionReference, screenshot,
     perPersonPricing: pricingMode === 'per-person' && pricing.success ? pricing.data : undefined }
-  const fingerprint = JSON.stringify({ ...input, receiptNumber: undefined })
+  const fingerprint = JSON.stringify({ ...input, receiptNumber: undefined, requestedSequence })
   const validation = paymentReceiptSchema.safeParse(input)
   const dirty = Boolean(guestName || guestPhone || title || total || pricePerPerson || transactionReference || screenshot || received !== '0') && downloaded !== fingerprint
   const current = generated?.fingerprint === fingerprint ? generated : null
@@ -69,9 +70,17 @@ export default function PaymentReceiptBuilder() {
   async function generate() {
     if (busy || imageBusy) return
     if (!validation.success) { setError(validation.error.issues[0]?.message ?? 'Check the receipt details.'); return }
+    let chosenSequence: number | undefined
+    if (requestedSequence !== null) {
+      chosenSequence = Number(requestedSequence)
+      if (!/^\d+$/.test(requestedSequence) || !receiptSequenceResultSchema.safeParse({ sequence: chosenSequence }).success) { setError('Enter a valid whole receipt number.'); return }
+      if (nextSequence === null) { setError('The next available receipt number could not be confirmed. Please retry.'); void refreshNext(); return }
+      if (chosenSequence < nextSequence) { setError(`Enter ${nextSequence} or a higher receipt number. Earlier numbers cannot be reused.`); return }
+      if (chosenSequence > nextSequence && !window.confirm(`Use receipt number ${chosenSequence}? Numbers skipped before it cannot be reused.`)) return
+    }
     setBusy(true); setError('')
     try {
-      const { sequence } = receiptSequenceResultSchema.parse(await requestHotel('/api/receipt-sequence', 'POST'))
+      const { sequence } = receiptSequenceResultSchema.parse(await requestHotel('/api/receipt-sequence', 'POST', chosenSequence === undefined ? undefined : { sequence: chosenSequence }))
       previewRequest.current++
       setNextSequence(sequence < Number.MAX_SAFE_INTEGER ? sequence + 1 : null)
       const number = receiptNumberFor(Number(receiptDate.slice(0, 4)), sequence)
@@ -82,6 +91,7 @@ export default function PaymentReceiptBuilder() {
     } catch (failure) {
       console.error('Payment receipt generation failed', failure)
       setError(failure instanceof Error ? failure.message : 'Could not generate the payment receipt. Please retry.')
+      void refreshNext()
     } finally { setBusy(false) }
   }
   async function increaseNextSequence() {
@@ -96,6 +106,7 @@ export default function PaymentReceiptBuilder() {
       const { sequence } = receiptSequenceResultSchema.parse(await requestHotel('/api/receipt-sequence', 'PATCH', { sequence: value }))
       previewRequest.current++
       setNextSequence(sequence)
+      setRequestedSequence(null)
       setNewNextSequence('')
       setCounterMessage(`Shared next receipt number updated to ${sequence}.`)
     } catch (failure) {
@@ -126,7 +137,7 @@ export default function PaymentReceiptBuilder() {
     if (dirty && !window.confirm('Start a new receipt? Download or share the current receipt first if you need it. Guest details and screenshot will be cleared.')) return
     setGuestName(''); setGuestPhone(''); setTitle(''); setTotal(''); setReceived('0')
     setPricingMode('total'); setPricePerPerson(''); setPersons('2')
-    setTransactionReference(''); setScreenshot(undefined); setGenerated(null); setDownloaded(''); setError('')
+    setTransactionReference(''); setScreenshot(undefined); setGenerated(null); setDownloaded(''); setRequestedSequence(null); setError('')
     void refreshNext()
   }
 
@@ -145,7 +156,7 @@ export default function PaymentReceiptBuilder() {
             <label>Guest name<input maxLength={60} autoComplete="off" placeholder="Guest's full name" value={guestName} onChange={event => setGuestName(event.target.value)} /></label>
             <label>Guest phone number<input type="tel" maxLength={25} autoComplete="off" placeholder="+91 98765 43210" value={guestPhone} onChange={event => setGuestPhone(event.target.value)} /></label>
             <label className="payment-full-width">Trip / package<input maxLength={80} placeholder="e.g. Kashmir family holiday" value={title} onChange={event => setTitle(event.target.value)} /></label>
-            <label>Receipt number<input aria-label="Receipt number" readOnly value={current?.number ?? (nextSequence && /^\d{4}-/.test(receiptDate) ? receiptNumberFor(Number(receiptDate.slice(0, 4)), nextSequence) : 'Assigned on generation')} /><small>Next available number; assigned when generated.</small></label>
+            <label>Receipt number<span className="receipt-number-input"><span>AVELOF-{ /^\d{4}-/.test(receiptDate) ? receiptDate.slice(0, 4) : '----' }-</span><input aria-label="Receipt number" type="text" inputMode="numeric" pattern="[0-9]*" value={requestedSequence ?? (current ? current.number.split('-').at(-1) : nextSequence === null ? '' : String(nextSequence))} onChange={event => { if (/^\d*$/.test(event.target.value)) setRequestedSequence(event.target.value) }} placeholder="Number" /></span><small>{nextSequence === null ? 'Next available number is unavailable.' : `Next available: ${nextSequence}. Earlier numbers cannot be reused.`}</small></label>
             <label>Receipt date<input type="date" value={receiptDate} onChange={event => setReceiptDate(event.target.value)} /></label>
           </div>
           <details>

@@ -217,8 +217,8 @@ export default function ItineraryBuilderPage() {
           <section className="itinerary-editor-section" id="itinerary-guest">
             <h2>Guest details</h2>
             <label>Guest name<input autoComplete="off" maxLength={60} value={draft.guestName} onChange={event => edit({ ...draft, guestName: event.target.value })} placeholder="Enter guest name first" /></label>
-            <label>Phone number (private)<input type="tel" autoComplete="off" maxLength={30} value={guestPhone} onChange={event => setGuestPhone(event.target.value)} placeholder="10-digit Indian phone number" /></label>
-            <p>The phone number is not included in the itinerary or local templates. The saved price is the base price per adult.</p>
+            <label>Phone number (private)<input type="tel" autoComplete="off" maxLength={30} value={guestPhone} onChange={event => setGuestPhone(event.target.value)} placeholder="+91 98765 43210 or 98765 43210" /></label>
+            <p>Enter 10 digits, with or without +91. Spaces are allowed. The phone number is not included in the itinerary or local templates. The saved price is the base price per adult.</p>
             {guestError && <p className="enquiry-error" role="alert">{guestError}</p>}
             {guestSaved ? <p role="status">Guest saved. Edit the record in <Link to="/admin/panel/guests">Guest management</Link>, or start fresh for another guest.</p> : <button type="button" className="button button-outline" disabled={guestSaving} onClick={() => void saveGuest()}><Save size={16} /> {guestSaving ? 'Saving guest...' : 'Save shared package'}</button>}
           </section>

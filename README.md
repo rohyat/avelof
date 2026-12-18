@@ -690,6 +690,11 @@ cleared browser storage, and does not reset when the receipt year changes.
 The draft previews the next available number via an owner-only read; another device
 may reserve it first, so the final number is assigned when generated. Numbering
 failures block PDF generation with an explicit error; there is no local fallback.
+The editable number follows the fixed `AVELOF-<receipt year>-` prefix. A chosen
+number is reserved atomically when the receipt is generated; it must be at least
+the current next number. Choosing a higher number requires confirmation because
+skipped numbers cannot be reused. A conflict with another device blocks generation
+and refreshes the next available number.
 The owner may increase the shared next number from the Payments page; the
 authenticated endpoint applies the change atomically and rejects equal or lower
 numbers. Increasing it permanently skips the intervening numbers.
@@ -876,7 +881,8 @@ phone, start date, day and guest counts, base adult price and latest comment in
 the admin-only **Guests** section (`/admin/panel/guests`). It does not save the
 itinerary or PDF. The list supports manual entry, search, editing, tap-to-call,
 individual deletion and a confirmed reset; it does not refresh or delete records
-automatically. Apply `0033_guest_management.sql` with `npm run db:migrate:local`
+automatically. The guest list shows each callable phone number immediately and
+keeps other details behind **View more**. Apply `0033_guest_management.sql` with `npm run db:migrate:local`
 locally and `npm run db:migrate` for production before deploying the feature.
 
 Apply `0029_remove_itinerary_drafts.sql` to remove the previous drafts table and

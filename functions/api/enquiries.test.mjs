@@ -63,7 +63,7 @@ test('guest management is private, validates and persists only follow-up details
     const env = { DB, ENQUIRY_ACCESS_SECRET: 'test-secret-with-more-than-thirty-two-characters', ENQUIRY_ADMIN_CODE_HASH: await hashText('123456789012345678901234567890123456789012345678') }
     const token = await createAdminSession(env)
     const request = (method, body, { authenticated = true, origin = 'https://avelof.test' } = {}) => onGuestsRequest({ env, request: new Request('https://avelof.test/api/guests', { method, headers: { Origin: origin, 'Content-Type': 'application/json', ...(authenticated ? { Cookie: `__Host-avelof_admin=${token}` } : {}) }, body: JSON.stringify(body) }) })
-    const input = { action: 'create', id: crypto.randomUUID(), name: 'Test guest', phone: '+91 9876543210', startDate: '2027-01-15', days: 5, people: 4, pricePerPerson: 8000, comment: 'Shared the package' }
+    const input = { action: 'create', id: crypto.randomUUID(), name: 'Test guest', phone: '\u2066+91 98765\u201143210\u2069', startDate: '2027-01-15', days: 5, people: 4, pricePerPerson: 8000, comment: 'Shared the package' }
     assert.equal((await request('POST', input, { authenticated: false })).status, 401)
     assert.equal((await request('POST', input, { origin: 'https://elsewhere.test' })).status, 403)
     assert.equal((await onGuestsRequest({ env, request: new Request('http://avelof.test/api/guests', { method: 'POST', headers: { Origin: 'http://avelof.test', 'Content-Type': 'application/json' }, body: JSON.stringify(input) }) })).status, 403)
@@ -2126,11 +2126,11 @@ test('phone lookup migration indexes existing formatted numbers without changing
 })
 
 test('Indian numbers use ten national digits and accept optional 91 prefixes for lookup and admin usernames', () => {
-  for (const value of ['9876543210', '919876543210', '+919876543210', '+91 (98765) 43210']) {
+  for (const value of ['9876543210', '98765 43210', '919876543210', '+919876543210', '+91 98765 43210', '+91 (98765) 43210', '\u200e+91\u00a098765\u202f43210\u200e', '\u2066+91 98765\u201143210\u2069']) {
     assert.equal(indianPhoneNumber(value), '9876543210')
     assert.deepEqual(phoneCandidates(value), ['9876543210', '919876543210'])
   }
-  for (const value of ['987654321', '98765432101', '+449876543210', 'phone9876543210']) {
+  for (const value of ['987654321', '98765432101', '+449876543210', 'phone9876543210', '\u200e+91 98765 4321\u200e', '+91 98765 43210 ext 2']) {
     assert.equal(indianPhoneNumber(value), '')
     assert.deepEqual(phoneCandidates(value), [])
   }

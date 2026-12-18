@@ -78,6 +78,32 @@ test('itinerary saves private follow-up details without putting the phone in the
   } finally { await browser.close() }
 })
 
+test('guest save accepts national, +91 and WhatsApp-pasted numbers', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 900 } })
+    await setup(page)
+    const saved = []
+    await page.route('**/api/guests', route => {
+      const body = route.request().postDataJSON()
+      saved.push(body)
+      const { action, ...fields } = body
+      assert.equal(action, 'create')
+      return route.fulfill({ status: 201, json: { guest: { ...fields, version: 0, createdAt: '2026-12-19T10:00:00Z', updatedAt: '2026-12-19T10:00:00Z' } } })
+    })
+    for (const phone of ['9876543210', '98765 43210', '+91 98765 43210', '\u200e+91\u00a098765\u202f43210\u200e', '\u2066+91 98765\u201143210\u2069']) {
+      await page.goto(`${origin}/admin/panel/itineraries`)
+      await page.getByLabel('Guest name', { exact: true }).fill('Phone Test Guest')
+      await page.getByLabel('Phone number (private)').fill(phone)
+      await page.getByLabel('Price per adult (INR)').fill('8000')
+      await page.getByRole('button', { name: 'Save shared package' }).click()
+      await page.getByText('Guest saved.', { exact: false }).waitFor()
+      assert.equal(saved.at(-1).phone, '9876543210')
+    }
+    assert.equal(saved.length, 5)
+  } finally { await browser.close() }
+})
+
 test('guest management supports search, edits, tap-to-call and confirmed deletion and reset', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   try {
@@ -105,26 +131,47 @@ test('guest management supports search, edits, tap-to-call and confirmed deletio
     })
     await page.goto(`${origin}/admin/panel/guests`)
     await page.getByText('Test Guest', { exact: true }).waitFor()
-    assert.equal(await page.getByRole('link', { name: '9876543210' }).getAttribute('href'), 'tel:+919876543210')
+    assert.equal(await page.getByRole('link', { name: 'Call 9876543210' }).getAttribute('href'), 'tel:+919876543210')
+    assert.equal(await page.getByRole('button', { name: 'View more details for Test Guest' }).getAttribute('aria-expanded'), 'false')
+    assert.equal(await page.getByRole('button', { name: 'Edit Test Guest' }).count(), 0)
+    await page.getByRole('button', { name: 'View more details for Test Guest' }).click()
     for (const width of [320, 390, 1440]) {
       await page.setViewportSize({ width, height: 900 })
       assert.equal(await page.locator('.guest-management').evaluate(element => element.scrollWidth > element.clientWidth), false)
     }
     await page.setViewportSize({ width: 390, height: 900 })
-    await page.getByRole('button', { name: 'Edit Test Guest' }).click()
+    await page.getByRole('button', { name: 'Edit comment for Test Guest' }).click()
+    assert.equal(await page.getByLabel('Latest comment').evaluate(element => document.activeElement === element), true)
     await page.getByLabel('Latest comment').fill('Call back tomorrow')
-    await page.getByLabel('Price per person (INR)').fill('9000')
     await page.getByRole('button', { name: 'Save guest' }).click()
-    await page.getByText('Call back tomorrow').waitFor()
+    await page.locator('.guest-editor').waitFor({ state: 'detached' })
+    await page.locator('.guest-list').getByText('Call back tomorrow').waitFor()
+    assert.equal(guests[0].comment, 'Call back tomorrow')
+    await page.getByRole('button', { name: 'Edit Test Guest' }).click()
+    assert.equal(await page.getByLabel('Name', { exact: true }).evaluate(element => document.activeElement === element), true)
+    await page.getByLabel('Name', { exact: true }).fill('Updated Guest')
+    await page.getByLabel('Phone', { exact: true }).fill('+91 98765 43211')
+    await page.getByLabel('Start date', { exact: true }).fill('2027-02-01')
+    await page.getByLabel('Price per person (INR)').fill('9000')
+    await page.getByLabel('Days', { exact: true }).fill('6')
+    await page.getByLabel('People', { exact: true }).fill('3')
+    await page.getByRole('button', { name: 'Save guest' }).click()
+    await page.locator('.guest-editor').waitFor({ state: 'detached' })
+    await page.getByText('Updated Guest', { exact: true }).waitFor()
+    assert.equal(guests[0].name, 'Updated Guest')
+    assert.equal(guests[0].phone, '9876543211')
+    assert.equal(guests[0].startDate, '2027-02-01')
     assert.equal(guests[0].pricePerPerson, 9000)
-    await page.getByLabel('Search guest name or phone').fill('9876')
+    assert.equal(guests[0].days, 6)
+    assert.equal(guests[0].people, 3)
+    await page.getByLabel('Search guest name or phone').fill('43211')
     await page.getByRole('button', { name: 'Search guests' }).click()
-    await page.getByText('Test Guest', { exact: true }).waitFor()
+    await page.getByText('Updated Guest', { exact: true }).waitFor()
     page.once('dialog', dialog => dialog.dismiss())
-    await page.getByRole('button', { name: 'Delete Test Guest' }).click()
+    await page.getByRole('button', { name: 'Delete Updated Guest' }).click()
     assert.equal(guests.length, 1)
     page.once('dialog', dialog => dialog.accept())
-    await page.getByRole('button', { name: 'Delete Test Guest' }).click()
+    await page.getByRole('button', { name: 'Delete Updated Guest' }).click()
     await page.getByText('Guest deleted.').waitFor()
     assert.equal(guests.length, 0)
     await page.getByRole('button', { name: 'Add guest' }).click()
@@ -146,6 +193,81 @@ test('guest management supports search, edits, tap-to-call and confirmed deletio
   } finally { await browser.close() }
 })
 
+test('compact guest list keeps every phone callable while details expand independently', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 900 } })
+    const guests = Array.from({ length: 5 }, (_, index) => ({ id: `00000000-0000-4000-8000-00000000000${index + 1}`, name: `Guest ${index + 1}`, phone: `987654321${index}`, startDate: '2027-01-15', days: 5, people: 2, pricePerPerson: 8000, comment: `Follow-up ${index + 1}`, version: 0, createdAt: '2026-12-18T10:00:00Z', updatedAt: '2026-12-19T10:00:00Z' }))
+    await page.route('**/api/guests', route => route.fulfill({ json: { guests, total: guests.length, page: 1, pageSize: 25 } }))
+    await page.goto(`${origin}/admin/panel/guests`)
+    await page.getByText('Guest 1', { exact: true }).waitFor()
+    for (const guest of guests) {
+      assert.equal(await page.getByRole('link', { name: `Call ${guest.phone}` }).getAttribute('href'), `tel:+91${guest.phone}`)
+      assert.equal(await page.getByText(guest.comment, { exact: true }).isVisible(), false)
+      assert.ok((await page.locator('.guest-record').filter({ hasText: guest.name }).boundingBox()).height <= 100)
+    }
+    await page.getByRole('button', { name: 'View more details for Guest 1' }).click()
+    assert.equal(await page.getByText('Follow-up 1', { exact: true }).isVisible(), true)
+    assert.equal(await page.getByText('Follow-up 2', { exact: true }).isVisible(), false)
+    assert.equal(await page.getByRole('link', { name: 'Call 9876543211' }).isVisible(), true)
+    await page.getByRole('button', { name: 'View less details for Guest 1' }).click()
+    assert.equal(await page.getByText('Follow-up 1', { exact: true }).isVisible(), false)
+  } finally { await browser.close() }
+})
+
+test('mobile guest records keep long names, comments and actions within the screen', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  try {
+    const page = await browser.newPage({ viewport: { width: 320, height: 800 } })
+    const name = 'LongGuestName'.repeat(4)
+    const comment = 'FollowUpDetails'.repeat(35)
+    const guest = { id: '00000000-0000-4000-8000-000000000001', name, phone: '9876543210', startDate: '2027-01-15', days: 5, people: 4, pricePerPerson: 8000, comment, version: 0, createdAt: '2026-12-18T10:00:00Z', updatedAt: '2026-12-19T10:00:00Z' }
+    await page.route('**/api/guests', route => route.fulfill({ json: { guests: [guest], total: 1, page: 1, pageSize: 25 } }))
+    await page.goto(`${origin}/admin/panel/guests`)
+    const row = page.locator('.guest-record')
+    await row.waitFor()
+    for (const width of [320, 390, 700, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+      if (width <= 700) {
+        assert.equal(await row.evaluate(element => element.scrollWidth > element.clientWidth), false)
+        const nameBox = await row.locator('.guest-name').boundingBox()
+        const actionsBox = await row.locator('.guest-expand').boundingBox()
+        assert.ok(nameBox.x + nameBox.width <= actionsBox.x)
+        assert.ok((await row.getByRole('link', { name: 'Call 9876543210' }).boundingBox()).height >= 44)
+      }
+    }
+    await page.setViewportSize({ width: 320, height: 800 })
+    await row.getByRole('button', { name: `View more details for ${name}` }).click()
+    await row.getByRole('button', { name: `Edit comment for ${name}` }).click()
+    assert.equal(await page.getByLabel('Latest comment').evaluate(element => document.activeElement === element), true)
+    assert.equal(await page.getByLabel('Latest comment').inputValue(), comment)
+    assert.equal(await page.locator('.guest-editor').evaluate(element => element.scrollWidth > element.clientWidth), false)
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await row.getByRole('button', { name: `Edit ${name}`, exact: true }).click()
+    assert.equal(await page.getByLabel('Name', { exact: true }).inputValue(), name)
+  } finally { await browser.close() }
+})
+
+test('guest edit failure keeps the comment and shows the error beside the editor', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  try {
+    const page = await browser.newPage({ viewport: { width: 320, height: 800 } })
+    const guest = { id: '00000000-0000-4000-8000-000000000001', name: 'Test Guest', phone: '9876543210', startDate: '', days: 5, people: 2, pricePerPerson: 8000, comment: 'Shared the package', version: 0, createdAt: '2026-12-18T10:00:00Z', updatedAt: '2026-12-19T10:00:00Z' }
+    await page.route('**/api/guests', route => route.request().method() === 'PATCH'
+      ? route.fulfill({ status: 503, json: { error: 'Could not save this guest.' } })
+      : route.fulfill({ json: { guests: [guest], total: 1, page: 1, pageSize: 25 } }))
+    await page.goto(`${origin}/admin/panel/guests`)
+    await page.getByRole('button', { name: 'View more details for Test Guest' }).click()
+    await page.getByRole('button', { name: 'Edit comment for Test Guest' }).click()
+    await page.getByLabel('Latest comment').fill('Call back later')
+    await page.getByRole('button', { name: 'Save guest' }).click()
+    await page.locator('.guest-editor').getByRole('alert').getByText('Could not save this guest.').waitFor()
+    assert.equal(await page.getByLabel('Latest comment').inputValue(), 'Call back later')
+    assert.equal(await page.getByText('Guest saved.').count(), 0)
+  } finally { await browser.close() }
+})
+
 test('guest save failure can be retried without a false success or duplicate request ID', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   try {
@@ -162,7 +284,7 @@ test('guest save failure can be retried without a false success or duplicate req
     })
     await page.goto(`${origin}/admin/panel/itineraries`)
     await page.getByLabel('Guest name', { exact: true }).fill('Retry Guest')
-    await page.getByLabel('Phone number (private)').fill('9876543210')
+    await page.getByLabel('Phone number (private)').fill('\u2066+91 98765\u201143210\u2069')
     await page.getByRole('button', { name: 'Save shared package' }).click()
     await page.getByText('Enter the price per adult before saving the guest.').waitFor()
     assert.equal(attempts.length, 0)
@@ -201,7 +323,7 @@ test('guest follow-up saves, updates and deletes in local D1', { skip: !process.
     await page.getByRole('navigation', { name: 'Owner sections' }).waitFor()
     await page.goto(`${origin}/admin/panel/itineraries`)
     await page.getByLabel('Guest name', { exact: true }).fill(name)
-    await page.getByLabel('Phone number (private)').fill('9876543210')
+    await page.getByLabel('Phone number (private)').fill('\u2066+91 98765\u201143210\u2069')
     await page.getByLabel('Number of days', { exact: true }).fill('4')
     await page.getByLabel('Number of guests', { exact: true }).fill('3')
     await page.getByLabel('Price per adult (INR)').fill('8000')
@@ -210,11 +332,15 @@ test('guest follow-up saves, updates and deletes in local D1', { skip: !process.
     await page.getByText('Guest saved.', { exact: false }).waitFor()
     await page.goto(`${origin}/admin/panel/guests`)
     await page.getByText(name, { exact: true }).waitFor()
-    await page.getByRole('button', { name: `Edit ${name}` }).click()
+    assert.equal(await page.getByRole('link', { name: 'Call 9876543210' }).getAttribute('href'), 'tel:+919876543210')
+    await page.getByRole('button', { name: `View more details for ${name}` }).click()
+    await page.getByRole('button', { name: `Edit comment for ${name}` }).click()
+    assert.equal(await page.getByLabel('Latest comment').evaluate(element => document.activeElement === element), true)
     await page.getByLabel('Latest comment').fill('Called and discussed the package')
     await page.getByRole('button', { name: 'Save guest' }).click()
     await page.getByText('Called and discussed the package').waitFor()
     await page.reload()
+    await page.getByRole('button', { name: `View more details for ${name}` }).click()
     await page.getByText('Called and discussed the package').waitFor()
     page.once('dialog', dialog => dialog.accept())
     await page.getByRole('button', { name: `Delete ${name}` }).click()
@@ -516,8 +642,9 @@ test('separate Payments section downloads private branded receipts and rejects o
     await page.getByLabel('Trip / package', { exact: true }).fill('Kashmir holiday')
     await page.getByLabel('Total payment (INR)', { exact: true }).fill('30000.30')
     await page.getByLabel('Receipt number', { exact: true }).waitFor()
-    await page.waitForFunction(() => document.querySelector('input[readonly]')?.value.includes('1052'))
-    assert.equal(await page.getByLabel('Receipt number', { exact: true }).inputValue(), 'AVELOF-2026-1052')
+    await page.waitForFunction(() => document.querySelector('input[aria-label="Receipt number"]')?.value === '1052')
+    assert.equal(await page.getByLabel('Receipt number', { exact: true }).inputValue(), '1052')
+    assert.match(await page.locator('.receipt-number-input').innerText(), /AVELOF-2026-/)
     await page.getByLabel('Payment received (INR)', { exact: true }).fill('10000.10')
     const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Payment receipt', exact: true }) }).last()
     assert.match(await section.innerText(), /Total payment\s+INR 30,000.30/)
@@ -537,6 +664,75 @@ test('separate Payments section downloads private branded receipts and rejects o
     await page.goto(`${origin}/admin/panel/itineraries`)
     assert.equal(await page.getByRole('heading', { name: 'Payment receipt', exact: true }).count(), 0)
     assert.equal(await page.getByRole('link', { name: 'Payments', exact: true }).first().getAttribute('href'), '/admin/panel/payments')
+  } finally { await browser.close() }
+})
+
+test('receipt number shows the year and reserves an owner-entered number safely', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 900 } })
+    await setup(page)
+    let last = 1051
+    const reserved = []
+    await page.route('**/api/receipt-sequence', route => {
+      if (route.request().method() === 'GET') return route.fulfill({ json: { sequence: last + 1 } })
+      const requested = route.request().postDataJSON()?.sequence ?? last + 1
+      if (requested <= last) return route.fulfill({ status: 409, json: { error: 'This receipt number is already used or below the next available number. Choose a higher number.' } })
+      last = requested
+      reserved.push(requested)
+      return route.fulfill({ json: { sequence: requested } })
+    })
+    await page.goto(`${origin}/admin/panel/payments`)
+    await page.getByLabel('Receipt date').fill('2026-12-07')
+    await page.getByLabel('Guest name', { exact: true }).fill('Manual Receipt Guest')
+    await page.getByLabel('Guest phone number').fill('9876543210')
+    await page.getByLabel('Trip / package').fill('Kashmir trip')
+    await page.getByLabel('Total payment (INR)').fill('30000')
+    await page.waitForFunction(() => document.querySelector('input[aria-label="Receipt number"]')?.value === '1052')
+    assert.match(await page.locator('.receipt-number-input').innerText(), /AVELOF-2026-/)
+    await page.getByLabel('Receipt date').fill('2027-01-01')
+    assert.match(await page.locator('.receipt-number-input').innerText(), /AVELOF-2027-/)
+    await page.getByLabel('Receipt number', { exact: true }).fill('1100')
+    page.once('dialog', dialog => dialog.dismiss())
+    await page.getByRole('button', { name: 'Generate payment receipt' }).click()
+    assert.deepEqual(reserved, [])
+    page.once('dialog', dialog => dialog.accept())
+    await page.getByRole('button', { name: 'Generate payment receipt' }).click()
+    await page.getByRole('status').filter({ hasText: 'Receipt ready: AVELOF-2027-1100.pdf' }).waitFor()
+    assert.deepEqual(reserved, [1100])
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download payment receipt PDF' }).click()
+    assert.equal((await download).suggestedFilename(), 'AVELOF-2027-1100.pdf')
+    await page.getByLabel('Receipt number', { exact: true }).fill('1099')
+    await page.getByRole('button', { name: 'Generate payment receipt' }).click()
+    await page.getByRole('alert').filter({ hasText: 'Enter 1101 or a higher receipt number.' }).waitFor()
+    assert.deepEqual(reserved, [1100])
+  } finally { await browser.close() }
+})
+
+test('a receipt number taken on another device cannot be issued again', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  try {
+    const page = await browser.newPage()
+    await setup(page)
+    let next = 1052
+    await page.route('**/api/receipt-sequence', route => {
+      if (route.request().method() === 'GET') return route.fulfill({ json: { sequence: next } })
+      return route.fulfill({ status: 409, json: { error: 'This receipt number is already used or below the next available number. Choose a higher number.' } })
+    })
+    await page.goto(`${origin}/admin/panel/payments`)
+    await page.getByLabel('Guest name', { exact: true }).fill('Concurrent Receipt Guest')
+    await page.getByLabel('Guest phone number').fill('9876543210')
+    await page.getByLabel('Trip / package').fill('Kashmir trip')
+    await page.getByLabel('Total payment (INR)').fill('30000')
+    await page.waitForFunction(() => document.querySelector('input[aria-label="Receipt number"]')?.value === '1052')
+    await page.getByLabel('Receipt number', { exact: true }).fill('1100')
+    next = 1101
+    page.once('dialog', dialog => dialog.accept())
+    await page.getByRole('button', { name: 'Generate payment receipt' }).click()
+    await page.getByRole('alert').filter({ hasText: 'This receipt number is already used' }).waitFor()
+    assert.equal(await page.getByRole('button', { name: 'Download payment receipt PDF' }).count(), 0)
+    await page.getByText('Next available: 1101.', { exact: false }).waitFor()
   } finally { await browser.close() }
 })
 
@@ -619,7 +815,7 @@ test('receipt screenshot stays private and direct sharing uses exact receipt and
     assert.equal(downloads, 0)
     assert.ok(!await page.evaluate(() => JSON.stringify(localStorage).includes('data:image')))
     await page.getByRole('button', { name: 'New payment receipt', exact: true }).click()
-    assert.equal(await page.getByLabel('Receipt number', { exact: true }).inputValue(), 'Assigned on generation')
+    await page.waitForFunction(() => document.querySelector('input[aria-label="Receipt number"]')?.value === '1053')
     assert.equal(await page.getByRole('img', { name: 'Payment screenshot to include in receipt', exact: true }).count(), 0)
     await page.goto(`${origin}/admin/panel/itineraries`)
     await page.getByLabel('Guest name', { exact: true }).fill('Share Guest')
@@ -664,16 +860,16 @@ test('payment numbers survive cleared storage and new browser contexts, and rese
       await page.getByRole('button', { name: 'Generate payment receipt', exact: true }).click()
       await page.getByRole('alert').filter({ hasText: 'Receipt numbering unavailable.' }).waitFor()
       assert.equal(await page.getByRole('button', { name: 'Download payment receipt PDF', exact: true }).count(), 0)
-      assert.equal(await page.getByLabel('Receipt number', { exact: true }).inputValue(), `AVELOF-${year}-${sequence + 1}`)
+      assert.equal(await page.getByLabel('Receipt number', { exact: true }).inputValue(), String(sequence + 1))
       failure = false
       const number = `AVELOF-${year}-${sequence + 1}`
       await page.getByRole('button', { name: 'Generate payment receipt', exact: true }).click()
       await page.getByRole('status').filter({ hasText: `Receipt ready: ${number}.pdf` }).waitFor()
-      assert.equal(await page.getByLabel('Receipt number', { exact: true }).inputValue(), number)
+      assert.equal(await page.getByLabel('Receipt number', { exact: true }).inputValue(), String(sequence))
       page.once('dialog', dialog => dialog.accept())
       await page.reload()
       await page.getByLabel('Receipt number', { exact: true }).waitFor()
-      await page.waitForFunction(expected => [...document.querySelectorAll('input[readonly]')].some(input => input.value === expected), `AVELOF-${new Date().getFullYear()}-${sequence + 1}`)
+      await page.waitForFunction(expected => document.querySelector('input[aria-label="Receipt number"]')?.value === expected, String(sequence + 1))
       await page.close()
     }
     assert.equal(sequence, 1054)
