@@ -88,6 +88,7 @@ export interface Hotel extends CatalogBase {
   breakfastPrice?: number
   dinnerPrice?: number
   extraBedPrice?: number
+  pricesOnRequest?: boolean
   rateBasis?: string
   mealPlan?: string
   packageId?: string

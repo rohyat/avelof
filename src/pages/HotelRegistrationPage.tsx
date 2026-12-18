@@ -38,6 +38,8 @@ export default function HotelRegistrationPage({ editing, accessCode, onCancel }:
   const [photoNotice, setPhotoNotice] = useState('')
   const [receipt, setReceipt] = useState<HotelReceipt | null>(null)
   const [propertyType, setPropertyType] = useState<PropertyType>(editing ? propertyTypeOf(editing) : 'Hotel')
+  const [pricesOnRequest, setPricesOnRequest] = useState(editing?.pricesOnRequest ?? false)
+  const [availableRooms, setAvailableRooms] = useState<string[]>(() => editing?.roomRates?.map((room) => room.roomType) ?? [])
   const houseboat = propertyType === 'Houseboat'
   const noun = houseboat ? 'houseboat' : 'hotel'
   const Noun = houseboat ? 'Houseboat' : 'Hotel'
@@ -80,13 +82,13 @@ export default function HotelRegistrationPage({ editing, accessCode, onCancel }:
     const fields = new FormData(event.currentTarget)
     let roomRates: HotelRoomRate[] = legacyRooms ? [] : roomTypes.flatMap((roomType) => {
       const rateText = String(fields.get(`roomPrice_${roomRateFieldId(roomType)}`) ?? '').trim()
-      const price = rateText ? Number(rateText) : 0
-      if (price <= 0 && !fields.has(`roomOnRequest_${roomRateFieldId(roomType)}`)) return []
+      const price = pricesOnRequest ? 0 : rateText ? Number(rateText) : 0
+      if (!availableRooms.includes(roomType)) return []
       const count = editing?.roomRates?.find((room) => room.roomType === roomType)?.count
       return [{ roomType, ...(count === undefined ? {} : { count }), price }]
     })
-    if (!legacyRooms && fields.has('roomDetailsOnRequest') && !roomRates.some((room) => room.roomType === roomDetailsOnRequest)) roomRates.push({ roomType: roomDetailsOnRequest, price: 0 })
-    if (!legacyRooms && !roomRates.length) { setError('Select a room type and enter its rate, mark it Price on request, or choose Room details on request.'); return }
+    if (!legacyRooms && (fields.get('roomDetailsOnRequest') === 'yes' || pricesOnRequest && !roomRates.length) && !roomRates.some((room) => room.roomType === roomDetailsOnRequest)) roomRates.push({ roomType: roomDetailsOnRequest, price: 0 })
+    if (!legacyRooms && !roomRates.length) { setError('Select a room type or choose Room types to be confirmed.'); return }
     const pricedRoomRates = roomRates.filter(({ price }) => price > 0)
     const details = {
       name: fields.get('name'), contactName: fields.get('contactName'), phone: fields.get('phone'),
@@ -94,11 +96,12 @@ export default function HotelRegistrationPage({ editing, accessCode, onCancel }:
       exactLocation: area === 'custom' ? customArea.trim() : area || undefined,
       ...locationFields(coordinates),
       description: editing ? fields.get('description') : `${String(fields.get('category'))} ${houseboat ? `on ${area} in ` : 'accommodation in '}${destination}.`,
-      price: legacyRooms ? Number(fields.get('legacyPrice')) : pricedRoomRates.length ? Math.min(...pricedRoomRates.map(({ price }) => price)) : 0,
+      price: legacyRooms ? pricesOnRequest ? 0 : Number(fields.get('legacyPrice')) : pricedRoomRates.length ? Math.min(...pricedRoomRates.map(({ price }) => price)) : 0,
+      ...(pricesOnRequest ? { pricesOnRequest: true } : {}),
       ...(!legacyRooms ? { roomRates } : {}),
       mealPlan: legacyRooms && editing?.breakfastPrice === undefined ? fields.get('mealPlan') : 'Room only',
-      ...(!editing || editing.breakfastPrice !== undefined ? { breakfastPrice: Number(fields.get('breakfastPrice')), dinnerPrice: Number(fields.get('dinnerPrice')) } : {}),
-      extraBedPrice: Number(fields.get('extraBedPrice')),
+      ...(!editing || editing.breakfastPrice !== undefined ? { breakfastPrice: pricesOnRequest ? 0 : Number(fields.get('breakfastPrice')), dinnerPrice: pricesOnRequest ? 0 : Number(fields.get('dinnerPrice')) } : {}),
+      extraBedPrice: pricesOnRequest ? 0 : Number(fields.get('extraBedPrice')),
       heating: fields.get('heating'), hotColdAc: fields.get('hotColdAc') === 'yes', amenities: fields.getAll('amenities'),
       highlights: fields.getAll('highlights'),
       roomTypes: legacyRooms ? String(fields.get('legacyRoomTypes')).split('\n').map((room) => room.trim()).filter(Boolean) : roomRates.map(({ roomType, count }) => count === undefined ? roomType : `${roomType} (${count} ${count === 1 ? 'room' : 'rooms'})`),
@@ -146,6 +149,7 @@ export default function HotelRegistrationPage({ editing, accessCode, onCancel }:
         </section>
         <section className="hotel-form-fields registration-section" aria-labelledby="hotel-rooms-title">
         <div className="registration-section-heading"><span>02</span><div><h2 id="hotel-rooms-title">Rooms & rates</h2><p>Tell us what you offer. Meals are optional add-ons.</p></div></div>
+        <label className="room-rate-on-request review-text-field"><input type="checkbox" checked={pricesOnRequest} onChange={(event) => setPricesOnRequest(event.target.checked)} /><span>Ask for price for all rooms, extra beds and meal add-ons</span></label>
         <div className="privacy-note review-text-field hotel-partnership-note">
           <strong>AVELOF</strong>
           <p>Born in Kashmir, welcoming partners across Jammu, Kashmir and Ladakh</p>
@@ -156,17 +160,18 @@ export default function HotelRegistrationPage({ editing, accessCode, onCancel }:
             <li><Handshake size={16} aria-hidden="true" /><span>Together, we can grow our local brand and help your {noun} reach more guests as we prepare for our launch.</span></li>
           </ul>
         </div>
-        {legacyRooms ? <><label className="review-text-field">Room types (one per line)<textarea name="legacyRoomTypes" required defaultValue={editing?.roomTypes.join('\n')} /></label><input type="hidden" name="totalRooms" value={editing?.totalRooms ?? 0} /><NumberStepper label="Nightly rate (INR)" name="legacyPrice" min={0} required={false} defaultValue={editing?.price ?? ''} currency /><small className="review-text-field">Leave the rate blank to show Price on request.</small>{editing?.breakfastPrice === undefined && <label>Meal plan<select name="mealPlan" defaultValue={editing?.mealPlan}>{hotelMealPlans.map((plan) => <option key={plan}>{plan}</option>)}</select></label>}</> : <fieldset className="hotel-amenities hotel-room-types review-text-field"><legend>{houseboat ? 'Bedroom types & nightly rates' : 'Room types & nightly rates'}</legend><p className="review-text-field">Select a room type and enter your B2B travel-agent rate. Leave the rate blank and select Price on request if you do not know it yet.</p>{roomTypes.map((roomType) => {
+        {legacyRooms ? <><label className="review-text-field">Room types (one per line)<textarea name="legacyRoomTypes" required defaultValue={editing?.roomTypes.join('\n')} /></label><input type="hidden" name="totalRooms" value={editing?.totalRooms ?? 0} /><NumberStepper label="Nightly rate (INR)" name="legacyPrice" min={0} required={false} disabled={pricesOnRequest} defaultValue={editing?.price ?? ''} currency />{editing?.breakfastPrice === undefined && <label>Meal plan<select name="mealPlan" defaultValue={editing?.mealPlan}>{hotelMealPlans.map((plan) => <option key={plan}>{plan}</option>)}</select></label>}</> : <fieldset className="hotel-amenities hotel-room-types review-text-field"><legend>{houseboat ? 'Bedroom types & nightly rates' : 'Room types & nightly rates'}</legend><p className="review-text-field">Select the room types you offer. {pricesOnRequest ? 'Guests will be asked to enquire about all prices.' : 'Enter your B2B travel-agent rates where known.'}</p>{roomTypes.map((roomType) => {
           const currentRate = editing?.roomRates?.find((room) => room.roomType === roomType)
           return <div className="registration-room-rate" key={roomType}>
-            <NumberStepper label={`${roomType} rate (INR)`} name={`roomPrice_${roomRateFieldId(roomType)}`} min={0} required={false} defaultValue={currentRate?.price ? currentRate.price : ''} step={100} currency />
-            <label className="room-rate-on-request"><input type="checkbox" name={`roomOnRequest_${roomRateFieldId(roomType)}`} value="yes" defaultChecked={currentRate?.price === 0} /><span>Price on request for {roomType}</span></label>
+            <label>{roomType} room<select aria-label={`${roomType} room availability`} value={availableRooms.includes(roomType) ? 'yes' : ''} onChange={(event) => setAvailableRooms((current) => event.target.value === 'yes' ? [...new Set([...current, roomType])] : current.filter((room) => room !== roomType))}><option value="">Not selected</option><option value="yes">Available</option></select></label>
+            <NumberStepper label={`${roomType} rate (INR)`} name={`roomPrice_${roomRateFieldId(roomType)}`} min={0} required={false} disabled={pricesOnRequest} defaultValue={currentRate?.price ? currentRate.price : ''} step={100} currency onChange={(value) => { if (value) setAvailableRooms((current) => [...new Set([...current, roomType])]) }} />
           </div>
-        })}<label className="room-rate-on-request"><input type="checkbox" name="roomDetailsOnRequest" value="yes" defaultChecked={editing?.roomRates?.some((room) => room.roomType === roomDetailsOnRequest)} /><span>Room types and prices to be confirmed</span></label><small className="review-text-field">Unselected types are not listed. Guests can ask about rates and discuss available options; all prices and availability are confirmed before booking.</small></fieldset>}
-        {(!editing || editing.breakfastPrice !== undefined) && <><NumberStepper label="Breakfast add-on (INR)" name="breakfastPrice" defaultValue={editing?.breakfastPrice ?? 0} step={50} currency />
-        <NumberStepper label="Dinner add-on (INR)" name="dinnerPrice" defaultValue={editing?.dinnerPrice ?? 0} step={50} currency /></>}
-        <div className="registration-extra-bed"><NumberStepper label="Extra bed charge (INR)" name="extraBedPrice" defaultValue={editing?.extraBedPrice ?? 0} step={100} currency /><small>Enter the charge without meals. If guests select breakfast or dinner, the extra guest's meals are added separately. Enter 0 if not offered.</small></div>
-        <p className="privacy-note review-text-field">Rates are per room per night: Family rooms cover 4 people; other room types cover 2 people. Enter the base breakfast and dinner add-ons for 2 people; Family rooms automatically use twice each meal charge for 4 people. AVELOF may edit these prices before approval. Customer regular room rates are the reviewed rates plus 50%, before the current hotel discount.</p>
+        })}<label className="review-text-field">Other room details<select name="roomDetailsOnRequest" defaultValue={editing?.roomRates?.some((room) => room.roomType === roomDetailsOnRequest) ? 'yes' : ''}><option value="">Not included</option><option value="yes">Room types to be confirmed</option></select></label><small className="review-text-field">Unselected types are not listed. Guests can ask about rates and discuss available options; all prices and availability are confirmed before booking.</small></fieldset>}
+        {(!editing || editing.breakfastPrice !== undefined) && <><NumberStepper label="Breakfast add-on (INR)" name="breakfastPrice" disabled={pricesOnRequest} defaultValue={editing?.breakfastPrice ?? 0} step={50} currency />
+        <NumberStepper label="Dinner add-on (INR)" name="dinnerPrice" disabled={pricesOnRequest} defaultValue={editing?.dinnerPrice ?? 0} step={50} currency /></>}
+        <div className="registration-extra-bed"><NumberStepper label="Extra bed charge (INR)" name="extraBedPrice" disabled={pricesOnRequest} defaultValue={editing?.extraBedPrice ?? 0} step={100} currency /><small>Enter the charge without meals. If guests select breakfast or dinner, the extra guest's meals are added separately. Enter 0 if not offered.</small></div>
+        {pricesOnRequest && <p className="review-text-field">Room rates, extra beds, breakfast and dinner: Ask for price.</p>}
+        {!pricesOnRequest && <p className="privacy-note review-text-field">Rates are per room per night: Family rooms cover 4 people; other room types cover 2 people. Enter the base breakfast and dinner add-ons for 2 people; Family rooms automatically use twice each meal charge for 4 people. AVELOF may edit these prices before approval. Customer regular room rates are the reviewed rates plus 50%, before the current hotel discount.</p>}
         </section>
         <section className="hotel-form-fields registration-section" aria-labelledby="hotel-facilities-title">
         <div className="registration-section-heading"><span>03</span><div><h2 id="hotel-facilities-title">The stay experience</h2><p>The comforts and little details guests can look forward to.</p></div></div>
@@ -240,8 +245,7 @@ export function HotelStatusPage() {
       <p>{hotel.status === 'approved' ? 'Published' : 'Current'} rate: {hotel.price > 0 ? `INR ${hotel.price.toLocaleString('en-IN')}` : 'Price on request'} {hotelRoomRateBasis(selectedHotelRoom(hotel)?.roomType)}.</p>
       <p>{hotel.mealPlan}</p>
       {hotel.roomRates && <ul>{hotel.roomRates.map((room) => <li key={room.roomType}>{room.roomType}: {room.price > 0 ? `INR ${room.price.toLocaleString('en-IN')}` : 'Price on request'} {hotelRoomRateBasis(room.roomType)}</li>)}</ul>}
-      {hotel.breakfastPrice !== undefined && <p>Base optional breakfast: INR {hotel.breakfastPrice}; dinner: INR {hotel.dinnerPrice}, for 2 people. Family rooms cover 4 people and use twice each meal charge.</p>}
-      <p>Extra bed: {hotel.extraBedPrice ? `INR ${hotel.extraBedPrice.toLocaleString('en-IN')} per room per night without meals` : 'Not offered'}.</p>
+      {hotel.pricesOnRequest ? <p>Breakfast, dinner and extra bed: Ask for price.</p> : <>{hotel.breakfastPrice !== undefined && <p>Base optional breakfast: INR {hotel.breakfastPrice}; dinner: INR {hotel.dinnerPrice}, for 2 people. Family rooms cover 4 people and use twice each meal charge.</p>}<p>Extra bed: {hotel.extraBedPrice ? `INR ${hotel.extraBedPrice.toLocaleString('en-IN')} per room per night without meals` : 'Not offered'}.</p></>}
       <p>Heating: {hotel.heating}. Hot &amp; cold AC: {hotel.hotColdAc ? 'Yes' : 'No'}. Amenities: {hotel.amenities.join(', ') || 'None selected'}.</p>
       <ul>{hotel.highlights.map((point) => <li key={point}>{point}</li>)}</ul>
       {hotel.status === 'approved' ? <Link className="text-link" to={`${regionBasePath(listingRegion(hotel))}/hotels/${hotel.id}`}>View approved listing <ArrowRight size={16} /></Link> : <p>This property is not publicly listed.</p>}
@@ -251,20 +255,21 @@ export function HotelStatusPage() {
   </section>
 }
 
-function AdminHotelRecord({ hotel, disabled, onSave, onDelete }: { hotel: AdminHotel; disabled: boolean; onSave: (hotel: AdminHotel, status: HotelStatus, price: number, note: string, breakfast?: number, dinner?: number, roomRates?: HotelRoomRate[], coordinates?: MapCoordinates | null, hotColdAc?: boolean, extraBed?: number) => Promise<void>; onDelete: (hotel: AdminHotel) => Promise<void> }) {
+function AdminHotelRecord({ hotel, disabled, onSave, onDelete }: { hotel: AdminHotel; disabled: boolean; onSave: (hotel: AdminHotel, status: HotelStatus, price: number, note: string, breakfast?: number, dinner?: number, roomRates?: HotelRoomRate[], coordinates?: MapCoordinates | null, hotColdAc?: boolean, extraBed?: number, pricesOnRequest?: boolean) => Promise<void>; onDelete: (hotel: AdminHotel) => Promise<void> }) {
   const [note, setNote] = useState(hotel.ownerNote)
   const [status, setStatus] = useState<HotelStatus>(hotel.status)
+  const [pricesOnRequest, setPricesOnRequest] = useState(hotel.pricesOnRequest ?? false)
   const [error, setError] = useState('')
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
-    const roomRates = hotel.roomRates?.map((room) => ({ ...room, price: Number(fields.get(`roomPrice_${roomRateFieldId(room.roomType)}`)) }))
+    const roomRates = hotel.roomRates?.map((room) => ({ ...room, price: pricesOnRequest ? 0 : Number(fields.get(`roomPrice_${roomRateFieldId(room.roomType)}`)) }))
     const pricedRoomRates = roomRates?.filter(({ price }) => price > 0) ?? []
-    const parsed = hotelPriceSchema.safeParse(roomRates ? pricedRoomRates.length ? Math.min(...pricedRoomRates.map(({ price }) => price)) : 0 : Number(fields.get('price')))
+    const parsed = hotelPriceSchema.safeParse(pricesOnRequest ? 0 : roomRates ? pricedRoomRates.length ? Math.min(...pricedRoomRates.map(({ price }) => price)) : 0 : Number(fields.get('price')))
     if (!parsed.success) { setError('Enter a rate from INR 0 to INR 1,000,000 with at most two decimal places.'); return }
     setError('')
     if (roomRates?.some((room) => !hotelPriceSchema.safeParse(room.price).success)) { setError('Check the reviewed rate for each room type.'); return }
-    await onSave(hotel, status, parsed.data, note, hotel.breakfastPrice !== undefined ? Number(fields.get('breakfastPrice')) : undefined, hotel.dinnerPrice !== undefined ? Number(fields.get('dinnerPrice')) : undefined, roomRates, undefined, fields.get('hotColdAc') === 'yes', Number(fields.get('extraBedPrice')))
+    await onSave(hotel, status, parsed.data, note, hotel.breakfastPrice !== undefined ? pricesOnRequest ? 0 : Number(fields.get('breakfastPrice')) : undefined, hotel.dinnerPrice !== undefined ? pricesOnRequest ? 0 : Number(fields.get('dinnerPrice')) : undefined, roomRates, undefined, fields.get('hotColdAc') === 'yes', pricesOnRequest ? 0 : Number(fields.get('extraBedPrice')), hotel.pricesOnRequest === undefined && !pricesOnRequest ? undefined : pricesOnRequest)
   }
   return <article className="admin-review-record">
     <div className="admin-review-heading"><h2>{hotel.name}</h2><span className="enquiry-status">{hotelStatusLabels[hotel.status]}</span></div>
@@ -275,15 +280,18 @@ function AdminHotelRecord({ hotel, disabled, onSave, onDelete }: { hotel: AdminH
     <p>Heating: {hotel.heating}. Hot &amp; cold AC: {hotel.hotColdAc ? 'Yes' : 'No'}. Amenities: {hotel.amenities.join(', ') || 'None selected'}.</p>
     <p>{hotel.totalRooms > 0 && `${hotel.totalRooms} rooms. `}Room types: {hotel.roomTypes.join(', ')}. Check-in: {hotel.checkIn}; check-out: {hotel.checkOut}.</p>
     <h3>Public highlight points</h3><ul>{hotel.highlights.map((point) => <li key={point}>{point}</li>)}</ul>
-    <p>Submitted rate: {hotel.submittedPrice > 0 ? `INR ${hotel.submittedPrice.toLocaleString('en-IN')}` : 'Price on request'} {hotelRoomRateBasis(selectedHotelRoom(hotel)?.roomType)}. {hotel.mealPlan}. Extra bed: {hotel.extraBedPrice ? `INR ${hotel.extraBedPrice.toLocaleString('en-IN')} per room per night without meals` : 'not offered'}.</p>
+    <p>Submitted rate: {hotel.submittedPrice > 0 ? `INR ${hotel.submittedPrice.toLocaleString('en-IN')}` : 'Price on request'} {hotelRoomRateBasis(selectedHotelRoom(hotel)?.roomType)}. {hotel.mealPlan}. Extra bed: {hotel.pricesOnRequest ? 'Ask for price' : hotel.extraBedPrice ? `INR ${hotel.extraBedPrice.toLocaleString('en-IN')} per room per night without meals` : 'not offered'}.</p>
     <p>Customer regular room rates are the reviewed rates plus 50%, before the current hotel discount. Family room rates cover 4 people; other room rates cover 2 people. Reviewed breakfast and dinner are base charges for 2 people; Family rooms use twice each charge.</p>
     <form className="review-submission-form" onSubmit={submit}>
       <fieldset disabled={disabled} className="hotel-form-fields">
         <label>Hot &amp; cold AC<select aria-label="Hot & cold AC" name="hotColdAc" defaultValue={hotel.hotColdAc ? 'yes' : 'no'} required><option value="yes">Yes</option><option value="no">No</option></select></label>
+        <label className="room-rate-on-request review-text-field"><input type="checkbox" checked={pricesOnRequest} onChange={(event) => setPricesOnRequest(event.target.checked)} /><span>Ask for price for all rooms, extra beds and meal add-ons</span></label>
+        {!pricesOnRequest && <>
         {hotel.roomRates ? hotel.roomRates.map((room) => <NumberStepper key={room.roomType} label={`Reviewed ${room.roomType} rate (INR)`} name={`roomPrice_${roomRateFieldId(room.roomType)}`} min={0} defaultValue={room.price} step={100} currency />) : <NumberStepper label="Reviewed price (INR)" name="price" min={0} defaultValue={hotel.price} step={100} currency />}
         {hotel.breakfastPrice !== undefined && <><NumberStepper label="Reviewed breakfast (INR)" name="breakfastPrice" defaultValue={hotel.breakfastPrice} step={50} currency /><NumberStepper label="Reviewed dinner (INR)" name="dinnerPrice" defaultValue={hotel.dinnerPrice} step={50} currency /></>}
         <NumberStepper label="Reviewed extra bed (INR)" name="extraBedPrice" defaultValue={hotel.extraBedPrice ?? 0} step={100} currency />
         <small>Extra bed rate excludes meals. Each selected meal adds half its base two-person price for one extra guest per room/night.</small>
+        </>}
         <label>Listing status<select value={status} onChange={(event) => setStatus(hotelStatusSchema.parse(event.target.value))}><option value="pending">Awaiting approval</option><option value="approved">Approve and publish</option><option value="rejected">Reject / remove from public listings</option></select></label>
         <label className="review-text-field">Note to hotel owner<textarea maxLength={1000} rows={2} value={note} onChange={(event) => setNote(event.target.value)} /></label>
         {error && <p className="enquiry-error" role="alert">{error}</p>}
@@ -316,10 +324,10 @@ export function AdminHotelsPage() {
   function refresh(page = filters.page, status = filters.status) {
     setLoading(true); setError(''); setFilters((current) => ({ page, status, revision: current.revision + 1 }))
   }
-  async function save(hotel: AdminHotel, status: HotelStatus, price: number, note: string, breakfast?: number, dinner?: number, roomRates?: HotelRoomRate[], coordinates?: MapCoordinates | null, hotColdAc?: boolean, extraBed?: number) {
+  async function save(hotel: AdminHotel, status: HotelStatus, price: number, note: string, breakfast?: number, dinner?: number, roomRates?: HotelRoomRate[], coordinates?: MapCoordinates | null, hotColdAc?: boolean, extraBed?: number, pricesOnRequest?: boolean) {
     if (inFlight.current) return
     inFlight.current = true; setSaving(true); setError(''); setNotice('')
-    try { await moderateHotel(hotel.id, hotel.version, status, price, note, breakfast, dinner, roomRates, coordinates, hotColdAc, extraBed); setNotice('Hotel price and status saved.'); refresh() }
+    try { await moderateHotel(hotel.id, hotel.version, status, price, note, breakfast, dinner, roomRates, coordinates, hotColdAc, extraBed, pricesOnRequest); setNotice('Hotel price and status saved.'); refresh() }
     catch (failure) {
       if (failure instanceof HotelError && failure.status === 401) { setSignedOut(true); setListing(null) }
       else setError(hotelErrorText(failure))

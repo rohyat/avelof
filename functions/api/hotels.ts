@@ -76,11 +76,12 @@ export const onRequest: PagesFunction<HotelEnv> = async ({ request, env, waitUnt
       }
       const parsed = hotelModerationSchema.safeParse(input)
       if (!parsed.success || (parsed.data.breakfastPrice === undefined) !== (parsed.data.dinnerPrice === undefined)) return privateReply({ error: 'Check the hotel price and moderation details. Supply both meal prices together.' }, 400)
-      const { id, version, status, price, ownerNote, breakfastPrice, dinnerPrice, extraBedPrice, roomRates, latitude, longitude, hotColdAc } = parsed.data
+      const { id, version, status, price, ownerNote, breakfastPrice, dinnerPrice, extraBedPrice, roomRates, latitude, longitude, hotColdAc, pricesOnRequest } = parsed.data
       const current = await DB.prepare('SELECT details_json FROM hotel_registrations WHERE id = ? AND version = ?').bind(id, version).first<{ details_json: string }>()
       if (!current) return privateReply({ error: 'This hotel changed. Refresh before updating it.' }, 409)
       const details = hotelDetailsSchema.parse(JSON.parse(current.details_json))
       if (hotColdAc !== undefined) details.hotColdAc = hotColdAc
+      if (pricesOnRequest !== undefined) details.pricesOnRequest = pricesOnRequest
       if (extraBedPrice !== undefined) details.extraBedPrice = extraBedPrice
       if (details.roomRates && !roomRates) return privateReply({ error: 'Supply the reviewed rate for every available room type.' }, 400)
       if (roomRates) {
@@ -89,6 +90,7 @@ export const onRequest: PagesFunction<HotelEnv> = async ({ request, env, waitUnt
       }
       details.price = price
       if (!validHotelRoomRates(details)) return privateReply({ error: 'The listing price must match the lowest available room rate.' }, 400)
+      if (details.pricesOnRequest && (price !== 0 || roomRates?.some((room) => room.price !== 0) || (breakfastPrice ?? details.breakfastPrice ?? 0) !== 0 || (dinnerPrice ?? details.dinnerPrice ?? 0) !== 0 || (details.extraBedPrice ?? 0) !== 0)) return privateReply({ error: 'Request-only prices must not include rates.' }, 400)
       if (breakfastPrice !== undefined && dinnerPrice !== undefined) Object.assign(details, { breakfastPrice, dinnerPrice, mealPlan: 'Room only' })
       const row = await DB.prepare(`UPDATE hotel_registrations SET status = ?, price = ?, owner_note = ?, details_json = ?, latitude = CASE WHEN ? THEN ? ELSE latitude END, longitude = CASE WHEN ? THEN ? ELSE longitude END, version = version + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ? AND version = ? RETURNING ${hotelColumns}`)
         .bind(status, price, ownerNote, JSON.stringify(details), latitude !== undefined ? 1 : 0, latitude ?? null, longitude !== undefined ? 1 : 0, longitude ?? null, id, version).first<HotelRow>()

@@ -20,12 +20,12 @@ export default function HotelRates({ hotel, meals, roomType, date, showRooms = f
   const extraBed = extraBedPrice > 0 && (meals ? Boolean(meals.extraBed) : localExtraBed)
   const { breakfast: breakfastPrice, dinner: dinnerPrice } = hotelMealPrices(hotel, selectedRoom?.roomType)
   const priceOnRequest = hotelRoomPriceOnRequest(hotel, selectedRoom?.roomType)
-  const mealOptionsOnRequest = priceOnRequest && breakfastPrice === 0 && dinnerPrice === 0
+  const mealOptionsOnRequest = hotel.pricesOnRequest || priceOnRequest && breakfastPrice === 0 && dinnerPrice === 0
   const rateBasis = hotel.registeredHotelId || selectedRoom ? hotelRoomRateBasis(selectedRoom?.roomType) : hotel.rateBasis ?? 'per night'
   const price = priceOnRequest ? undefined : hotelNightlyPrice(hotel, breakfast, dinner, selectedRoom?.roomType, date, extraBed)
   const originalPrice = selectedRoom?.originalPrice ?? hotel.originalPrice
   const regularPrice = !priceOnRequest && <RegularPrice price={hotelRoomPriceForDate(selectedRoom?.price ?? hotel.roomOnlyPrice ?? hotel.price, date)} originalPrice={originalPrice === undefined ? undefined : hotelRoomPriceForDate(originalPrice, date)} discountPercent={hotel.discountPercent} />
-  const seasonalNote = showSeasonNotice && <small className="hotel-season-note">{date ? `Night of ${date}. ` : ''}{compact ? 'Rooms +10% from 6 Dec 2026. Meals unchanged.' : hotelSeasonNotice}</small>
+  const seasonalNote = showSeasonNotice && !priceOnRequest && <small className="hotel-season-note">{date ? `Night of ${date}. ` : ''}{compact ? 'Rooms +10% from 6 Dec 2026. Meals unchanged.' : hotelSeasonNotice}</small>
   const acStatus = <span className="hotel-ac-status" role="img" aria-label={`Hot & cold AC ${hotel.hotColdAc ? 'available' : 'not available'}`}>
     {hotel.hotColdAc ? <Check size={15} aria-hidden="true" /> : <X size={15} aria-hidden="true" />}
     <span>Hot &amp; cold AC</span>
@@ -51,7 +51,7 @@ export default function HotelRates({ hotel, meals, roomType, date, showRooms = f
   if (compact) return <div className="hotel-rates hotel-rates-compact">
     {selectedRoom && <span className="hotel-rate-from">{selectedRoom.roomType === roomDetailsOnRequest ? 'Room details on request' : `${selectedRoom.roomType} room`}</span>}
     {regularPrice}
-    <div className="hotel-compact-price"><strong>{price === undefined ? 'Price on request' : `₹${price.toLocaleString('en-IN')}`}</strong><div><span className="hotel-rate-basis">{rateBasis}</span><span className="hotel-meal-summary">{hotel.breakfastPrice === undefined ? hotel.mealPlan : 'Room only · Meals optional'}</span></div></div>
+    <div className="hotel-compact-price"><strong>{price === undefined ? 'Price on request' : `₹${price.toLocaleString('en-IN')}`}</strong><div><span className="hotel-rate-basis">{rateBasis}</span><span className="hotel-meal-summary">{hotel.pricesOnRequest ? 'Meals and extra beds: Ask for price' : hotel.breakfastPrice === undefined ? hotel.mealPlan : 'Room only · Meals optional'}</span></div></div>
     {seasonalNote}
     {showInclusions && <small className="price-inclusions">{hotelPackagePriceInclusions}</small>}
     {acStatus}
@@ -63,7 +63,7 @@ export default function HotelRates({ hotel, meals, roomType, date, showRooms = f
     <div><strong>{price === undefined ? 'Price on request' : `₹${price.toLocaleString('en-IN')}`}</strong><span>{hotel.mealPlan}</span></div>
     {acStatus}
     {seasonalNote}
-    {extraBedOption}
+    {hotel.pricesOnRequest ? <span>Extra bed, breakfast and dinner: Ask for price.</span> : extraBedOption}
     {roomControls}
   </div>
 
@@ -75,8 +75,8 @@ export default function HotelRates({ hotel, meals, roomType, date, showRooms = f
     <span className="hotel-rate-basis">{rateBasis}</span>
     {regularPrice}
     <div><strong role="status">{price === undefined ? 'Price on request' : `₹${price.toLocaleString('en-IN')}`}</strong></div>
-    <span>{selectedRoom?.roomType === roomDetailsOnRequest ? 'Room type, capacity, meals and price to be confirmed.' : hotel.registeredHotelId && hotel.breakfastPrice === undefined ? hotel.mealPlan : breakfast && dinner ? 'Breakfast and dinner included' : breakfast ? 'Breakfast included; dinner excluded' : dinner ? 'Dinner included; breakfast excluded' : 'Without breakfast and dinner'}</span>
-    {mealOptionsOnRequest && <span>Ask about meal options and prices.</span>}
+    <span>{hotel.pricesOnRequest ? 'Breakfast and dinner: Ask for price.' : selectedRoom?.roomType === roomDetailsOnRequest ? 'Room type, capacity, meals and price to be confirmed.' : hotel.registeredHotelId && hotel.breakfastPrice === undefined ? hotel.mealPlan : breakfast && dinner ? 'Breakfast and dinner included' : breakfast ? 'Breakfast included; dinner excluded' : dinner ? 'Dinner included; breakfast excluded' : 'Without breakfast and dinner'}</span>
+    {mealOptionsOnRequest && !hotel.pricesOnRequest && <span>Ask about meal options and prices.</span>}
     {acStatus}
     {seasonalNote}
     {hotel.roomOnlyPrice !== undefined && !mealOptionsOnRequest && <fieldset className="hotel-meal-options">
@@ -85,7 +85,7 @@ export default function HotelRates({ hotel, meals, roomType, date, showRooms = f
       <label><input type="checkbox" checked={dinner} onChange={(event) => updateMeals(breakfast, event.target.checked)} /> Dinner {selectedRoom?.roomType === roomDetailsOnRequest ? 'per room' : `for ${mealPeople} people per room`} <span>+₹{dinnerPrice.toLocaleString('en-IN')}</span></label>
       {(breakfast || dinner) && <p className="hotel-meal-coverage" role="status">Selected {breakfast && dinner ? 'breakfast and dinner' : breakfast ? 'breakfast' : 'dinner'} for {mealPeople} people per room per day{onRoomsChange && validRooms ? `; ${roomQuantity} rooms cover ${mealPeople * roomQuantity} people` : ''}.</p>}
     </fieldset>}
-    {extraBedOption}
+    {hotel.pricesOnRequest ? <span>Extra bed: Ask for price.</span> : extraBedOption}
     {roomControls}
   </div>
 }

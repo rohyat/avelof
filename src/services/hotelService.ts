@@ -67,8 +67,8 @@ export async function updateHotel(details: HotelSubmission, version: number, acc
 export async function loadAdminHotels(page: number, status: HotelStatus | 'all', signal?: AbortSignal) {
   return adminList.parse(await requestHotel(`/api/hotels?${new URLSearchParams({ scope: 'admin', page: String(page), status })}`, 'GET', undefined, signal))
 }
-export async function moderateHotel(id: string, version: number, status: HotelStatus, price: number, ownerNote: string, breakfastPrice?: number, dinnerPrice?: number, roomRates?: HotelRoomRate[], coordinates?: MapCoordinates | null, hotColdAc?: boolean, extraBedPrice?: number) {
-  return z.object({ hotel: adminHotelSchema }).parse(await requestHotel('/api/hotels', 'PATCH', { id, version, status, price, ownerNote, breakfastPrice, dinnerPrice, extraBedPrice, roomRates, hotColdAc, ...(coordinates === undefined ? {} : locationFields(coordinates ?? undefined)) })).hotel
+export async function moderateHotel(id: string, version: number, status: HotelStatus, price: number, ownerNote: string, breakfastPrice?: number, dinnerPrice?: number, roomRates?: HotelRoomRate[], coordinates?: MapCoordinates | null, hotColdAc?: boolean, extraBedPrice?: number, pricesOnRequest?: boolean) {
+  return z.object({ hotel: adminHotelSchema }).parse(await requestHotel('/api/hotels', 'PATCH', { id, version, status, price, ownerNote, breakfastPrice, dinnerPrice, extraBedPrice, roomRates, hotColdAc, pricesOnRequest, ...(coordinates === undefined ? {} : locationFields(coordinates ?? undefined)) })).hotel
 }
 export async function deleteHotel(id: string, version: number) {
   return z.object({ deleted: z.literal(true), id: z.uuidv4() }).parse(await requestHotel('/api/hotels', 'DELETE', { id, version }))
@@ -93,6 +93,7 @@ export function toCatalogHotel(hotel: PublicHotel): Hotel {
     image: hotel.photos[0], gallery: hotel.photos,
     description: hotel.description, rateBasis: hotelRoomRateBasis(selectedHotelRoom(hotel)?.roomType),
     mealPlan: hotel.mealPlan, totalRooms: hotel.totalRooms,
+    pricesOnRequest: hotel.pricesOnRequest,
     ...(hotel.breakfastPrice !== undefined && hotel.dinnerPrice !== undefined ? { roomOnlyPrice: hotel.price, breakfastPrice: hotel.breakfastPrice, dinnerPrice: hotel.dinnerPrice } : {}),
     ...(hotel.extraBedPrice ? { extraBedPrice: hotel.extraBedPrice } : {}),
     roomTypes: hotel.roomTypes, roomRates: hotel.roomRates, hotColdAc: hotel.hotColdAc ?? hotel.heating === 'Hot & cold AC',

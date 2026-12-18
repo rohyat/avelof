@@ -28,7 +28,7 @@ export function validHotelRoomRates(details: { roomRates?: HotelRoomRate[]; room
 const hotelDetailsObject = z.object({
   name: text(120), propertyType: z.enum(propertyTypes).optional(), location: z.enum(registrationLocations), region: z.enum(regions).optional(), category: z.enum(stayCategories),
   exactLocation: text(120).optional(),
-  description: text(1600).min(20), price: hotelBasePriceSchema,
+  description: text(1600).min(20), price: hotelPriceSchema, pricesOnRequest: z.boolean().optional(),
   mealPlan: z.enum(hotelMealPlans), taxDetails: z.enum(hotelTaxOptions).optional(),
   gstPercent: z.unknown().optional(), // Accept historical stored metadata without applying it.
   breakfastPrice: mealPriceSchema.optional(), dinnerPrice: mealPriceSchema.optional(), extraBedPrice: mealPriceSchema.optional(),
@@ -55,7 +55,7 @@ export const hotelSubmissionSchema = hotelDetailsObject.omit({ gstPercent: true 
   id: z.uuidv4().toLowerCase(), contactName: text(80),
   phone: text(30).transform(indianPhoneNumber).refine(Boolean, 'Enter a valid 10-digit Indian phone number.'),
   publicationConsent: z.literal(true), website: z.string().max(200).default(''),
-}).strict().refine(coordinatesPaired, coordinatePairError).refine(categoryMatchesProperty, categoryError).refine(houseboatLocationValid, houseboatLocationError).refine((hotel) => hotelLocationsByRegion[listingRegion(hotel)].some((place) => place === hotel.location), { message: 'Choose a location in the selected region.', path: ['location'] })
+}).strict().refine((hotel) => hotel.price > 0 || Boolean(hotel.roomRates?.length) || hotel.pricesOnRequest === true, { message: 'Choose request pricing or enter a price.', path: ['price'] }).refine((hotel) => !hotel.pricesOnRequest || hotel.price === 0 && !hotel.roomRates?.some((room) => room.price !== 0) && (hotel.breakfastPrice ?? 0) === 0 && (hotel.dinnerPrice ?? 0) === 0 && (hotel.extraBedPrice ?? 0) === 0, { message: 'Request-only prices must not include rates.', path: ['pricesOnRequest'] }).refine(coordinatesPaired, coordinatePairError).refine(categoryMatchesProperty, categoryError).refine(houseboatLocationValid, houseboatLocationError).refine((hotel) => hotelLocationsByRegion[listingRegion(hotel)].some((place) => place === hotel.location), { message: 'Choose a location in the selected region.', path: ['location'] })
 const customerPriceSchema = z.number().min(0).max(1500000).refine((price) => Math.abs(price * 100 - Math.round(price * 100)) < 0.00001, 'Use at most two decimal places.')
 const customerRoomRateSchema = hotelRoomRateSchema.extend({ price: customerPriceSchema, originalPrice: customerPriceSchema.optional() })
 const customerRoomRatesSchema = z.array(customerRoomRateSchema).min(1).max(hotelRoomTypes.length)
@@ -69,7 +69,7 @@ const publicHotelObject = hotelDetailsObject.omit({ totalRooms: true }).extend({
 export const publicHotelSchema = publicHotelObject.refine(coordinatesPaired, coordinatePairError)
 const privateHotelObject = hotelDetailsObject.extend(hotelListingFields)
 export const adminHotelSchema = privateHotelObject.extend({
-  contactName: z.string(), phone: z.string(), submittedPrice: hotelBasePriceSchema,
+  contactName: z.string(), phone: z.string(), submittedPrice: hotelPriceSchema,
   status: hotelStatusSchema, version: z.number().int().min(0),
   ownerNote: z.string(), createdAt: z.string(), updatedAt: z.string(),
 }).refine(coordinatesPaired, coordinatePairError)
@@ -82,8 +82,9 @@ export const hotelReceiptSchema = z.object({
 })
 export const hotelModerationObject = z.object({
   hotColdAc: z.boolean().optional(),
+  pricesOnRequest: z.boolean().optional(),
   id: z.uuidv4().toLowerCase(), version: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
-  status: hotelStatusSchema, price: hotelBasePriceSchema, ownerNote: z.string().trim().max(1000),
+  status: hotelStatusSchema, price: hotelPriceSchema, ownerNote: z.string().trim().max(1000),
   breakfastPrice: mealPriceSchema.optional(), dinnerPrice: mealPriceSchema.optional(), extraBedPrice: mealPriceSchema.optional(),
   roomRates: hotelRoomRatesSchema.optional(),
   ...coordinateFields,

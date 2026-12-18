@@ -15,7 +15,17 @@ export default function RegistrationForm({ children, className = '', onSubmit, .
   const validate = useCallback((target: EventTarget | null) => {
     if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement)) return
     let field: Field = target
-    if (!field.name || field.closest('[aria-hidden=true]') || field.matches(':disabled')) return
+    if (!field.name || field.closest('[aria-hidden=true]')) return
+    if (field.matches(':disabled')) {
+      field.removeAttribute('aria-invalid')
+      setErrors((current) => {
+        if (!(field.name in current)) return current
+        const next = { ...current }
+        delete next[field.name]
+        return next
+      })
+      return
+    }
     if (field.name === 'highlights' && field instanceof HTMLInputElement && field.form) {
       const options = Array.from(field.form.querySelectorAll<HTMLInputElement>('input[name=highlights]'))
       const count = options.filter((option) => option.checked).length
@@ -70,6 +80,6 @@ export default function RegistrationForm({ children, className = '', onSubmit, .
   return <form {...props} className={`${className} validated-registration`} onSubmit={submit} onBlur={blur} onChange={input} onInvalidCapture={(event) => validate(event.target)}>
     <p className="registration-required-note">Fields marked <span aria-hidden="true">*</span> are required.</p>
     <RegistrationValidationContext.Provider value={revalidateNumber}>{children}</RegistrationValidationContext.Provider>
-    {Object.entries(errors).filter(([, error]) => error.message && error.field.isConnected).map(([name, { message, field }]) => createPortal(<span className="enquiry-error registration-field-error" id={`${prefix}-${name}`} role="alert">{message}</span>, field.closest('label') ?? field.parentElement!, name))}
+    {Object.entries(errors).filter(([, error]) => error.message && error.field.isConnected && !error.field.matches(':disabled')).map(([name, { message, field }]) => createPortal(<span className="enquiry-error registration-field-error" id={`${prefix}-${name}`} role="alert">{message}</span>, field.closest('label') ?? field.parentElement!, name))}
   </form>
 }

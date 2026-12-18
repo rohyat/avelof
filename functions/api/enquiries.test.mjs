@@ -2454,3 +2454,54 @@ test('review-month migration corrects existing owner reviews without rewriting p
     }
   } finally { sqlite.close() }
 })
+
+test('request pricing migration preserves existing hotels, photos, reviews and reference numbers', () => {
+  const DB = database('0032')
+  try {
+    const input = hotelPayload()
+    const hotelId = 'AVELOF_HTL_10001GLM'
+    const photoKey = `hotels/${input.id}/${crypto.randomUUID()}/0.jpg`
+    DB.sqlite.prepare("INSERT INTO hotel_registrations (id, hotel_id, phone, contact_name, details_json, photo_keys_json, submitted_price, price, publication_consent, payload_hash) VALUES (?, ?, ?, ?, ?, ?, 5000, 4000, 1, 'hotel-hash')")
+      .run(input.id, hotelId, input.phone, input.contactName, JSON.stringify(input), JSON.stringify([photoKey]))
+    DB.sqlite.prepare('INSERT INTO registration_photos (photo_key, content) VALUES (?, ?)').run(photoKey, new Uint8Array([1]))
+    DB.sqlite.prepare('INSERT INTO hotel_reference_numbers (registration_id, legacy_hotel_id) VALUES (?, ?)').run(input.id, 'legacy-id')
+    DB.sqlite.prepare("INSERT INTO reviews (id, reviewer_name, experience, rating, review_text, publication_consent, payload_hash, status, hotel_id) VALUES (?, 'Guest', 'Hotel stay', 5, 'Review', 1, 'review-hash', 'published', ?)").run(crypto.randomUUID(), hotelId)
+    DB.sqlite.exec(readFileSync(new URL('../../migrations/0032_hotel_request_pricing.sql', import.meta.url), 'utf8'))
+    assert.deepEqual({ ...DB.sqlite.prepare('SELECT submitted_price, price FROM hotel_registrations WHERE id = ?').get(input.id) }, { submitted_price: 5000, price: 4000 })
+    assert.equal(DB.sqlite.prepare('SELECT count(*) AS total FROM registration_photos WHERE photo_key = ?').get(photoKey).total, 1)
+    assert.equal(DB.sqlite.prepare('SELECT count(*) AS total FROM reviews WHERE hotel_id = ?').get(hotelId).total, 1)
+    assert.equal(DB.sqlite.prepare('SELECT legacy_hotel_id FROM hotel_reference_numbers WHERE registration_id = ?').get(input.id).legacy_hotel_id, 'legacy-id')
+    assert.equal(DB.sqlite.prepare('PRAGMA foreign_key_check').all().length, 0)
+    DB.sqlite.prepare('UPDATE hotel_registrations SET submitted_price = 0, price = 0 WHERE id = ?').run(input.id)
+  } finally { DB.sqlite.close() }
+})
+
+test('hotel request pricing survives registration, owner editing and approval', async () => {
+  const DB = database(), bucket = hotelBucket()
+  try {
+    const roomRates = [{ roomType: 'Deluxe', price: 0 }]
+    const input = { ...hotelPayload(), price: 0, pricesOnRequest: true, roomRates, roomTypes: ['Deluxe'], totalRooms: 0, mealPlan: 'Room only', breakfastPrice: 0, dinnerPrice: 0, extraBedPrice: 0 }
+    assert.equal(hotelSubmissionSchema.safeParse({ ...input, breakfastPrice: 500 }).success, false)
+    const registration = await hotelRequest(DB, bucket, 'POST', input)
+    assert.equal(registration.status, 201)
+    const receipt = await registration.json()
+    const lookup = () => hotelRequest(DB, bucket, 'POST', { identifier: receipt.hotelId, accessCode: receipt.accessCode }, { lookup: true })
+    assert.equal((await (await lookup()).json()).hotel.pricesOnRequest, true)
+    assert.equal((await hotelRequest(DB, bucket, 'POST', input, { handler: onHotelUpdateRequest, auth: { accessCode: receipt.accessCode, version: 0 }, photos: [] })).status, 200)
+    const login = await access(DB, { action: 'admin-login', code: '123456789012345678901234567890123456789012345678' })
+    const Cookie = login.headers.get('Set-Cookie').split(';')[0]
+    const approval = { id: input.id, version: 1, status: 'approved', ownerNote: '', price: 0, roomRates, breakfastPrice: 0, dinnerPrice: 0, extraBedPrice: 0, pricesOnRequest: true }
+    assert.equal((await hotelRequest(DB, bucket, 'PATCH', { ...approval, extraBedPrice: 100 }, { headers: { Cookie } })).status, 400)
+    assert.equal((await hotelRequest(DB, bucket, 'PATCH', approval, { headers: { Cookie } })).status, 200)
+    const published = (await (await hotelRequest(DB, bucket, 'GET')).json()).hotels[0]
+    assert.equal(published.pricesOnRequest, true)
+    assert.equal(published.price, 0)
+    assert.equal(published.roomRates[0].price, 0)
+    assert.equal(Object.hasOwn(published, 'phone'), false)
+    assert.equal((await (await lookup()).json()).hotel.pricesOnRequest, true)
+    assert.equal((await hotelRequest(DB, bucket, 'PATCH', { ...approval, version: 2, price: 2000, roomRates: [{ roomType: 'Deluxe', price: 2000 }], breakfastPrice: 200, dinnerPrice: 300, extraBedPrice: 400, pricesOnRequest: false }, { headers: { Cookie } })).status, 200)
+    const repriced = (await (await hotelRequest(DB, bucket, 'GET')).json()).hotels[0]
+    assert.equal(repriced.pricesOnRequest, false)
+    assert.ok(repriced.price > 0)
+  } finally { DB.sqlite.close() }
+})
