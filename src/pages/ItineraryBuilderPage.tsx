@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDown, ArrowUp, Download, Plus, RefreshCw, Share2, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Download, Plus, RefreshCw, Save, Share2, Trash2 } from 'lucide-react'
 import { z } from 'zod'
 import { rentalCars } from '../data/catalog'
 import { getGuestDistribution, gondolaPhasePrices, itineraryBuilderDestinations, itineraryPackageItems, shikaraDurationLabel, synchronizeActivityGuests } from '../data/itineraryBuilder'
@@ -15,6 +15,8 @@ import { HotelError, hotelErrorText, loadPublicHotels, requestHotel, toCatalogHo
 import type { Hotel } from '../types'
 import ItineraryTemplates from '../components/ItineraryTemplates'
 import { canSharePdf, pdfFile, sharePdf } from '../services/pdfSharing'
+import { guestFieldsSchema } from '../services/guestSchema'
+import { createGuest } from '../services/guestService'
 import './itineraryBuilder.css'
 
 const textLines = (value: string) => value.split('\n').map(line => line.trim()).filter(Boolean)
@@ -37,6 +39,12 @@ export default function ItineraryBuilderPage() {
   const [shareError, setShareError] = useState('')
   const [previewError, setPreviewError] = useState('')
   const [rendering, setRendering] = useState(false)
+  const [guestPhone, setGuestPhone] = useState('')
+  const [guestSaving, setGuestSaving] = useState(false)
+  const [guestSaved, setGuestSaved] = useState(false)
+  const [guestError, setGuestError] = useState('')
+  const guestPending = useRef({ fingerprint: '', id: crypto.randomUUID() })
+  const guestInFlight = useRef(false)
   const fingerprint = JSON.stringify(draft)
   const dirty = initialFingerprint !== fingerprint && downloadedFingerprint !== fingerprint
   const validation = itineraryDraftSchema.safeParse(draft)
@@ -147,6 +155,8 @@ export default function ItineraryBuilderPage() {
     }
     next = synchronizeActivityGuests(next)
     setQuantityInputs({})
+    setGuestPhone(''); setGuestSaved(false); setGuestError('')
+    guestPending.current = { fingerprint: '', id: crypto.randomUUID() }
     setDraft(next); setDayCountInput(String(next.days.length)); setDownloadedFingerprint('')
     setNumberInputs({ travellers: String(next.travellers), roomsPerNight: next.roomsPerNight === null ? '' : String(next.roomsPerNight), pricePerPerson: String(next.pricePerPerson), advancePercent: String(next.advancePercent) })
     setInitialFingerprint(JSON.stringify(next))
@@ -161,27 +171,42 @@ export default function ItineraryBuilderPage() {
       setShareError(failure instanceof Error ? failure.message : 'Could not share the itinerary PDF. Try Download instead.')
     } finally { setSharing(false) }
   }
+  async function saveGuest() {
+    if (guestInFlight.current || guestSaved) return
+    setGuestError('')
+    if (!numberInputs.travellers.trim() || Number(dayCountInput) !== draft.days.length) { setGuestError('Check the number of guests and days before saving.'); return }
+    if (draft.pricePerAdult === undefined && draft.pricePerPerson === 0) { setGuestError('Enter the price per adult before saving the guest.'); return }
+    const parsed = guestFieldsSchema.safeParse({ name: draft.guestName, phone: guestPhone, startDate: draft.travelDate, days: draft.days.length, people: draft.travellers, pricePerPerson: getPackagePricing(draft).adult, comment: 'Shared the package' })
+    if (!parsed.success) { setGuestError(parsed.error.issues.map(issue => issue.message).join(' ')); return }
+    const currentFingerprint = JSON.stringify(parsed.data)
+    if (guestPending.current.fingerprint && guestPending.current.fingerprint !== currentFingerprint) guestPending.current.id = crypto.randomUUID()
+    guestPending.current.fingerprint = currentFingerprint
+    guestInFlight.current = true; setGuestSaving(true)
+    try { await createGuest(guestPending.current.id, parsed.data); setGuestSaved(true) }
+    catch (failure) { setGuestError(failure instanceof HotelError ? failure.message : 'Guest could not be saved. Please try again.') }
+    finally { guestInFlight.current = false; setGuestSaving(false) }
+  }
 
   return <section className="page-width itinerary-builder itinerary-workspace">
     <p className="eyebrow">AVELOF owner access</p><h1>Itinerary builder</h1>
-    <nav className="admin-section-nav" aria-label="Owner sections"><Link to="/admin/panel">Enquiries</Link><Link to="/admin/panel/reviews">Reviews</Link><Link to="/admin/panel/hotels">Hotels</Link><Link to="/admin/panel/drivers">Drivers</Link><Link to="/admin/panel/businesses">Businesses</Link><span aria-current="page">Itineraries</span><Link to="/admin/panel/payments">Payments</Link></nav>
+    <nav className="admin-section-nav" aria-label="Owner sections"><Link to="/admin/panel">Enquiries</Link><Link to="/admin/panel/reviews">Reviews</Link><Link to="/admin/panel/hotels">Hotels</Link><Link to="/admin/panel/drivers">Drivers</Link><Link to="/admin/panel/businesses">Businesses</Link><span aria-current="page">Itineraries</span><Link to="/admin/panel/guests">Guests</Link><Link to="/admin/panel/payments">Payments</Link></nav>
     {error && <p className="enquiry-error" role="alert">{error}</p>}
     {authorized === null && !error && <p role="status">Checking owner access...</p>}
     {authorized === false && <p>Sign in through <Link to="/admin/panel">Owner sign-in</Link>, then return to the itinerary builder. Itineraries are created only in your browser.</p>}
     {(!loaded || error) && <button className="button button-outline" onClick={() => { setError(''); setRevision(value => value + 1) }}><RefreshCw size={16} /> Retry loading</button>}
     {authorized && <>
-      <p>Build a fresh journey or open a local template, update the guest details and download the AVELOF PDF. Only explicitly saved templates use this browser's local storage; nothing is saved to the database. Create receipts in <Link to="/admin/panel/payments">Payments</Link>.</p>
+      <p>Build a fresh journey or open a local template, update the guest details and download the AVELOF PDF. Templates stay in this browser; guest details are saved only when you choose Save shared package. Create receipts in <Link to="/admin/panel/payments">Payments</Link>.</p>
       {validationError && <div className="itinerary-validation" role="status">
         <strong>Complete these details to generate the PDF:</strong>
         <ul>{problems.map(problem => <li key={`${problem.section}-${problem.message}`}><a href={`#${problem.section}`}>{problem.message}</a></li>)}</ul>
       </div>}
       <div className="itinerary-builder-toolbar">
-        <button className="button button-outline" onClick={startFresh}><Plus size={16} /> Start fresh</button>
+        <button className="button button-outline" disabled={guestSaving} onClick={startFresh}><Plus size={16} /> Start fresh</button>
         <div className="itinerary-workspace-summary"><span>{draft.days.length} days / {draft.days.length - 1} nights</span><span>{draft.travellers} guests</span><span>{draft.tier}</span></div>
       </div>
       <nav className="itinerary-editor-shortcuts" aria-label="Itinerary editor sections"><a href="#itinerary-guest">Guest</a><a href="#itinerary-overview">Trip overview</a><a href="#itinerary-days">Day-by-day journey</a><a href="#itinerary-preview">PDF preview</a></nav>
       <div className="itinerary-builder-layout">
-        <fieldset className="itinerary-builder-editor">
+        <fieldset className="itinerary-builder-editor" disabled={guestSaving}>
           <legend className="sr-only">Edit itinerary</legend>
           <ItineraryTemplates draft={draft} inputError={Number(dayCountInput) !== draft.days.length ? 'Enter a whole number of days between 2 and 15.' : [numberInputs.travellers, numberInputs.pricePerPerson, numberInputs.advancePercent].some(value => !value.trim()) ? 'Enter the number of guests, price per person and advance payment before saving a template.' : ''} onOpen={next => {
             if (dirty && !window.confirm('Open this template? Unsaved itinerary changes will be lost.')) return
@@ -190,7 +215,10 @@ export default function ItineraryBuilderPage() {
           <section className="itinerary-editor-section" id="itinerary-guest">
             <h2>Guest details</h2>
             <label>Guest name<input autoComplete="off" maxLength={60} value={draft.guestName} onChange={event => edit({ ...draft, guestName: event.target.value })} placeholder="Enter guest name first" /></label>
-            <p>The guest name appears on the PDF and in its filename. It is not sent to the server.</p>
+            <label>Phone number (private)<input type="tel" autoComplete="off" maxLength={30} value={guestPhone} onChange={event => setGuestPhone(event.target.value)} placeholder="10-digit Indian phone number" /></label>
+            <p>The phone number is not included in the itinerary or local templates. The saved price is the base price per adult.</p>
+            {guestError && <p className="enquiry-error" role="alert">{guestError}</p>}
+            {guestSaved ? <p role="status">Guest saved. Edit the record in <Link to="/admin/panel/guests">Guest management</Link>, or start fresh for another guest.</p> : <button type="button" className="button button-outline" disabled={guestSaving} onClick={() => void saveGuest()}><Save size={16} /> {guestSaving ? 'Saving guest...' : 'Save shared package'}</button>}
           </section>
           <section className="itinerary-editor-section" id="itinerary-overview">
             <h2>Trip overview</h2>

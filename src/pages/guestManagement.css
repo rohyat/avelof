@@ -1,0 +1,27 @@
+.guest-management h1 { margin: 8px 0 20px; }
+.guest-toolbar, .guest-actions, .guest-pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.guest-toolbar { margin: 20px 0; }
+.guest-toolbar .admin-enquiry-search { flex: 1 1 240px; }
+.guest-editor { border-block: 1px solid var(--line); padding: 20px 0; margin-bottom: 20px; }
+.guest-editor fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.guest-editor h2 { font-size: 19px; margin: 0 0 14px; }
+.guest-editor-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.guest-editor label { display: grid; gap: 6px; min-width: 0; font-size: 13px; font-weight: 600; }
+.guest-editor input, .guest-editor textarea { width: 100%; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); font: inherit; }
+.guest-comment-field { grid-column: 1 / -1; }
+.guest-table-wrap { overflow-x: auto; }
+.guest-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+.guest-table th, .guest-table td { padding: 12px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.guest-table th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+.guest-table td a { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.guest-comment { min-width: 150px; max-width: 300px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.guest-pagination { justify-content: flex-end; margin-top: 16px; }
+@media (max-width: 700px) {
+  .guest-editor-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .guest-table thead { display: none; }
+  .guest-table, .guest-table tbody, .guest-table tr { display: block; }
+  .guest-table tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .guest-table td { display: grid; grid-template-columns: minmax(110px, 40%) minmax(0, 1fr); gap: 8px; padding: 5px 0; border: 0; }
+  .guest-table td::before { content: attr(data-label); color: var(--muted); font-weight: 600; }
+  .guest-comment { max-width: none; }
+}

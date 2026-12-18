@@ -24,7 +24,7 @@ export default function PaymentsPage() {
   }, [revision])
   return <section className="page-width itinerary-builder">
     <p className="eyebrow">AVELOF owner access</p><h1>Payments</h1>
-    <nav className="admin-section-nav" aria-label="Owner sections"><Link to="/admin/panel">Enquiries</Link><Link to="/admin/panel/reviews">Reviews</Link><Link to="/admin/panel/hotels">Hotels</Link><Link to="/admin/panel/drivers">Drivers</Link><Link to="/admin/panel/businesses">Businesses</Link><Link to="/admin/panel/itineraries">Itineraries</Link><span aria-current="page">Payments</span></nav>
+    <nav className="admin-section-nav" aria-label="Owner sections"><Link to="/admin/panel">Enquiries</Link><Link to="/admin/panel/reviews">Reviews</Link><Link to="/admin/panel/hotels">Hotels</Link><Link to="/admin/panel/drivers">Drivers</Link><Link to="/admin/panel/businesses">Businesses</Link><Link to="/admin/panel/itineraries">Itineraries</Link><Link to="/admin/panel/guests">Guests</Link><span aria-current="page">Payments</span></nav>
     {authorized === null && !error && <p role="status">Checking owner access...</p>}
     {authorized === false && <p>Sign in through <Link to="/admin/panel">Owner sign-in</Link> to create payment receipts.</p>}
     {error && <p className="enquiry-error" role="alert">{error} <button type="button" onClick={() => { setError(''); setRevision(value => value + 1) }}>Retry</button></p>}

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromium } from 'playwright'
 import { rentalCars } from '../src/data/catalog.ts'
+import { business } from '../src/config.ts'
 
 const origin = process.env.AVELOF_HOTEL_TEST_URL || 'http://127.0.0.1:8792'
 const property = (id, name, category) => ({
@@ -29,6 +30,199 @@ async function setup(page, authorized = true) {
     ? { json: { authorized: true, storage: false } }
     : { status: 401, json: { error: 'Sign in required.' } }))
 }
+
+test('itinerary saves private follow-up details without putting the phone in the PDF or template', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 900 } })
+    await setup(page)
+    const saved = []
+    await page.route('**/api/guests', route => {
+      const body = route.request().postDataJSON()
+      saved.push(body)
+      const { action, ...fields } = body
+      assert.equal(action, 'create')
+      return route.fulfill({ status: 201, json: { guest: { ...fields, version: 0, createdAt: '2026-12-18T10:00:00Z', updatedAt: '2026-12-18T10:00:00Z' } } })
+    })
+    await page.goto(`${origin}/admin/panel/itineraries`)
+    await page.getByLabel('Guest name', { exact: true }).fill('Private Test Guest')
+    await page.getByLabel('Phone number (private)').fill('+91 9876543210')
+    await page.getByLabel('Number of days', { exact: true }).fill('4')
+    await page.getByLabel('Number of guests', { exact: true }).fill('3')
+    await page.getByLabel('Price per adult (INR)').fill('8000')
+    await page.getByLabel('Arrival date (optional)').fill('2027-01-15')
+    await page.getByLabel('Rooms per night', { exact: true }).fill('1')
+    await page.getByRole('link', { name: 'Download itinerary PDF', exact: true }).waitFor({ timeout: 30000 })
+    const pdfText = await page.evaluate(async () => {
+      const frame = document.querySelector('iframe[title="Itinerary PDF preview"]')
+      const bytes = await (await fetch(frame.src)).arrayBuffer()
+      return new TextDecoder('latin1').decode(bytes)
+    })
+    assert.ok(pdfText.startsWith('%PDF-'))
+    assert.equal(pdfText.includes('9876543210'), false)
+    await page.getByLabel('Template name', { exact: true }).fill('Private test template')
+    await page.getByRole('button', { name: 'Save as template', exact: true }).click()
+    assert.equal(await page.evaluate(() => JSON.stringify(localStorage).includes('9876543210')), false)
+    assert.equal(saved.length, 0)
+    await page.getByRole('button', { name: 'Save shared package' }).click()
+    await page.getByText('Guest saved.', { exact: false }).waitFor()
+    assert.equal(saved.length, 1)
+    assert.equal(saved[0].name, 'Private Test Guest')
+    assert.equal(saved[0].phone, '9876543210')
+    assert.equal(saved[0].startDate, '2027-01-15')
+    assert.equal(saved[0].days, 4)
+    assert.equal(saved[0].people, 3)
+    assert.equal(saved[0].pricePerPerson, 8000)
+    assert.equal(saved[0].comment, 'Shared the package')
+    assert.equal(await page.getByRole('button', { name: 'Save shared package' }).count(), 0)
+  } finally { await browser.close() }
+})
+
+test('guest management supports search, edits, tap-to-call and confirmed deletion and reset', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 900 } })
+    let guests = [{ id: '00000000-0000-4000-8000-000000000001', name: 'Test Guest', phone: '9876543210', startDate: '2027-01-15', days: 5, people: 2, pricePerPerson: 8000, comment: 'Shared the package', version: 0, createdAt: '2026-12-18T10:00:00Z', updatedAt: '2026-12-18T10:00:00Z' }]
+    await page.route('**/api/guests', route => {
+      const body = route.request().postDataJSON()
+      if (body.action === 'list') {
+        const matching = guests.filter(guest => `${guest.name} ${guest.phone}`.toLowerCase().includes(body.search.toLowerCase()))
+        return route.fulfill({ json: { guests: matching, total: matching.length, page: body.page, pageSize: 25 } })
+      }
+      if (route.request().method() === 'PATCH') {
+        guests = guests.map(guest => guest.id === body.id ? { ...guest, ...body, version: guest.version + 1 } : guest)
+        return route.fulfill({ json: { guest: guests.find(guest => guest.id === body.id) } })
+      }
+      if (route.request().method() === 'DELETE') {
+        guests = body.reset ? [] : guests.filter(guest => guest.id !== body.id)
+        return route.fulfill({ json: body.reset ? { reset: true } : { deleted: true } })
+      }
+      const { action, ...fields } = body
+      assert.equal(action, 'create')
+      const guest = { ...fields, version: 0, createdAt: '2026-12-18T10:00:00Z', updatedAt: '2026-12-18T10:00:00Z' }
+      guests.push(guest)
+      return route.fulfill({ status: 201, json: { guest } })
+    })
+    await page.goto(`${origin}/admin/panel/guests`)
+    await page.getByText('Test Guest', { exact: true }).waitFor()
+    assert.equal(await page.getByRole('link', { name: '9876543210' }).getAttribute('href'), 'tel:+919876543210')
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      assert.equal(await page.locator('.guest-management').evaluate(element => element.scrollWidth > element.clientWidth), false)
+    }
+    await page.setViewportSize({ width: 390, height: 900 })
+    await page.getByRole('button', { name: 'Edit Test Guest' }).click()
+    await page.getByLabel('Latest comment').fill('Call back tomorrow')
+    await page.getByLabel('Price per person (INR)').fill('9000')
+    await page.getByRole('button', { name: 'Save guest' }).click()
+    await page.getByText('Call back tomorrow').waitFor()
+    assert.equal(guests[0].pricePerPerson, 9000)
+    await page.getByLabel('Search guest name or phone').fill('9876')
+    await page.getByRole('button', { name: 'Search guests' }).click()
+    await page.getByText('Test Guest', { exact: true }).waitFor()
+    page.once('dialog', dialog => dialog.dismiss())
+    await page.getByRole('button', { name: 'Delete Test Guest' }).click()
+    assert.equal(guests.length, 1)
+    page.once('dialog', dialog => dialog.accept())
+    await page.getByRole('button', { name: 'Delete Test Guest' }).click()
+    await page.getByText('Guest deleted.').waitFor()
+    assert.equal(guests.length, 0)
+    await page.getByRole('button', { name: 'Add guest' }).click()
+    await page.getByLabel('Name', { exact: true }).fill('Another Guest')
+    await page.getByLabel('Phone', { exact: true }).fill('9876543210')
+    await page.getByLabel('Days', { exact: true }).fill('3')
+    await page.getByLabel('People', { exact: true }).fill('2')
+    await page.getByLabel('Price per person (INR)').fill('5000')
+    await page.getByRole('button', { name: 'Save guest' }).click()
+    await page.getByText('Guest saved.').waitFor()
+    assert.equal(guests.length, 1)
+    page.once('dialog', dialog => dialog.dismiss())
+    await page.getByRole('button', { name: 'Reset all' }).click()
+    assert.equal(guests.length, 1)
+    page.once('dialog', dialog => dialog.accept())
+    await page.getByRole('button', { name: 'Reset all' }).click()
+    await page.getByText('All guest records deleted.').waitFor()
+    assert.equal(guests.length, 0)
+  } finally { await browser.close() }
+})
+
+test('guest save failure can be retried without a false success or duplicate request ID', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  try {
+    const page = await browser.newPage()
+    await setup(page)
+    const attempts = []
+    await page.route('**/api/guests', route => {
+      const body = route.request().postDataJSON()
+      attempts.push(body)
+      if (attempts.length === 1) return route.fulfill({ status: 503, json: { error: 'Temporary storage failure.' } })
+      const { action, ...fields } = body
+      assert.equal(action, 'create')
+      return route.fulfill({ json: { guest: { ...fields, version: 0, createdAt: '2026-12-18T10:00:00Z', updatedAt: '2026-12-18T10:00:00Z' } } })
+    })
+    await page.goto(`${origin}/admin/panel/itineraries`)
+    await page.getByLabel('Guest name', { exact: true }).fill('Retry Guest')
+    await page.getByLabel('Phone number (private)').fill('9876543210')
+    await page.getByRole('button', { name: 'Save shared package' }).click()
+    await page.getByText('Enter the price per adult before saving the guest.').waitFor()
+    assert.equal(attempts.length, 0)
+    await page.getByLabel('Price per adult (INR)').fill('8000')
+    await page.getByRole('button', { name: 'Save shared package' }).click()
+    await page.getByText('Temporary storage failure.').waitFor()
+    assert.equal(await page.getByText('Guest saved.', { exact: false }).count(), 0)
+    await page.getByRole('button', { name: 'Save shared package' }).click()
+    await page.getByText('Guest saved.', { exact: false }).waitFor()
+    assert.equal(attempts.length, 2)
+    assert.equal(attempts[0].id, attempts[1].id)
+  } finally { await browser.close() }
+})
+
+test('guest management requires an owner session', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  try {
+    const page = await browser.newPage()
+    await page.route('**/api/guests', route => route.fulfill({ status: 401, json: { error: 'Please sign in.' } }))
+    await page.goto(`${origin}/admin/panel/guests`)
+    await page.getByText('Sign in through', { exact: false }).waitFor()
+    assert.equal(await page.getByRole('button', { name: 'Add guest' }).count(), 0)
+  } finally { await browser.close() }
+})
+
+test('guest follow-up saves, updates and deletes in local D1', { skip: !process.env.AVELOF_GUEST_INTEGRATION_URL }, async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 900 } })
+    const origin = process.env.AVELOF_GUEST_INTEGRATION_URL
+    const name = `Guest Test ${crypto.randomUUID().slice(0, 8)}`
+    await page.goto(`${origin}/admin/panel`)
+    await page.getByLabel('Username').fill(business.phone)
+    await page.getByLabel('Password').fill('123456789012345678901234567890123456789012345678')
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await page.getByRole('navigation', { name: 'Owner sections' }).waitFor()
+    await page.goto(`${origin}/admin/panel/itineraries`)
+    await page.getByLabel('Guest name', { exact: true }).fill(name)
+    await page.getByLabel('Phone number (private)').fill('9876543210')
+    await page.getByLabel('Number of days', { exact: true }).fill('4')
+    await page.getByLabel('Number of guests', { exact: true }).fill('3')
+    await page.getByLabel('Price per adult (INR)').fill('8000')
+    await page.getByLabel('Arrival date (optional)').fill('2027-01-15')
+    await page.getByRole('button', { name: 'Save shared package' }).click()
+    await page.getByText('Guest saved.', { exact: false }).waitFor()
+    await page.goto(`${origin}/admin/panel/guests`)
+    await page.getByText(name, { exact: true }).waitFor()
+    await page.getByRole('button', { name: `Edit ${name}` }).click()
+    await page.getByLabel('Latest comment').fill('Called and discussed the package')
+    await page.getByRole('button', { name: 'Save guest' }).click()
+    await page.getByText('Called and discussed the package').waitFor()
+    await page.reload()
+    await page.getByText('Called and discussed the package').waitFor()
+    page.once('dialog', dialog => dialog.accept())
+    await page.getByRole('button', { name: `Delete ${name}` }).click()
+    await page.getByText('Guest deleted.').waitFor()
+    await page.reload()
+    await page.getByText('No guests found.').waitFor()
+  } finally { await browser.close() }
+})
 
 test('preview lists missing and invalid fields and generates when corrected', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })

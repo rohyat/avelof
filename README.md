@@ -863,9 +863,18 @@ There is no itinerary database storage or automatic draft saving. Unsaved guest
 details and edits exist only in page memory; refreshing or leaving discards them.
 Download the PDF before leaving. The guest name appears prominently on the branded cover and
 in `AVELOF-Guest-Name-Itinerary.pdf`. PDF creation and downloading happen entirely
-in the browser; no guest details or PDF data are uploaded. `/api/itineraries`
+in the browser; PDF data is not uploaded. `/api/itineraries`
 only checks admin access with a read-only GET; all storage methods return 410.
 It does not access D1. Downloading/sharing an itinerary does not confirm a booking.
+
+The optional private phone field is not included in the PDF or local templates.
+After sharing a package, **Save shared package** stores only the guest name,
+phone, start date, day and guest counts, base adult price and latest comment in
+the admin-only **Guests** section (`/admin/panel/guests`). It does not save the
+itinerary or PDF. The list supports manual entry, search, editing, tap-to-call,
+individual deletion and a confirmed reset; it does not refresh or delete records
+automatically. Apply `0033_guest_management.sql` with `npm run db:migrate:local`
+locally and `npm run db:migrate` for production before deploying the feature.
 
 Apply `0029_remove_itinerary_drafts.sql` to remove the previous drafts table and
 its contents, using `npm run db:migrate:local` locally and

@@ -11,6 +11,7 @@ import { onRequest as onReviewRequest } from './reviews.ts'
 import { onRequest as onPushRequest } from './push.ts'
 import { onRequest as onHotelRequest } from './hotels.ts'
 import { onRequest as onPricingRequest } from './pricing.ts'
+import { onRequest as onGuestsRequest } from './guests.ts'
 import { onRequest as onDriverRequest } from './drivers.ts'
 import { onRequest as onDriverImageRequest } from './driver-images/[id]/[index].ts'
 import { driverAccessCode, maskedDriverLicence, maskedDriverPhone } from '../_lib/driverRegistration.ts'
@@ -55,6 +56,53 @@ function database(beforeMigration) {
     },
   }
 }
+
+test('guest management is private, validates and persists only follow-up details', async () => {
+  const DB = database()
+  try {
+    const env = { DB, ENQUIRY_ACCESS_SECRET: 'test-secret-with-more-than-thirty-two-characters', ENQUIRY_ADMIN_CODE_HASH: await hashText('123456789012345678901234567890123456789012345678') }
+    const token = await createAdminSession(env)
+    const request = (method, body, { authenticated = true, origin = 'https://avelof.test' } = {}) => onGuestsRequest({ env, request: new Request('https://avelof.test/api/guests', { method, headers: { Origin: origin, 'Content-Type': 'application/json', ...(authenticated ? { Cookie: `__Host-avelof_admin=${token}` } : {}) }, body: JSON.stringify(body) }) })
+    const input = { action: 'create', id: crypto.randomUUID(), name: 'Test guest', phone: '+91 9876543210', startDate: '2027-01-15', days: 5, people: 4, pricePerPerson: 8000, comment: 'Shared the package' }
+    assert.equal((await request('POST', input, { authenticated: false })).status, 401)
+    assert.equal((await request('POST', input, { origin: 'https://elsewhere.test' })).status, 403)
+    assert.equal((await onGuestsRequest({ env, request: new Request('http://avelof.test/api/guests', { method: 'POST', headers: { Origin: 'http://avelof.test', 'Content-Type': 'application/json' }, body: JSON.stringify(input) }) })).status, 403)
+    for (const change of [{ phone: '123' }, { pricePerPerson: -1 }, { days: 100 }, { name: '' }, { pdf: 'unexpected' }]) assert.equal((await request('POST', { ...input, ...change })).status, 400)
+    const created = await request('POST', input)
+    assert.equal(created.status, 201)
+    assert.equal(created.headers.get('Cache-Control'), 'private, no-store')
+    const guest = (await created.json()).guest
+    assert.equal(guest.phone, '9876543210')
+    assert.equal(guest.comment, 'Shared the package')
+    assert.equal((await request('POST', input)).status, 200)
+    assert.equal(DB.sqlite.prepare('SELECT count(*) AS total FROM guest_management').get().total, 1)
+    assert.equal((await request('POST', { ...input, name: 'Different guest' })).status, 409)
+    const listing = await request('POST', { action: 'list', page: 1, search: '9876' })
+    assert.equal((await listing.json()).guests[0].id, guest.id)
+    assert.equal((await (await request('POST', { action: 'list', page: 1, search: 'missing' })).json()).total, 0)
+    const changed = { ...guest, comment: 'Call back tomorrow', pricePerPerson: 9000 }
+    delete changed.createdAt; delete changed.updatedAt
+    assert.equal((await request('PATCH', changed)).status, 200)
+    assert.equal((await request('PATCH', changed)).status, 409)
+    assert.equal((await request('DELETE', { id: guest.id, version: 0 })).status, 409)
+    assert.equal((await request('DELETE', { id: guest.id, version: 1 })).status, 200)
+    assert.equal(DB.sqlite.prepare('SELECT count(*) AS total FROM guest_management').get().total, 0)
+    assert.equal((await request('POST', { ...input, id: crypto.randomUUID(), startDate: '' })).status, 201)
+    const insert = DB.sqlite.prepare("INSERT INTO guest_management (id, name, phone, start_date, days, people, price_per_person, comment) VALUES (?, ?, '9876543210', '', 3, 2, 5000, '')")
+    for (let index = 0; index < 25; index++) insert.run(crypto.randomUUID(), `Guest ${index}`)
+    const firstPage = await (await request('POST', { action: 'list', page: 1, search: '' })).json()
+    const secondPage = await (await request('POST', { action: 'list', page: 2, search: '' })).json()
+    assert.equal(firstPage.total, 26)
+    assert.equal(firstPage.guests.length, 25)
+    assert.equal(secondPage.guests.length, 1)
+    assert.equal((await request('DELETE', { reset: true }, { authenticated: false })).status, 401)
+    assert.equal((await request('DELETE', { reset: true })).status, 200)
+    assert.equal(DB.sqlite.prepare('SELECT count(*) AS total FROM guest_management').get().total, 0)
+    const unavailable = await onGuestsRequest({ env: { ...env, DB: undefined }, request: new Request('https://avelof.test/api/guests', { method: 'POST', headers: { Origin: 'https://avelof.test', Cookie: `__Host-avelof_admin=${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(input) }) })
+    assert.equal(unavailable.status, 503)
+    assert.equal((await unavailable.json()).guest, undefined)
+  } finally { DB.sqlite.close() }
+})
 
 const testHotelJpeg = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCwAB//2Q==', 'base64')
 function hotelPayload() {
