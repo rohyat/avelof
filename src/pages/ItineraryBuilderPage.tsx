@@ -321,7 +321,7 @@ export default function ItineraryBuilderPage() {
                   <label htmlFor="shikara-duration">Shikara ride duration<select id="shikara-duration" value={String(item.durationMinutes ?? 60)} onChange={event => {
                     const durationMinutes = Number(event.target.value) as 60 | 90
                     edit({ ...draft, packageItems: draft.packageItems.map(value => value.id === item.id ? { ...value, durationMinutes, label: shikaraDurationLabel(durationMinutes) } : value) })
-                  }}><option value="60">1 hour (complimentary)</option><option value="90">90 minutes (extra charge, if any, to be confirmed)</option></select></label>
+                  }}><option value="60">1 hour (complimentary)</option><option value="90">90 minutes (1.5 hours)</option></select></label>
                   {item.durationMinutes === 90 && <p>90 minutes is a request; confirm availability and any additional charge before confirming the itinerary.</p>}
                 </div>}
                 {item.included && (item.id === 'pahalgam-union' || item.id === 'zojila-union' || item.id === 'chain-vehicle' || item.id === 'sonamarg-chain') && <div className="itinerary-quantity-control">
