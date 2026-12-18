@@ -823,11 +823,14 @@ with icons. Itinerary contact details come from `src/config.ts`: Mr. Rohyat Naik
 (no title/role), with the phone displayed as 9149418161 and the international
 `tel:` target retained. Public-site phone formatting is unchanged.
 
-Hotels come from approved website listings and match each overnight destination,
-package category and Hotel/Houseboat type. Up to three are suggested per stay;
-choose alternatives or a bedroom photo from each hotel's website gallery.
+Hotels come from approved website listings and match each overnight destination
+and Hotel/Houseboat type. The package category is shown by default, with separate
+options to show higher and lower categories. Select up to three properties across
+those categories per stay and choose a bedroom photo from each website gallery.
+Selections are retained when filters or package/stay categories change, and are
+saved in local itinerary templates and shown in the PDF.
 Adding a Sonamarg overnight automatically adds that location's matching listings.
-Where none exist, the PDF uses the category or optional typed name rather
+Where none are selected, the PDF uses the category or optional typed name rather
 than substituting an unrelated tier. Hotels shown or similar alternatives remain
 subject to availability, with final hotels confirmed at booking.
 

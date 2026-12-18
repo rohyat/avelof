@@ -389,11 +389,7 @@ export function changeStayHotelTier(draft: ItineraryDraft, key: string, tier?: I
   const hotelTiers = { ...draft.hotelTiers }
   if (tier) hotelTiers[key] = tier
   else delete hotelTiers[key]
-  return {
-    ...draft, hotelTiers,
-    hotelChoices: { ...draft.hotelChoices, [key]: [] },
-    hotelNames: { ...draft.hotelNames, [key]: { useCategory: true, name: '' } },
-  }
+  return { ...draft, hotelTiers }
 }
 export function itineraryStays(draft: ItineraryDraft) {
   const counts = new Map<string, { key: string; location: string; propertyType: 'Hotel' | 'Houseboat'; nights: number; hotel: string }>()
@@ -409,15 +405,29 @@ export function eligibleStayHotels(draft: ItineraryDraft, hotels: Hotel[], locat
   if (propertyType === 'Houseboat' && location !== 'Srinagar') return []
   return hotelsForPackageStay(hotels, stayHotelTier(draft, location, propertyType), { location, nights: 1, hotel: '', propertyType }, hotels.length)
 }
+export function groupedStayHotels(draft: ItineraryDraft, hotels: Hotel[], location: string, propertyType: 'Hotel' | 'Houseboat' = 'Hotel') {
+  const tiers = ['deluxe', 'classic', 'premium', 'luxury'] as const
+  const packageIndex = tiers.indexOf(draft.tier)
+  const candidates = (tier: ItineraryDraft['tier']) => eligibleStayHotels({ ...draft, hotelTiers: { ...draft.hotelTiers, [stayChoiceKey(location, propertyType)]: tier } }, hotels, location, propertyType)
+  const seen = new Set<string>()
+  const unique = (values: Hotel[]) => values.filter(hotel => { if (seen.has(hotel.id)) return false; seen.add(hotel.id); return true })
+  const matching = unique(candidates(draft.tier))
+  const above = unique(tiers.slice(packageIndex + 1).flatMap(candidates))
+  const below = unique(tiers.slice(0, packageIndex).flatMap(candidates))
+  return { matching, above, below }
+}
 export function itineraryPdfFilename(guestName: string) {
   return `AVELOF-${guestName.trim().replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '') || 'Guest'}-Itinerary.pdf`
 }
 export function selectedStayHotels(draft: ItineraryDraft, hotels: Hotel[], location: string, propertyType: 'Hotel' | 'Houseboat' = 'Hotel') {
+  if (propertyType === 'Houseboat' && location !== 'Srinagar') return []
   const naming = draft.hotelNames[stayChoiceKey(location, propertyType)]
   if (naming && !naming.useCategory && naming.name.trim()) return []
-  const candidates = eligibleStayHotels(draft, hotels, location, propertyType)
   const choices = draft.hotelChoices[stayChoiceKey(location, propertyType)]
-  return choices === undefined ? naming && !naming.useCategory ? candidates.slice(0, 3) : [] : candidates.filter(hotel => choices.includes(hotel.id))
+  if (choices === undefined) return naming && !naming.useCategory ? eligibleStayHotels(draft, hotels, location, propertyType).slice(0, 3) : []
+  const candidates = (['deluxe', 'classic', 'premium', 'luxury'] as const).flatMap(tier => hotelsForPackageStay(hotels, tier, { location, nights: 1, hotel: '', propertyType }, hotels.length))
+  const unique = new Map(candidates.map(hotel => [hotel.id, hotel]))
+  return [...new Set(choices)].flatMap(id => { const hotel = unique.get(id); return hotel ? [hotel] : [] }).slice(0, 3)
 }
 export function stayDisplayName(draft: ItineraryDraft, location: string, propertyType: 'Hotel' | 'Houseboat' = 'Hotel') {
   const naming = draft.hotelNames[stayChoiceKey(location, propertyType)]

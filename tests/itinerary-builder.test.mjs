@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { arrivalDay, changeArrivalPlan, changeItineraryMeals, createItineraryDraft, destinationByName, destinationDay, destinationImages, eligibleStayHotels, getActivityLabels, getPackagePricing, itineraryBuilderDestinations, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, shikaraDurationLabel, stayDisplayName, suggestedOvernightForDestination, synchronizeActivityGuests, synchronizeItinerary, updateDayPlan } from '../src/data/itineraryBuilder.ts'
+import { arrivalDay, changeArrivalPlan, changeItineraryMeals, createItineraryDraft, destinationByName, destinationDay, destinationImages, eligibleStayHotels, getActivityLabels, getPackagePricing, groupedStayHotels, itineraryBuilderDestinations, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, shikaraDurationLabel, stayDisplayName, suggestedOvernightForDestination, synchronizeActivityGuests, synchronizeItinerary, updateDayPlan } from '../src/data/itineraryBuilder.ts'
 import { destinations, rentalCars } from '../src/data/catalog.ts'
 import { itineraryContact } from '../src/config.ts'
 import { itineraryDraftSchema } from '../src/services/itineraryBuilderSchema.ts'
@@ -43,7 +43,53 @@ const hotels = [
 ]
 const fresh = (tier = 'premium') => ({ ...createItineraryDraft(tier), guestName: 'Aisha Khan', roomsPerNight: 1, roomTypes: ['Double'], roomExtraBeds: [false] })
 
-test('stay categories override only their location, validate and reset to package defaults', () => {
+test('selected itinerary hotels can span categories while remaining in the same stay', () => {
+  const candidates = [
+    hotel('10000000-0000-4000-8000-000000000021', 'Pahalgam', 'Comfort - 2-star'),
+    hotel('10000000-0000-4000-8000-000000000022', 'Pahalgam', 'Classic - 3-star'),
+    hotel('10000000-0000-4000-8000-000000000023', 'Pahalgam', 'Luxury - 5-star'),
+    hotel('10000000-0000-4000-8000-000000000024', 'Srinagar', 'Luxury - 5-star'),
+  ]
+  const draft = fresh('classic')
+  const grouped = groupedStayHotels(draft, candidates, 'Pahalgam')
+  assert.deepEqual(grouped.matching.map(candidate => candidate.id), [candidates[1].id])
+  assert.deepEqual(grouped.above.map(candidate => candidate.id), [candidates[2].id])
+  assert.deepEqual(grouped.below.map(candidate => candidate.id), [candidates[0].id])
+  draft.hotelChoices.Pahalgam = candidates.map(candidate => candidate.id)
+  assert.deepEqual(selectedStayHotels(draft, candidates, 'Pahalgam').map(candidate => candidate.id), candidates.slice(0, 3).map(candidate => candidate.id))
+  draft.hotelChoices.Pahalgam = candidates.slice(0, 3).map(candidate => candidate.id)
+  assert.deepEqual(selectedStayHotels(itineraryDraftSchema.parse(JSON.parse(JSON.stringify(draft))), candidates, 'Pahalgam').map(candidate => candidate.id), candidates.slice(0, 3).map(candidate => candidate.id))
+  const invalidHouseboat = hotel('10000000-0000-4000-8000-000000000025', 'Pahalgam', 'Premium Houseboat', 'Houseboat')
+  draft.hotelChoices['Pahalgam (Houseboat)'] = [invalidHouseboat.id]
+  assert.deepEqual(selectedStayHotels(draft, [invalidHouseboat], 'Pahalgam', 'Houseboat'), [])
+})
+
+test('houseboat filters include higher and lower categories without duplicates', () => {
+  const grouped = groupedStayHotels(fresh('classic'), hotels, 'Srinagar', 'Houseboat')
+  assert.deepEqual(grouped.matching.map(candidate => candidate.category), ['Premium Houseboat'])
+  assert.deepEqual(grouped.above.map(candidate => candidate.category), ['Luxury Houseboat'])
+  assert.deepEqual(grouped.below.map(candidate => candidate.category), ['Deluxe Houseboat'])
+  assert.deepEqual(groupedStayHotels(fresh('classic'), hotels, 'Pahalgam', 'Houseboat'), { matching: [], above: [], below: [] })
+})
+
+test('itinerary PDF includes selected hotels from above and below the package category', async () => {
+  const nativeFetch = globalThis.fetch
+  globalThis.fetch = async path => new Response(await readFile(new URL(`../public${path}`, import.meta.url)))
+  try {
+    const candidates = [
+      hotel('10000000-0000-4000-8000-000000000021', 'Pahalgam', 'Comfort - 2-star'),
+      hotel('10000000-0000-4000-8000-000000000022', 'Pahalgam', 'Classic - 3-star'),
+      hotel('10000000-0000-4000-8000-000000000023', 'Pahalgam', 'Luxury - 5-star'),
+    ]
+    const draft = updateDayPlan(resizeItinerary(fresh('classic'), 3), 1, { destination: 'Pahalgam', overnight: 'Pahalgam' })
+    draft.hotelChoices.Pahalgam = candidates.map(candidate => candidate.id)
+    const pdf = await buildEditableItineraryPdf(draft, candidates)
+    const output = pdf.internal.pages.slice(1).map(page => page.join('\n')).join('\n')
+    for (const candidate of candidates) assert.ok(output.includes(candidate.name), candidate.name)
+  } finally { globalThis.fetch = nativeFetch }
+})
+
+test('stay categories override only their location without clearing selected hotels', () => {
   const candidates = [
     hotel('10000000-0000-4000-8000-000000000011', 'Srinagar', 'Classic - 3-star'),
     hotel('10000000-0000-4000-8000-000000000012', 'Pahalgam', 'Classic - 3-star'),
@@ -56,7 +102,7 @@ test('stay categories override only their location, validate and reset to packag
   assert.deepEqual(eligibleStayHotels(draft, candidates, 'Pahalgam').map(h => h.id), [candidates[1].id])
   draft = changeStayHotelTier(draft, 'Pahalgam', 'premium')
   assert.equal(draft.tier, 'classic')
-  assert.deepEqual(draft.hotelChoices.Pahalgam, [])
+  assert.deepEqual(draft.hotelChoices.Pahalgam, [candidates[1].id])
   assert.deepEqual(selectedStayHotels(draft, candidates, 'Srinagar').map(h => h.id), [candidates[0].id])
   assert.deepEqual(eligibleStayHotels(draft, candidates, 'Pahalgam').map(h => h.id), [candidates[2].id])
   assert.equal(stayDisplayName(draft, 'Pahalgam'), 'Premium hotel')

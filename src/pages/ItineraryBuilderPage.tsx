@@ -6,7 +6,7 @@ import { rentalCars } from '../data/catalog'
 import { getGuestDistribution, gondolaPhasePrices, itineraryBuilderDestinations, itineraryPackageItems, shikaraDurationLabel, synchronizeActivityGuests } from '../data/itineraryBuilder'
 import { changeStayHotelTier, itineraryTierNames, stayHotelTier } from '../data/itineraryBuilder'
 import { itineraryTerms } from '../data/itineraryTerms'
-import { changeArrivalPlan, changeItineraryMeals, createItineraryDraft, dayStart, destinationImages, eligibleStayHotels, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, stayDisplayName, suggestedOvernightForDestination, synchronizeItinerary, updateDayPlan, getPackagePricing, getActivitiesSummary } from '../data/itineraryBuilder'
+import { changeArrivalPlan, changeItineraryMeals, createItineraryDraft, dayStart, destinationImages, groupedStayHotels, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, stayDisplayName, suggestedOvernightForDestination, synchronizeItinerary, updateDayPlan, getPackagePricing, getActivitiesSummary } from '../data/itineraryBuilder'
 import { formatItineraryRouteLeg, itineraryRouteLegs } from '../data/itineraryRoutes'
 import { itineraryDraftSchema, itineraryRoomTypes } from '../services/itineraryBuilderSchema'
 import { itineraryProblems } from '../services/itineraryValidation'
@@ -43,6 +43,7 @@ export default function ItineraryBuilderPage() {
   const [guestSaving, setGuestSaving] = useState(false)
   const [guestSaved, setGuestSaved] = useState(false)
   const [guestError, setGuestError] = useState('')
+  const [hotelCategoryFilters, setHotelCategoryFilters] = useState<Record<string, { above: boolean; below: boolean }>>({})
   const guestPending = useRef({ fingerprint: '', id: crypto.randomUUID() })
   const guestInFlight = useRef(false)
   const fingerprint = JSON.stringify(draft)
@@ -155,6 +156,7 @@ export default function ItineraryBuilderPage() {
     }
     next = synchronizeActivityGuests(next)
     setQuantityInputs({})
+    setHotelCategoryFilters({})
     setGuestPhone(''); setGuestSaved(false); setGuestError('')
     guestPending.current = { fingerprint: '', id: crypto.randomUUID() }
     setDraft(next); setDayCountInput(String(next.days.length)); setDownloadedFingerprint('')
@@ -225,10 +227,7 @@ export default function ItineraryBuilderPage() {
             <div className="itinerary-fields">
               <label>Package tier<select value={draft.tier} onChange={event => {
                 const tier = event.target.value as ItineraryDraft['tier']
-                const hotelChoices = Object.fromEntries(Object.entries(draft.hotelChoices).filter(([key]) => draft.hotelTiers?.[key]))
-                const retainedHotels = new Set(Object.values(hotelChoices).flat())
-                const hotelPhotos = Object.fromEntries(Object.entries(draft.hotelPhotos).filter(([id]) => retainedHotels.has(id)))
-                edit({ ...draft, tier, hotelChoices, hotelPhotos })
+                edit({ ...draft, tier })
               }}><option value="deluxe">Comfort</option><option value="classic">Classic</option><option value="premium">Premium</option><option value="luxury">Luxury</option></select></label>
               <label>Package title<input maxLength={80} value={draft.title} onChange={event => edit({ ...draft, title: event.target.value })} /></label>
               <label>Number of days<input type="number" min={2} max={15} value={dayCountInput} onBlur={() => { if (dayCountInput.trim() && Number.isFinite(Number(dayCountInput))) setDayCountInput(String(Number(dayCountInput))) }} onChange={event => { setDayCountInput(event.target.value); const count = Number(event.target.value); if (Number.isInteger(count) && count >= 2 && count <= 15) edit(resizeItinerary(draft, count)) }} /></label>
@@ -297,10 +296,12 @@ export default function ItineraryBuilderPage() {
               </div>
             </fieldset>)}
           </section>
-          <section className="itinerary-editor-section" id="itinerary-hotels"><h2>Hotel stays</h2><p>Hotel and houseboat fields follow each night's stay type above. Start with the package category, or change the category for an individual location below. Enter a property name or choose up to three website properties. Named stays remain subject to availability; category changes do not automatically change the quoted price.</p>
+          <section className="itinerary-editor-section" id="itinerary-hotels"><h2>Hotel stays</h2><p>Hotel and houseboat fields follow each night's stay type above. Enter a property name or choose up to three website properties from the package category or other categories. Named stays remain subject to availability; category changes do not automatically change the quoted price.</p>
             {!loaded && <p role="status">Loading website hotels...</p>}
             {itineraryStays(draft).map(stay => {
-              const eligible = eligibleStayHotels(draft, hotels, stay.location, stay.propertyType)
+              const groups = groupedStayHotels(draft, hotels, stay.location, stay.propertyType)
+              const filters = hotelCategoryFilters[stay.key] ?? { above: false, below: false }
+              const eligible = [...groups.matching, ...(filters.above ? groups.above : []), ...(filters.below ? groups.below : [])]
               const selected = selectedStayHotels(draft, hotels, stay.location, stay.propertyType)
               const naming = draft.hotelNames[stay.key] ?? { useCategory: true, name: '' }
               const overrideTier = draft.hotelTiers?.[stay.key]
@@ -314,14 +315,16 @@ export default function ItineraryBuilderPage() {
                 <strong>{stayDisplayName(draft, stay.location, stay.propertyType)}</strong>
                 <label>{stay.location} {stay.propertyType.toLowerCase()} name (optional)<input maxLength={120} value={naming.name} onChange={event => edit({ ...draft, hotelNames: { ...draft.hotelNames, [stay.key]: { useCategory: !event.target.value.trim(), name: event.target.value } } })} placeholder={stayDisplayName({ ...draft, hotelNames: {} }, stay.location, stay.propertyType)} /></label>
                 <p>{naming.useCategory ? `The PDF shows the ${categoryName} category for this stay. Choose website hotels below to include their photographs as examples.` : naming.name.trim() ? 'The PDF shows this name instead of unrelated website hotel photos.' : `Selected website hotel photographs appear in the PDF; overnight stays show the ${categoryName} category.`}</p>
-                {selected.length > 0 && <p>{selected.length} website {selected.length === 1 ? 'hotel photograph' : 'hotel photographs'} included in the PDF.</p>}
+                {selected.length > 0 && <p>{selected.length} website {selected.length === 1 ? 'hotel photograph' : 'hotel photographs'} included in the PDF: {selected.map(hotel => `${hotel.name} (${hotel.category})`).join(', ')}.</p>}
                 <details><summary>Choose from website {stay.propertyType === 'Houseboat' ? 'houseboats' : 'hotels'}</summary>
-                <div className="itinerary-hotel-categories" role="group" aria-label={`${stay.key} hotel categories`}>
+                <div className="itinerary-hotel-categories" role="group" aria-label={`${stay.key} itinerary category`}>
                   <button type="button" aria-pressed={!overrideTier} onClick={() => edit(changeStayHotelTier(draft, stay.key))}>Package default ({itineraryTierNames[draft.tier]})</button>
-                  {(['deluxe', 'classic', 'premium', 'luxury'] as const).map(tier => <button key={tier} type="button" aria-pressed={overrideTier === tier} onClick={() => edit(changeStayHotelTier(draft, stay.key, tier))}>Show {itineraryTierNames[tier]} {stay.propertyType === 'Houseboat' ? 'houseboats' : 'hotels'}</button>)}
+                  {(['deluxe', 'classic', 'premium', 'luxury'] as const).map(tier => <button key={tier} type="button" aria-pressed={overrideTier === tier} onClick={() => edit(changeStayHotelTier(draft, stay.key, tier))}>Use {itineraryTierNames[tier]} category</button>)}
                 </div>
-                <p>Showing {categoryName} stays in {stay.location}. Changing category resets this location's property selections and optional name only.</p>
-                {!eligible.length && <p>No matching {categoryName} website stays yet. Choose another category, or enter an optional property name above.</p>}
+                <p>Itinerary stay category: {categoryName}. Website options start with the {itineraryTierNames[draft.tier]} package category.</p>
+                <label className="itinerary-checkbox"><input type="checkbox" checked={filters.above} onChange={event => { const checked = event.target.checked; setHotelCategoryFilters(current => ({ ...current, [stay.key]: { above: checked, below: current[stay.key]?.below ?? false } })) }} />Show above category {stay.propertyType === 'Houseboat' ? 'houseboats' : 'hotels'}</label>
+                <label className="itinerary-checkbox"><input type="checkbox" checked={filters.below} onChange={event => { const checked = event.target.checked; setHotelCategoryFilters(current => ({ ...current, [stay.key]: { above: current[stay.key]?.above ?? false, below: checked } })) }} />Show below category {stay.propertyType === 'Houseboat' ? 'houseboats' : 'hotels'}</label>
+                {!eligible.length && <p>No matching website stays in {stay.location} for the selected categories.</p>}
                 {eligible.map(hotel => {
                   const checked = selected.some(value => value.id === hotel.id)
                   return <div key={hotel.id} className="itinerary-hotel-option">
