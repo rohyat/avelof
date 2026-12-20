@@ -93,8 +93,12 @@
 .payment-form-card h3 > span { color: var(--muted); font-size: 11px; font-weight: 500; }
 .payment-form-card h3 > svg { color: var(--forest); }
 .payment-full-width { grid-column: 1 / -1; }
-.payment-form-card input:not([type=checkbox]), .payment-form-card select { border-radius: 10px; min-height: 48px; padding: 13px; transition: border-color 150ms, box-shadow 150ms; }
+.payment-form-card input:not([type=checkbox]):not([type=radio]), .payment-form-card select { border-radius: 10px; min-height: 48px; padding: 13px; transition: border-color 150ms, box-shadow 150ms; }
 .payment-form-card input:focus-visible, .payment-form-card select:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; }
+.payment-transport-choice { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.payment-transport-choice legend { margin-bottom: 8px; color: var(--forest); font-size: 13px; font-weight: 700; }
+.payment-transport-choice label { display: flex; align-items: flex-start; gap: 9px; color: var(--muted); font-size: 13px; }
+.payment-transport-choice input[type=radio] { flex: 0 0 auto; width: 16px; height: 16px; min-height: 0; margin: 2px 0 0; padding: 0; accent-color: var(--forest); }
 .receipt-number-input { display: flex; align-items: center; min-width: 0; gap: 6px; }
 .receipt-number-input > span { flex: 0 0 auto; color: var(--forest); font-weight: 700; }
 .payment-form-card .receipt-number-input input { flex: 1 1 0; width: 0; min-width: 0; }

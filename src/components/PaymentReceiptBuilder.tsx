@@ -10,6 +10,7 @@ export default function PaymentReceiptBuilder() {
   const [guestName, setGuestName] = useState('')
   const [guestPhone, setGuestPhone] = useState('')
   const [title, setTitle] = useState('')
+  const [transportOption, setTransportOption] = useState<'with' | 'without'>('without')
   const [total, setTotal] = useState('')
   const [pricingMode, setPricingMode] = useState<'total' | 'per-person'>('total')
   const [pricePerPerson, setPricePerPerson] = useState('')
@@ -34,11 +35,11 @@ export default function PaymentReceiptBuilder() {
   const previewRequest = useRef(0)
   const receiptNumber = 'Assigned on generation'
   const pricing = perPersonPricingSchema.safeParse({ pricePerPerson: pricePerPerson.trim() ? Number(pricePerPerson) : NaN, persons: persons.trim() ? Number(persons) : NaN })
-  const input = { guestName, guestPhone, title, total: pricingMode === 'per-person' ? pricing.success ? receiptTotalForPersons(pricing.data.pricePerPerson, pricing.data.persons) : NaN : total.trim() ? Number(total) : NaN, received: received.trim() ? Number(received) : NaN, receiptNumber, receiptDate, paymentMethod, transactionReference, screenshot,
+  const input = { guestName, guestPhone, title, transportOption, total: pricingMode === 'per-person' ? pricing.success ? receiptTotalForPersons(pricing.data.pricePerPerson, pricing.data.persons) : NaN : total.trim() ? Number(total) : NaN, received: received.trim() ? Number(received) : NaN, receiptNumber, receiptDate, paymentMethod, transactionReference, screenshot,
     perPersonPricing: pricingMode === 'per-person' && pricing.success ? pricing.data : undefined }
   const fingerprint = JSON.stringify({ ...input, receiptNumber: undefined, requestedSequence })
   const validation = paymentReceiptSchema.safeParse(input)
-  const dirty = Boolean(guestName || guestPhone || title || total || pricePerPerson || transactionReference || screenshot || received !== '0') && downloaded !== fingerprint
+  const dirty = Boolean(guestName || guestPhone || title || total || pricePerPerson || transactionReference || screenshot || received !== '0' || transportOption !== 'without') && downloaded !== fingerprint
   const current = generated?.fingerprint === fingerprint ? generated : null
   const amountsValid = Number.isFinite(input.total) && input.total >= 0 && Number.isFinite(input.received) && input.received >= 0 && input.received <= input.total
   const money = (value: number) => `INR ${value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -135,7 +136,7 @@ export default function PaymentReceiptBuilder() {
   }
   function startNew() {
     if (dirty && !window.confirm('Start a new receipt? Download or share the current receipt first if you need it. Guest details and screenshot will be cleared.')) return
-    setGuestName(''); setGuestPhone(''); setTitle(''); setTotal(''); setReceived('0')
+    setGuestName(''); setGuestPhone(''); setTitle(''); setTransportOption('without'); setTotal(''); setReceived('0')
     setPricingMode('total'); setPricePerPerson(''); setPersons('2')
     setTransactionReference(''); setScreenshot(undefined); setGenerated(null); setDownloaded(''); setRequestedSequence(null); setError('')
     void refreshNext()
@@ -158,6 +159,11 @@ export default function PaymentReceiptBuilder() {
             <label className="payment-full-width">Trip / package<input maxLength={80} placeholder="e.g. Kashmir family holiday" value={title} onChange={event => setTitle(event.target.value)} /></label>
             <label>Receipt number<span className="receipt-number-input"><span>AVELOF-{ /^\d{4}-/.test(receiptDate) ? receiptDate.slice(0, 4) : '----' }-</span><input aria-label="Receipt number" type="text" inputMode="numeric" pattern="[0-9]*" value={requestedSequence ?? (current ? current.number.split('-').at(-1) : nextSequence === null ? '' : String(nextSequence))} onChange={event => { if (/^\d*$/.test(event.target.value)) setRequestedSequence(event.target.value) }} placeholder="Number" /></span><small>{nextSequence === null ? 'Next available number is unavailable.' : `Next available: ${nextSequence}. Earlier numbers cannot be reused.`}</small></label>
             <label>Receipt date<input type="date" value={receiptDate} onChange={event => setReceiptDate(event.target.value)} /></label>
+            <fieldset className="payment-transport-choice payment-full-width">
+              <legend>Local transport option</legend>
+              <label><input type="radio" name="receipt-transport-option" value="with" checked={transportOption === 'with'} onChange={() => setTransportOption('with')} />With union cabs and chain vehicles</label>
+              <label><input type="radio" name="receipt-transport-option" value="without" checked={transportOption === 'without'} onChange={() => setTransportOption('without')} />Without union cabs and chain vehicles</label>
+            </fieldset>
           </div>
           <details>
             <summary>Increase the shared next receipt number</summary>

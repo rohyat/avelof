@@ -46,6 +46,20 @@ test('download is a single-page receipt containing exact totals and payment stat
   await assert.rejects(buildPaymentReceiptPdf({ ...receipt, received: 40000 }))
 })
 
+test('payment receipt prints both transport choices and checks only the selected option', async () => {
+  for (const [transportOption, selected, unselected] of [
+    ['without', '[X] Without union cabs and chain vehicles', '[ ] With union cabs and chain vehicles'],
+    ['with', '[X] With union cabs and chain vehicles', '[ ] Without union cabs and chain vehicles'],
+  ]) {
+    const pdf = await buildPaymentReceiptPdf({ ...receipt, transportOption })
+    const text = pdf.internal.pages[1].join('\n')
+    assert.ok(text.includes(selected))
+    assert.ok(text.includes(unselected))
+    assert.ok(text.includes('INR 30,000.30'))
+  }
+  assert.equal(paymentReceiptSchema.safeParse({ ...receipt, transportOption: 'other' }).success, false)
+})
+
 test('per-person pricing calculates to the paisa and prints the price basis on page one', async () => {
   assert.equal(receiptTotalForPersons(15000.15, 2), 30000.30)
   assert.equal(receiptTotalForPersons(0.1, 3), 0.3)

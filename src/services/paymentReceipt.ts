@@ -18,6 +18,7 @@ export const paymentReceiptSchema = z.object({
     return digits.length >= 7 && digits.length <= 15
   }, 'Enter a phone number with 7 to 15 digits.'),
   title: receiptText,
+  transportOption: z.enum(['with', 'without']).default('without'),
   receiptNumber: receiptText,
   receiptDate: z.iso.date(),
   total: moneyAmount,
@@ -67,23 +68,26 @@ export async function buildPaymentReceiptPdf(input: PaymentReceipt) {
   pdf.setFont('helvetica', 'normal'); pdf.setFontSize(10)
   pdf.text(data.receiptDate, 194, 54, { align: 'right' })
   pdf.setDrawColor(218, 221, 214); pdf.line(16, 60, 194, 60)
-  pdf.setFillColor(255, 255, 255); pdf.roundedRect(12, 66, 113, 122, 3, 3, 'F')
+  pdf.setFillColor(255, 255, 255); pdf.roundedRect(12, 66, 113, 130, 3, 3, 'F')
   const details = [
     ['GUEST NAME', data.guestName],
     ['PHONE NUMBER', data.guestPhone],
     ['TRIP / PACKAGE', data.title],
+    ['LOCAL TRANSPORT OPTIONS', data.transportOption === 'with'
+      ? '[X] With union cabs and chain vehicles\n[ ] Without union cabs and chain vehicles'
+      : '[ ] With union cabs and chain vehicles\n[X] Without union cabs and chain vehicles'],
     ['PRICE BASIS', data.perPersonPricing ? `${money(data.perPersonPricing.pricePerPerson)} per person x ${data.perPersonPricing.persons} persons` : 'Agreed total payment'],
     ['PAYMENT METHOD', data.paymentMethod],
     ['TRANSACTION REFERENCE', data.transactionReference || 'Not provided'],
   ]
   details.forEach(([label, value], index) => {
-    const y = 74 + index * 20
+    const y = 74 + index * 17
     pdf.setTextColor(99, 112, 105); pdf.setFont('helvetica', 'normal'); pdf.setFontSize(7.5)
     pdf.text(label, 16, y)
     pdf.setTextColor(40, 54, 49)
     pdf.setFont('helvetica', 'bold')
     fittedText(value, 16, y + 6, 106, 2, 10)
-    if (index < details.length - 1) { pdf.setDrawColor(238, 237, 231); pdf.line(16, y + 16, 120, y + 16) }
+    if (index < details.length - 1) { pdf.setDrawColor(238, 237, 231); pdf.line(16, y + 14, 120, y + 14) }
   })
   pdf.setFillColor(234, 241, 234); pdf.roundedRect(132, 68, 62, 119, 3, 3, 'F')
   pdf.setFillColor(24, 73, 61); pdf.roundedRect(132, 68, 62, 28, 3, 3, 'F')
