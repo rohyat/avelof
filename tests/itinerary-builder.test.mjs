@@ -173,12 +173,12 @@ test('pricing page lists activities without prices and shows accurate adult, chi
   const pricing = getPackagePricing(draft)
   assert.ok(getActivityLabels(draft).some(activity => activity.includes('Pahalgam union cabs') && activity.endsWith('(Qty 2)')))
   assert.equal(pricing.baseTotal, 38000)
-  assert.equal(pricing.totalWithActivities, 43400)
-  assert.equal(pricing.adultWithActivities, 4506.25)
-  assert.equal(pricing.childWithActivities, 2450)
+  assert.equal(pricing.totalWithActivities, 43200)
+  assert.equal(pricing.adultWithActivities, 4487.5)
+  assert.equal(pricing.childWithActivities, 2433.3333333333335)
   const childrenOnly = getPackagePricing({ ...draft, travellers: 3, numAdults: 0 })
-  assert.equal(childrenOnly.childWithActivities, 3800)
-  assert.equal(childrenOnly.totalWithActivities, 11400)
+  assert.equal(childrenOnly.childWithActivities, 3733.333333333333)
+  assert.equal(childrenOnly.totalWithActivities, 11200)
   try {
     const { pdf, textOnPage } = await capturePdfText(draft, [])
     const pages = pdf.internal.pages.slice(1).map(page => page.join('\n'))
@@ -187,7 +187,7 @@ test('pricing page lists activities without prices and shows accurate adult, chi
     const pricingText = textOnPage(pages.indexOf(pricing) + 1).replace(/\s+/g, ' ')
     assert.ok(pricingText.indexOf('WITHOUT UNION CABS & CHAIN VEHICLES') < pricingText.indexOf('WITH UNION CABS'), 'base package appears before the selected union cab total')
     for (const value of ['Pahalgam union cabs', 'WITH UNION CABS', 'WITHOUT UNION CABS & CHAIN VEHICLES',
-      '₹ 4,506', '₹ 2,450', '₹ 43,400', '₹ 4,000', '₹ 2,000', '₹ 38,000']) {
+      '₹ 4,488', '₹ 2,433', '₹ 43,200', '₹ 4,000', '₹ 2,000', '₹ 38,000']) {
       assert.ok(pricingText.includes(value), value)
     }
     for (const value of ['Hotel stays', 'Breakfast & dinner', 'One-hour Shikara ride']) {
@@ -204,7 +204,7 @@ test('pricing page lists activities without prices and shows accurate adult, chi
     const adultPageNumber = adultsOnly.pdf.internal.pages.findIndex(page => page?.join('\n').includes('Your payment breakdown.'))
     const adultPage = adultsOnly.textOnPage(adultPageNumber)
     assert.ok(!adultPage.includes('per child'))
-    assert.ok(adultPage.includes('₹ 37,400'))
+    assert.ok(adultPage.includes('₹ 37,200'))
     const noActivities = await buildEditableItineraryPdf({
       ...draft, packageItems: draft.packageItems.map(item => ({ ...item, included: item.pricePerUnit ? false : item.included })),
     }, [])
@@ -362,7 +362,7 @@ test('Daksum can be selected as an overnight with southern Kashmir route stops a
   assert.equal(stayDisplayName(draft, 'Daksum'), 'My Daksum Hotel')
 })
 
-test('90-minute Shikara requests appear in inclusions and PDF without changing package price', async () => {
+test('90-minute Shikara duration appears in inclusions and PDF without changing package price', async () => {
   const nativeFetch = globalThis.fetch
   globalThis.fetch = async path => new Response(await readFile(new URL(`../public${path}`, import.meta.url)))
   try {
@@ -372,6 +372,7 @@ test('90-minute Shikara requests appear in inclusions and PDF without changing p
         ? { ...item, durationMinutes: 90, label: shikaraDurationLabel(90) }
         : item),
     }
+    assert.equal(shikaraDurationLabel(90), '90-minute Shikara ride')
     assert.ok(itineraryPackageDetails(draft).inclusions.includes(shikaraDurationLabel(90)))
     assert.equal(getPackagePricing(draft).baseTotal, getPackagePricing(fresh()).baseTotal)
     const { pdf, textOnPage } = await capturePdfText(draft, [])
@@ -602,26 +603,35 @@ test('Gondola counts all adults and children and legacy chain vehicles remain vi
   draft.packageItems = draft.packageItems.map(item => item.id === 'gondola'
     ? { ...item, included: true, quantity: 1, childOptions: item.childOptions.map(option => ({ ...option, selected: option.id === 'gondola-phase1' })) }
     : item.id === 'chain-vehicle' ? { ...item, included: true, pricePerUnit: undefined, quantity: 2 } : item)
-  assert.equal(getPackagePricing(draft).activityTotal, 6000)
-  assert.equal(getPackagePricing({ ...draft, numAdults: undefined }).activityTotal, 6000)
+  assert.equal(getPackagePricing(draft).activityTotal, 5200)
+  assert.equal(getPackagePricing({ ...draft, numAdults: undefined }).activityTotal, 5200)
 })
 
-test('snowfall chain vehicles are optional at INR 3,000 and old labels are updated', () => {
+test('union cabs and snowfall chain vehicles use their current per-vehicle rates', () => {
   const draft = fresh()
   const sonamargChain = draft.packageItems.find(item => item.id === 'sonamarg-chain')
   assert.equal(sonamargChain.label, 'Chain vehicles in Sonamarg during snowfall')
-  assert.equal(sonamargChain.pricePerUnit, 3000)
+  const expectedRates = { 'pahalgam-union': 2600, 'zojila-union': 4000, 'chain-vehicle': 2600, 'sonamarg-chain': 2600 }
+  for (const [id, pricePerUnit] of Object.entries(expectedRates)) {
+    assert.equal(draft.packageItems.find(item => item.id === id).pricePerUnit, pricePerUnit)
+  }
   sonamargChain.included = true
   sonamargChain.quantity = 2
-  assert.equal(getPackagePricing(draft).activityTotal, 6000)
+  const zojilaUnion = draft.packageItems.find(item => item.id === 'zojila-union')
+  zojilaUnion.included = true
+  zojilaUnion.quantity = 2
+  assert.equal(getPackagePricing(draft).activityTotal, 13200)
 
   const legacy = {
     ...draft,
-    packageItems: draft.packageItems.map(item => item.id === 'chain-vehicle'
-      ? { ...item, label: 'Chain vehicle in Gulmarg during bad weather' }
+    packageItems: draft.packageItems.map(item => ['pahalgam-union', 'zojila-union', 'chain-vehicle', 'sonamarg-chain'].includes(item.id)
+      ? { ...item, pricePerUnit: 3000 }
       : item.id === 'sonamarg-chain' ? { ...item, label: 'Chain vehicles in Sonamarg' } : item),
   }
   const updated = synchronizeActivityGuests(legacy)
+  for (const [id, pricePerUnit] of Object.entries(expectedRates)) {
+    assert.equal(updated.packageItems.find(item => item.id === id).pricePerUnit, pricePerUnit)
+  }
   assert.equal(updated.packageItems.find(item => item.id === 'chain-vehicle').label, 'Chain vehicles from Tangmarg to Gulmarg during snowfall')
   assert.equal(updated.packageItems.find(item => item.id === 'sonamarg-chain').label, 'Chain vehicles in Sonamarg during snowfall')
 })

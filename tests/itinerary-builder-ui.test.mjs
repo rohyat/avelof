@@ -398,7 +398,7 @@ test('Daksum can be selected as an overnight and assigned a custom hotel', async
   } finally { await browser.close() }
 })
 
-test('Shikara duration can be changed to 90 minutes and is marked for confirmation', async () => {
+test('Shikara duration can be changed to 90 minutes without a charge disclaimer', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   try {
     const page = await browser.newPage()
@@ -409,8 +409,8 @@ test('Shikara duration can be changed to 90 minutes and is marked for confirmati
     assert.equal(await duration.inputValue(), '60')
     await duration.selectOption('90')
     assert.equal(await duration.inputValue(), '90')
-    await page.getByRole('checkbox', { name: '90-minute Shikara ride request (availability and any extra charge to be confirmed)', exact: true }).waitFor()
-    await page.getByText('90 minutes is a request; confirm availability and any additional charge before confirming the itinerary.', { exact: true }).waitFor()
+    await page.getByRole('checkbox', { name: '90-minute Shikara ride', exact: true }).waitFor()
+    assert.equal(await page.getByText(/90 minutes is a request|additional charge/i).count(), 0)
   } finally { await browser.close() }
 })
 
@@ -557,7 +557,7 @@ test('cab quantities can be cleared and Gondola tickets follow adults and childr
     await page.getByRole('checkbox', { name: 'Chain vehicles in Sonamarg during snowfall', exact: true }).check()
     const sonamargQuantity = page.locator('#qty-sonamarg-chain')
     assert.equal(await sonamargQuantity.inputValue(), '1')
-    assert.equal(await page.getByText('INR 3,000 per vehicle', { exact: true }).count(), 2)
+    assert.equal(await page.getByText('INR 2,600 per vehicle', { exact: true }).count(), 2)
     await page.getByRole('checkbox', { name: 'Gulmarg Gondola tickets (subject to availability)', exact: true }).check()
     const tickets = page.getByLabel('Number of Gondola guests', { exact: true })
     assert.equal(await tickets.inputValue(), '5')
