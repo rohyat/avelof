@@ -13,6 +13,7 @@ import RegistrationForm from '../components/RegistrationForm'
 import PartnerRegistrationLayout from '../components/PartnerRegistrationLayout'
 import HotelFeature from '../components/HotelFeature'
 import OwnerPushNotifications from '../components/OwnerPushNotifications'
+import AdminSectionNav from '../components/AdminSectionNav'
 import NumberStepper from '../components/NumberStepper'
 import { heatingOptions, hotelCategoryLabel, hotelMealPlans, hotelPhotoCount, hotelRoomRateBasis, hotelStatusLabels, roomDetailsOnRequest } from '../data/hotelRegistration'
 import { hotelLocationsByRegion, listingRegion, regionBasePath, regions } from '../data/regions'
@@ -349,7 +350,7 @@ export function AdminHotelsPage() {
     <Link className="text-link" to="/admin/panel"><ArrowLeft size={16} /> Owner dashboard</Link>
     <div className="enquiry-access-heading"><BackButton /><div><p className="eyebrow">AVELOF owner access</p><h1>Hotel registrations</h1></div></div>
     {signedOut ? <p>Please <Link to="/admin/panel">sign in to the owner dashboard</Link> to manage hotels.</p> : <>
-      <nav className="admin-section-nav" aria-label="Owner sections"><Link to="/admin/panel">Enquiries</Link><Link to="/admin/panel/reviews">Reviews</Link><span aria-current="page">Hotels</span><Link to="/admin/panel/drivers">Drivers</Link><Link to="/admin/panel/businesses">Businesses</Link><Link to="/admin/panel/itineraries">Itineraries</Link><Link to="/admin/panel/guests">Guests</Link><Link to="/admin/panel/payments">Payments</Link></nav>
+      <AdminSectionNav current="Hotels" />
       <OwnerPushNotifications />
       <p>Check photo rights, property details and rate accuracy before approving. Category labels are not official star certifications. Phone numbers and contact names are never shown publicly.</p>
       <div className="admin-enquiry-toolbar"><strong>{listing?.total ?? 0} hotels</strong><label>Hotel status<select disabled={loading || saving} value={filters.status} onChange={(event) => refresh(1, event.target.value === 'all' ? 'all' : hotelStatusSchema.parse(event.target.value))}><option value="pending">Awaiting approval</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="all">All hotels</option></select></label><button type="button" className="icon-button" aria-label="Refresh hotels" title="Refresh hotels" disabled={loading || saving} onClick={() => refresh()}><RefreshCw size={18} /></button></div>

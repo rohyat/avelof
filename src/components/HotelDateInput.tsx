@@ -5,6 +5,7 @@ export default function HotelDateInput({ roomRate, checkout = false, allowUnpric
   label: string; name: string; value: string; min?: string; roomRate?: number; onChange: (date: string) => void; checkout?: boolean; allowUnpriced?: boolean
 }) {
   return <DateCalendarInput {...props}
+    showTextTrigger={false}
     disabled={!checkout && roomRate === undefined && !allowUnpriced}
     priceForDate={!checkout && roomRate !== undefined ? (date) => hotelRoomPriceForDate(roomRate, date) : undefined}
     priceSuffix=" per room for this night"

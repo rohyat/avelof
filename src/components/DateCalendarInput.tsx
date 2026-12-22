@@ -12,9 +12,9 @@ function calendarDate(year: number, month: number, day: number) {
   return date
 }
 
-export default function DateCalendarInput({ label, name, value, min, onChange, defaultOpen = false, disabled = false, priceForDate, priceSuffix = '', helpText, notice, triggerLabel, closeLabel = 'Close calendar' }: {
+export default function DateCalendarInput({ label, name, value, min, onChange, defaultOpen = false, disabled = false, priceForDate, priceSuffix = '', helpText, notice, triggerLabel, closeLabel = 'Close calendar', showTextTrigger = true }: {
   label: string; name: string; value: string; min?: string; onChange: (date: string) => void; defaultOpen?: boolean; disabled?: boolean
-  priceForDate?: (date: string) => number; priceSuffix?: string; helpText: string; notice?: string; triggerLabel?: string; closeLabel?: string
+  priceForDate?: (date: string) => number; priceSuffix?: string; helpText: string; notice?: string; triggerLabel?: string; closeLabel?: string; showTextTrigger?: boolean
 }) {
   const id = useId()
   const [open, setOpen] = useState(defaultOpen)
@@ -39,7 +39,7 @@ export default function DateCalendarInput({ label, name, value, min, onChange, d
     return () => { window.clearTimeout(timer); document.removeEventListener('click', dismiss) }
   }, [open])
 
-  function close() { setOpen(false); trigger.current?.focus() }
+  function close() { setOpen(false); (trigger.current ?? wrapper.current?.querySelector<HTMLButtonElement>('.date-price-picker'))?.focus() }
   function openCalendar() {
     if (disabled) return
     if (open) { close(); return }
@@ -67,10 +67,10 @@ export default function DateCalendarInput({ label, name, value, min, onChange, d
   }
   return <div ref={wrapper} className={`hotel-date-field${open ? ' is-open' : ''}`}>
     <label htmlFor={id}>{label}</label>
-    <DateInput id={id} name={name} value={value} min={min} required onChange={(event) => onChange(event.target.value)} onOpenCalendar={openCalendar} calendarLabel={`Open ${label.toLowerCase()}${priceForDate ? ' price' : ''} calendar`} onKeyDown={(event) => {
+    <DateInput id={id} name={name} value={value} min={min} required onChange={(event) => onChange(event.target.value)} onOpenCalendar={openCalendar} calendarLabel={`Open ${label.toLowerCase()}${priceForDate ? ' price' : ''} calendar`} calendarExpanded={open} calendarControls={`${id}-calendar`} onKeyDown={(event) => {
       if (event.altKey && event.key === 'ArrowDown') { event.preventDefault(); openCalendar() }
     }} />
-    <button ref={trigger} className="text-link hotel-calendar-trigger" type="button" aria-expanded={open} aria-controls={`${id}-calendar`} disabled={disabled} onClick={openCalendar}>{triggerLabel ?? `View ${label.toLowerCase()} calendar`}</button>
+    {showTextTrigger && <button ref={trigger} className="text-link hotel-calendar-trigger" type="button" aria-expanded={open} aria-controls={`${id}-calendar`} disabled={disabled} onClick={openCalendar}>{triggerLabel ?? `View ${label.toLowerCase()} calendar`}</button>}
     {open && !disabled && <div id={`${id}-calendar`} className="hotel-price-calendar" role="dialog" aria-labelledby={`${id}-title`} aria-describedby={`${id}-help`} onKeyDown={(event) => {
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close() }
     }}>

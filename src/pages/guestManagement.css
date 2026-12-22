@@ -27,8 +27,6 @@
 .guest-note-edit:disabled { opacity: .4; cursor: not-allowed; }
 .guest-pagination { justify-content: flex-end; margin-top: 16px; }
 @media (max-width: 700px) {
-  .guest-management .admin-section-nav { flex-wrap: nowrap; gap: 18px; overflow-x: auto; white-space: nowrap; }
-  .guest-management .admin-section-nav [aria-current="page"] { order: -1; }
   .guest-toolbar .admin-enquiry-search { flex: 1 1 100%; min-width: 0; }
   .guest-toolbar .admin-enquiry-search label { flex: 1; min-width: 0; }
   .guest-toolbar .admin-enquiry-search input { width: 100%; min-width: 0; }

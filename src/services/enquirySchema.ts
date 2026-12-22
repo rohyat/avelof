@@ -37,6 +37,7 @@ export const enquirySchema = z.object({
     breakfast: z.enum(['Included', 'Not included']).optional(),
     dinner: z.enum(['Included', 'Not included']).optional(),
     extraBed: z.enum(['Included', 'Not included']).optional(),
+    extraBedRooms: z.string().max(291).regex(/^(?:[1-9]\d?|100)(?:,(?:[1-9]\d?|100))*$/).optional(),
     nightlyRate: shortText.optional(),
     roomType: z.enum(hotelRoomTypes).optional(),
     roomCount: guestCount.refine((value) => Number(value) >= 1).optional(),
@@ -66,6 +67,12 @@ export const enquirySchema = z.object({
   const start = kind === 'hotel' ? fields.checkInDate : kind === 'car' ? fields.startDate : fields.arrivalDate
   if (fields.roomCount !== undefined && (kind !== 'hotel' || fields.roomType !== undefined && Number(fields.roomCount) < minimumHotelRooms(Number(fields.adults) + Number(fields.children), fields.roomType))) {
     context.addIssue({ code: 'custom', message: 'Choose enough rooms for every guest, including children.', path: ['fields', 'roomCount'] })
+  }
+  if (fields.extraBedRooms !== undefined) {
+    const selectedRooms = fields.extraBedRooms.split(',').map(Number)
+    if (kind !== 'hotel' || !fields.roomCount || fields.extraBed !== 'Included' || new Set(selectedRooms).size !== selectedRooms.length || selectedRooms.some((room) => room > Number(fields.roomCount))) {
+      context.addIssue({ code: 'custom', message: 'Choose valid rooms for extra beds.', path: ['fields', 'extraBedRooms'] })
+    }
   }
   if ((plannedTrip || fields.roomCount !== undefined) && fields.adults !== undefined && fields.children !== undefined && Number(fields.adults) + Number(fields.children) > 100) {
     context.addIssue({ code: 'custom', message: 'Enquiries support up to 100 guests.', path: ['fields'] })

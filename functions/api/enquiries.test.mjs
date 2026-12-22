@@ -746,17 +746,20 @@ test('hotel bargaining budgets are private and available to the signed-in owner'
     const body = payload('hotel')
     body.fields.desiredBudget = '54321'
     body.fields.lowestOnlinePrice = '65432'
+    Object.assign(body.fields, { roomCount: '2', extraBed: 'Included', extraBedRooms: '2' })
     body.fields.customDetails = 'A quiet room, please'
     const response = await send(DB, body)
     assert.equal(response.status, 201)
     const receipt = await response.json()
     const publicResult = await (await access(DB, { action: 'booking-search', identifier: receipt.reference })).json()
     assert.doesNotMatch(JSON.stringify(publicResult), /54321|65432|A quiet room/)
+    assert.doesNotMatch(JSON.stringify(publicResult), /extraBedRooms/)
     const login = await access(DB, { action: 'admin-login', code: '123456789012345678901234567890123456789012345678' })
     const Cookie = login.headers.get('Set-Cookie').split(';')[0]
     const owner = await (await access(DB, undefined, { headers: { Cookie } })).json()
     assert.equal(owner.enquiries[0].fields.desiredBudget, '54321')
     assert.equal(owner.enquiries[0].fields.lowestOnlinePrice, '65432')
+    assert.equal(owner.enquiries[0].fields.extraBedRooms, '2')
     assert.equal(owner.enquiries[0].fields.customDetails, 'A quiet room, please')
     for (const invalid of ['-1', '2.5', '10000000', 'abc']) {
       assert.equal((await send(DB, { ...body, reference: `AV-${crypto.randomUUID().toUpperCase()}`, fields: { ...body.fields, desiredBudget: invalid } })).status, 400)
@@ -2599,5 +2602,21 @@ test('hotel request pricing survives registration, owner editing and approval', 
     assert.equal(repriced.price, 0)
     assert.equal(repriced.mealOptionsAvailable, true)
     assert.equal(repriced.extraBedAvailable, true)
+  } finally { DB.sqlite.close() }
+})
+
+test('hotel enquiries save and validate individual extra-bed requests', async () => {
+  const DB = database()
+  try {
+    const body = payload('hotel')
+    Object.assign(body.fields, { roomCount: '2', extraBed: 'Included', extraBedRooms: '2' })
+    assert.equal((await send(DB, body)).status, 201)
+    const saved = JSON.parse(DB.sqlite.prepare('SELECT fields_json FROM enquiries WHERE reference = ?').get(body.reference).fields_json)
+    assert.equal(saved.extraBedRooms, '2')
+    for (const invalid of ['0', '3', '2,2', '1,101', '1,', '']) {
+      assert.equal((await send(DB, { ...body, reference: payload().reference, fields: { ...body.fields, extraBedRooms: invalid } })).status, 400)
+    }
+    assert.equal((await send(DB, { ...body, reference: payload().reference, fields: { ...body.fields, extraBed: 'Not included' } })).status, 400)
+    assert.equal((await send(DB, { ...body, reference: payload().reference, fields: { ...body.fields, roomCount: undefined } })).status, 400)
   } finally { DB.sqlite.close() }
 })

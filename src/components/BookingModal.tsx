@@ -10,6 +10,7 @@ import { createWhatsAppUrl, enquiryPath, formatEnquiryDetails, prepareRequest, s
 import { indianPhoneNumber } from '../services/phoneNumbers'
 import { hotelSelectionValue, useRegisteredHotels } from '../services/hotelService'
 import HotelRates from './HotelRates'
+import NumberStepper from './NumberStepper'
 import RegularPrice from './RegularPrice'
 import { hotelPackagePriceInclusions, packagePriceForNights } from '../services/pricing'
 import { usePricing, useTourPackages } from '../services/pricingContext'
@@ -52,7 +53,8 @@ export function EnquiryForm({ kind = 'package', selectedItem, onPrepared, additi
   const plannerDates = kind === 'package' && Boolean(additionalFields.arrivalDate && additionalFields.departureDate && additionalFields.placesToVisit)
   const [staySelection, setPreferredStay] = useState(selectedItem ?? '')
   const preferredStay = staySelection || (availableHotels[0] ? hotelSelectionValue(availableHotels[0]) : '')
-  const [hotelMeals, setHotelMeals] = useState({ breakfast: false, dinner: false, extraBed: false })
+  const [hotelMeals, setHotelMeals] = useState({ breakfast: false, dinner: false })
+  const [extraBedRooms, setExtraBedRooms] = useState<number[]>([])
   const [adults, setAdults] = useState('2')
   const [childCount, setChildCount] = useState('0')
   const [rooms, setRooms] = useState<string | undefined>()
@@ -73,7 +75,7 @@ export function EnquiryForm({ kind = 'package', selectedItem, onPrepared, additi
   const people = Number(adults) + Number(childCount)
   const roomQuantity = Number(rooms ?? 1)
   const validRoomQuantity = Number.isInteger(roomQuantity) && roomQuantity >= 1 && roomQuantity <= 100
-  const extraBedSelected = hotelMeals.extraBed
+  const extraBedSelected = extraBedRooms.length > 0
   const millisecondsPerDay = 24 * 60 * 60 * 1000
   const nights = checkInDate && checkOutDate ? (Date.parse(checkOutDate) - Date.parse(checkInDate)) / millisecondsPerDay : 0
   const stayDuration = nights > 0 ? `${nights + 1} days, ${nights} ${nights === 1 ? 'night' : 'nights'}` : ''
@@ -106,6 +108,7 @@ export function EnquiryForm({ kind = 'package', selectedItem, onPrepared, additi
     if (kind === 'package' && !customPackage) fields.priceInclusions = hotelPackagePriceInclusions
     if (kind === 'hotel') {
       fields.roomCount = String(roomQuantity)
+      if (extraBedSelected) fields.extraBedRooms = extraBedRooms.join(',')
       fields.hotelStayEstimate = 'Quote requested, including taxes; subject to availability.'
       fields.mealCoverage = hotelMeals.breakfast || hotelMeals.dinner
         ? `Requested meals and room occupancy are subject to confirmation.${extraBedSelected ? ' Extra beds are requested subject to availability.' : ''}`
@@ -162,17 +165,16 @@ export function EnquiryForm({ kind = 'package', selectedItem, onPrepared, additi
     </div>}
     {kind === 'hotel' && (lockedHotel
       ? <div className="full-field selected-hotel-field"><span>Selected hotel</span><strong>{lockedHotel.name}</strong>{lockedHotel.exactLocation && <span>{hotelLocationLabel(lockedHotel)}</span>}<input type="hidden" name="preferredStay" value={hotelSelectionValue(lockedHotel)} /></div>
-      : <label className="full-field">Preferred stay<select name="preferredStay" value={preferredStay} disabled={!availableHotels.length} required onChange={(event) => { setPreferredStay(event.target.value); setHotelMeals({ breakfast: false, dinner: false, extraBed: false }); setRooms(undefined) }}>{!preferredStay && <option value="">No approved hotels available</option>}{selectedItem && !selectedHotel && <option value={selectedItem}>{selectedItem}</option>}{availableHotels.map((hotel) => <option key={hotel.id} value={hotelSelectionValue(hotel)}>{hotel.name} - {hotelLocationLabel(hotel)} - {hotelCategoryLabel(hotel.category.replace(/ package$/i, ''))}</option>)}</select></label>)}
+      : <label className="full-field">Preferred stay<select name="preferredStay" value={preferredStay} disabled={!availableHotels.length} required onChange={(event) => { setPreferredStay(event.target.value); setHotelMeals({ breakfast: false, dinner: false }); setExtraBedRooms([]); setRooms(undefined) }}>{!preferredStay && <option value="">No approved hotels available</option>}{selectedItem && !selectedHotel && <option value={selectedItem}>{selectedItem}</option>}{availableHotels.map((hotel) => <option key={hotel.id} value={hotelSelectionValue(hotel)}>{hotel.name} - {hotelLocationLabel(hotel)} - {hotelCategoryLabel(hotel.category.replace(/ package$/i, ''))}</option>)}</select></label>)}
     {plannerDates ? <p className="privacy-note">Your dates, guests, places, vehicle and hotel choices are included in this enquiry. Use Back to change your plan.</p> : <fieldset className="guest-fields"><legend>{kind === 'car' ? 'Who will travel?' : 'Who will stay?'}</legend>
       <div className="form-grid">
-        <label>Adults<input name="adults" type="number" min="1" max="100" value={adults} onChange={(event) => setAdults(event.target.value)} required /></label>
-        <label>Children (5 years+)<input name="children" type="number" min="0" max="100" value={childCount} onChange={(event) => setChildCount(event.target.value)} required /></label>
+        {kind === 'hotel' ? <><NumberStepper label="Adults" name="adults" min={1} max={100} value={adults} onChange={setAdults} /><NumberStepper label="Children (5 years+)" name="children" min={0} max={100} value={childCount} onChange={setChildCount} /></> : <><label>Adults<input name="adults" type="number" min="1" max="100" value={adults} onChange={(event) => setAdults(event.target.value)} required /></label><label>Children (5 years+)<input name="children" type="number" min="0" max="100" value={childCount} onChange={(event) => setChildCount(event.target.value)} required /></label></>}
       </div>
       <p className="privacy-note">Children below 5 years are complimentary.</p>
       {(kind === 'package' || kind === 'contact') && <label className="full-field">Travelling as<select name="travelGroup" defaultValue="Couple"><option>Couple</option><option>Family</option><option>Friends</option><option>Solo traveller</option><option>Group</option></select></label>}
     </fieldset>}
     {kind === 'hotel' ? <>
-      <div className="form-grid trip-dates enquiry-date-fields">
+      <div className="form-grid trip-dates enquiry-date-fields hotel-enquiry-dates">
         <HotelDateInput label="Check-in date" name="checkInDate" value={checkInDate} onChange={setCheckInDate} allowUnpriced />
         <HotelDateInput label="Check-out date" name="checkOutDate" value={checkOutDate} min={earliestCheckout} onChange={setCheckOutDate} checkout />
       </div>
@@ -180,9 +182,8 @@ export function EnquiryForm({ kind = 'package', selectedItem, onPrepared, additi
       {registered.loading && <p role="status">Loading registered hotels...</p>}
       {registered.error && <p className="enquiry-error" role="alert">{registered.error} <button type="button" className="text-link" onClick={registered.reload}>Retry loading hotels</button></p>}
       {!selectedHotel && !registered.loading && !registered.error && <p className="enquiry-error" role="alert">This selected hotel is no longer available. Choose another hotel.</p>}
-      {selectedHotel && <HotelRates key={selectedHotel.id} hotel={selectedHotel} unassignedRoom people={people} rooms={rooms} onRoomsChange={setRooms} onChange={(breakfast, dinner, _price, _roomType, extraBed) => setHotelMeals({ breakfast, dinner, extraBed: Boolean(extraBed) })} />}
+      {selectedHotel && <HotelRates key={selectedHotel.id} hotel={selectedHotel} unassignedRoom people={people} rooms={rooms} onRoomsChange={(value) => { setRooms(value); if (/^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 100) setExtraBedRooms((current) => current.filter((room) => room <= Number(value))) }} extraBedRooms={extraBedRooms} onExtraBedRoomsChange={setExtraBedRooms} onChange={(breakfast, dinner) => setHotelMeals({ breakfast, dinner })} />}
       <label className="full-field">Lowest total price found online for this stay (₹, optional)<input name="lowestOnlinePrice" type="number" min="1" max="9999999" step="1" inputMode="numeric" placeholder="Lowest online price" /><small>Use the same dates and rooms, including taxes and fees if shown.</small></label>
-      <label className="full-field">Anything else you'd like? (optional)<textarea name="customDetails" rows={3} maxLength={2000} placeholder="Tell us about your preferences" /></label>
       <p className="privacy-note">We'll discuss the room type, rate and availability with you on WhatsApp; your enquiry is not a confirmed booking.</p>
     </> : !plannerDates && <label className="full-field">{kind === 'car' ? 'Preferred vehicle' : 'Car rental'}<select name="carRental" value={preferredCar} onChange={(event) => setPreferredCar(event.target.value)}>
       {rentalCars.map((car) => <option key={car.id} value={car.name}>{car.name} - {car.seats} seats</option>)}

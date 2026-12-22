@@ -14,6 +14,7 @@ import type { BuilderDay, ItineraryDraft, ItineraryRoomType } from '../services/
 import { HotelError, hotelErrorText, loadPublicHotels, requestHotel, toCatalogHotel } from '../services/hotelService'
 import type { Hotel } from '../types'
 import ItineraryTemplates from '../components/ItineraryTemplates'
+import AdminSectionNav from '../components/AdminSectionNav'
 import { canSharePdf, pdfFile, sharePdf } from '../services/pdfSharing'
 import { guestFieldsSchema } from '../services/guestSchema'
 import { createGuest } from '../services/guestService'
@@ -191,7 +192,7 @@ export default function ItineraryBuilderPage() {
 
   return <section className="page-width itinerary-builder itinerary-workspace">
     <p className="eyebrow">AVELOF owner access</p><h1>Itinerary builder</h1>
-    <nav className="admin-section-nav" aria-label="Owner sections"><Link to="/admin/panel">Enquiries</Link><Link to="/admin/panel/reviews">Reviews</Link><Link to="/admin/panel/hotels">Hotels</Link><Link to="/admin/panel/drivers">Drivers</Link><Link to="/admin/panel/businesses">Businesses</Link><span aria-current="page">Itineraries</span><Link to="/admin/panel/guests">Guests</Link><Link to="/admin/panel/payments">Payments</Link></nav>
+    <AdminSectionNav current="Itineraries" />
     {error && <p className="enquiry-error" role="alert">{error}</p>}
     {authorized === null && !error && <p role="status">Checking owner access...</p>}
     {authorized === false && <p>Sign in through <Link to="/admin/panel">Owner sign-in</Link>, then return to the itinerary builder. Itineraries are created only in your browser.</p>}

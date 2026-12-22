@@ -6,6 +6,7 @@ import { guestFieldsSchema } from '../services/guestSchema'
 import type { GuestFields, GuestRecord } from '../services/guestSchema'
 import { createGuest, deleteGuest, listGuests, resetGuests, updateGuest } from '../services/guestService'
 import { HotelError } from '../services/hotelService'
+import AdminSectionNav from '../components/AdminSectionNav'
 import './guestManagement.css'
 
 type Editor = { record: GuestRecord | null; id: string; name: string; phone: string; startDate: string; days: string; people: string; pricePerPerson: string; comment: string }
@@ -96,7 +97,7 @@ export default function GuestManagementPage() {
 
   return <section className="enquiry-access-page page-width guest-management">
     <p className="eyebrow">AVELOF owner access</p><h1>Guest management</h1>
-    <nav className="admin-section-nav" aria-label="Owner sections"><Link to="/admin/panel">Enquiries</Link><Link to="/admin/panel/reviews">Reviews</Link><Link to="/admin/panel/hotels">Hotels</Link><Link to="/admin/panel/drivers">Drivers</Link><Link to="/admin/panel/businesses">Businesses</Link><Link to="/admin/panel/itineraries">Itineraries</Link><span aria-current="page">Guests</span><Link to="/admin/panel/payments">Payments</Link></nav>
+    <AdminSectionNav current="Guests" />
     {signedOut === null ? error ? <p className="enquiry-error" role="alert">{error} <button type="button" onClick={() => reload()}>Retry</button></p> : <p role="status">Checking owner access...</p> : signedOut ? <p>Sign in through <Link to="/admin/panel">Owner sign-in</Link> to manage guests.</p> : <>
       <div className="guest-toolbar">
         <form className="admin-enquiry-search" onSubmit={event => { event.preventDefault(); reload(1, search.trim()) }}><label><span className="sr-only">Search guest name or phone</span><input value={search} onChange={event => setSearch(event.target.value)} maxLength={60} placeholder="Search name or phone" /></label><button className="icon-button" type="submit" title="Search guests" aria-label="Search guests" disabled={loading}><Search size={19} /></button></form>

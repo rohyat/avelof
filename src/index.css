@@ -629,6 +629,11 @@ body.enquiry-open { overflow: hidden; }
 .hotel-meal-options label { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; min-height: 32px; font-size: 12px; cursor: pointer; }
 .hotel-meal-options input { width: 16px; height: 16px; min-height: 0; padding: 0; accent-color: var(--forest); }
 .hotel-meal-options label span { color: var(--muted); font-size: 11px; }
+.hotel-meal-options-compact { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px; }
+.hotel-meal-options-compact legend { margin-bottom: 0; }
+.hotel-room-extra-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; max-height: 240px; overflow-y: auto; }
+.hotel-meal-options .hotel-room-extra { display: grid; align-content: start; gap: 3px; min-height: 0; padding: 8px; border: 1px solid var(--line); border-radius: 4px; }
+.hotel-room-extra > span:last-child { display: inline-flex; align-items: center; gap: 6px; }
 .hotel-meal-coverage { font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
 .hotel-meal-coverage { margin: 0; color: var(--forest); }
 
@@ -1252,7 +1257,6 @@ body.enquiry-open { overflow: hidden; }
 @media (max-width: 640px) {
   .hotel-form-fields { grid-template-columns: minmax(0, 1fr); }
   .hotel-amenities { grid-template-columns: minmax(0, 1fr); }
-  .admin-section-nav { flex-wrap: wrap; }
 }
 .review-source-label { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; border: 1px solid #c8ded1; border-radius: 3px; color: #22563c; background: #eef6f0; font-size: 9px; font-weight: 700; white-space: nowrap; }
 .review-stars { display: flex; gap: 4px; margin-bottom: 13px; color: #a87537; }
@@ -1311,8 +1315,8 @@ body.enquiry-open { overflow: hidden; }
 .review-submission-form .enquiry-honeypot { display: block; }
 .review-submission-form input:not([type="radio"]):not([type="checkbox"]), .review-submission-form select, .review-submission-form textarea { font-size: 16px; }
 .review-submission-form > .enquiry-error { margin: 0; }
-.admin-section-nav { display: flex; gap: 24px; margin-bottom: 20px; border-bottom: 1px solid var(--line); }
-.admin-section-nav > a, .admin-section-nav > span { padding: 12px 0; font-size: 14px; color: var(--muted); }
+.admin-section-nav { display: flex; flex-wrap: nowrap; gap: 24px; margin-bottom: 20px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.admin-section-nav > a, .admin-section-nav > span { flex: 0 0 auto; padding: 12px 0; font-size: 14px; color: var(--muted); white-space: nowrap; }
 .admin-section-nav [aria-current="page"] { border-bottom: 2px solid var(--forest); color: var(--forest); font-weight: 600; }
 .admin-push-notifications { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .admin-push-copy { min-width: 0; display: flex; align-items: flex-start; gap: 10px; color: var(--forest); }
@@ -1736,6 +1740,7 @@ dialog.registration-success, dialog.registration-progress { position: fixed; ins
 .planner-local { display: inline-flex; align-items: center; gap: 6px; color: #43615e; font-size: 11px; white-space: nowrap; }
 .trip-dates { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(105px, .7fr); gap: 13px; padding: 20px 0 19px; border-bottom: 1px solid #dce5e5; }
 .enquiry-date-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0; border: 0; }
+.booking-modal .enquiry-form > .hotel-enquiry-dates { grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); }
 .enquiry-form > .enquiry-date-fields { margin-top: 18px; }
 .enquiry-form .arrival-window-checkbox { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
 .enquiry-form .arrival-window-checkbox input { width: 18px; height: 18px; min-height: 0; padding: 0; flex-shrink: 0; accent-color: var(--forest); }

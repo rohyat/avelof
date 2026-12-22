@@ -7,6 +7,7 @@ import { deleteAdminEnquiry, EnquiryAccessError, loadAdminEnquiries, lookupBooki
 import { indianPhoneNumber } from '../services/phoneNumbers'
 import { requestedBooking } from '../services/bookingDetails'
 import OwnerPushNotifications from '../components/OwnerPushNotifications'
+import AdminSectionNav from '../components/AdminSectionNav'
 import AdminPricing from '../components/AdminPricing'
 import type { BookingStatus, BookingSummary, EnquirySummary } from '../types'
 
@@ -41,7 +42,7 @@ function EnquiryDetails({ enquiry }: { enquiry: EnquirySummary }) {
   const phone = indianPhoneNumber(enquiry.fields.phoneNumber ?? '')
   const quoteValid = /^[1-9]\d{0,6}$/.test(quote)
   const quoteMessage = `Hello, regarding hotel enquiry ${enquiry.reference}, our proposed total is ₹${Number(quote).toLocaleString('en-IN')}, including taxes. Please contact us to discuss availability and details. This is not a booking confirmation.`
-  const fieldLabels: Record<string, string> = { desiredBudget: 'Desired total budget (₹)', lowestOnlinePrice: 'Lowest online total (₹)' }
+  const fieldLabels: Record<string, string> = { desiredBudget: 'Desired total budget (₹)', lowestOnlinePrice: 'Lowest online total (₹)', extraBedRooms: 'Extra beds requested for' }
   return <div className="enquiry-summary">
     <div className="enquiry-summary-meta"><strong>{enquiry.reference}</strong><span className={`enquiry-status status-${enquiry.status}`}>{statusLabels[enquiry.status]}</span></div>
     <p className="privacy-note">{typeLabels[enquiry.kind]} request submitted {receivedDate(enquiry.createdAt)}. {enquiry.status === 'received' ? 'This is not a confirmed booking.' : 'Booking status managed by AVELOF.'}</p>
@@ -49,7 +50,7 @@ function EnquiryDetails({ enquiry }: { enquiry: EnquirySummary }) {
       <h3>{requested.type}</h3>
       <dl><div><dt>{enquiry.kind === 'hotel' ? 'Hotel' : enquiry.kind === 'car' ? 'Cab' : 'Package'}</dt><dd>{requested.name}</dd></div><div><dt>{requested.startLabel}</dt><dd>{requestedDate(requested.startDate)}</dd></div><div><dt>{requested.endLabel}</dt><dd>{requestedDate(requested.endDate)}</dd></div></dl>
     </section>
-    <dl className="enquiry-detail-list">{Object.entries(enquiry.fields).filter(([, value]) => value.trim()).map(([label, value]) => <div key={label} className={value.includes('\n') || value.length > 150 ? 'enquiry-detail-wide' : ''}><dt>{fieldLabels[label] ?? label.replaceAll(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase())}</dt><dd>{value}</dd></div>)}</dl>
+    <dl className="enquiry-detail-list">{Object.entries(enquiry.fields).filter(([, value]) => value.trim()).map(([label, value]) => <div key={label} className={value.includes('\n') || value.length > 150 ? 'enquiry-detail-wide' : ''}><dt>{fieldLabels[label] ?? label.replaceAll(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase())}</dt><dd>{label === 'extraBedRooms' ? value.split(',').map((room) => `Room ${room}`).join(', ') : value}</dd></div>)}</dl>
     {enquiry.kind === 'hotel' && phone && <section className="admin-trip-overview"><h3>Send a hotel quote</h3><label>Total quote including taxes (₹)<input type="number" min="1" max="9999999" step="1" value={quote} onChange={(event) => setQuote(event.target.value)} /></label><p className="privacy-note">WhatsApp opens with a draft. Review and send it yourself; the quote is not saved here.</p>{quoteValid && <a className="button button-outline" href={`https://wa.me/91${phone}?text=${encodeURIComponent(quoteMessage)}`} target="_blank" rel="noreferrer">Open WhatsApp with quote</a>}</section>}
   </div>
 }
@@ -279,7 +280,7 @@ export function AdminEnquiriesPage() {
       </>}
       <button className="button button-dark" disabled={busy} type="submit"><LockKeyhole size={17} /> {busy ? 'Signing in...' : requiresAuthenticator ? 'Verify and sign in' : 'Sign in'}</button>
     </form> : <>
-      <nav className="admin-section-nav" aria-label="Owner sections"><span aria-current="page">Enquiries</span><Link to="/admin/panel/reviews">Reviews</Link><Link to="/admin/panel/hotels">Hotels</Link><Link to="/admin/panel/drivers">Drivers</Link><Link to="/admin/panel/businesses">Businesses</Link><Link to="/admin/panel/itineraries">Itineraries</Link><Link to="/admin/panel/guests">Guests</Link><Link to="/admin/panel/payments">Payments</Link></nav>
+      <AdminSectionNav current="Enquiries" />
       <OwnerPushNotifications />
       <AdminPricing />
       <div className="admin-enquiry-toolbar">
