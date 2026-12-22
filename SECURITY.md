@@ -1,8 +1,9 @@
 # Security and privacy
 
 This is a public website with a Cloudflare Pages enquiry API and private D1 storage.
-Hotel names, prices, business contacts,
-and other catalog content are public and cannot be concealed in a browser bundle.
+Hotel names and other public catalog content cannot be concealed in a browser bundle.
+Hotel partner rates are omitted from public listing responses; authorized admin and
+partner workflows still access their respective stored rates.
 Never put passwords, API secrets, private booking records, or confidential guest
 information in the source code or Vite environment variables.
 
@@ -127,6 +128,10 @@ WhatsApp is optional and opens only when the guest clicks **Need help?**. Help
 links contain a generic message, plus the reference after a successful save, not
 the full enquiry. WhatsApp and browser history may retain that reference and
 normal network metadata. No WhatsApp message is sent automatically.
+For hotel enquiries, an admin can compose a quote in a WhatsApp draft. The link
+contains the guest's phone number, enquiry reference and proposed amount; WhatsApp
+receives these when opened. The owner must review and send it manually. The quote
+is not saved in D1, and opening WhatsApp does not prove delivery or confirmation.
 
 Trip dates and hotel choices are temporarily stored in sessionStorage to restore
 the planner. Restores reject snapshots larger than 32 KiB, more than 31 day plans,
@@ -151,9 +156,9 @@ are normalised to a unique Indian national number; phone/contact names stay
 private. Status lookup uses a memorable code formed from the first four
 alphanumeric hotel-name characters and last four registered-phone digits. This
 is a convenience lookup rather than strong authentication, so its same-origin,
-POST-only, rate-limited response contains only publication status and public
-listing fields. It never returns full phone/contact data, owner notes, photos,
-or internal moderation fields.
+POST-only, rate-limited response should not be treated as strong confidentiality.
+It returns registration details including the partner's phone, contact name and
+reviewed rates, but not owner notes, photos or the originally submitted price.
 
 Photos live as private BLOBs in the server-side D1 database. A same-origin image
 function checks approval or the signed admin session before reading each photo,

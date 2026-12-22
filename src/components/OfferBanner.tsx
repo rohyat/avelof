@@ -8,7 +8,7 @@ import { hotelCategoryLabel } from '../data/hotelRegistration'
 import DiscountLabel from './DiscountLabel'
 import { usePricing, useTourPackages } from '../services/pricingContext'
 import { PricingNotice } from './PricingProvider'
-import { hotelNightlyPrice, selectedHotelRoom, useRegisteredHotels } from '../services/hotelService'
+import { useRegisteredHotels } from '../services/hotelService'
 import { selectFeaturedHotels } from '../services/featuredHotels'
 import { business } from '../config'
 import { createWhatsAppUrl } from '../services/bookingService'
@@ -38,11 +38,7 @@ export default function OfferBanner() {
   const tourPackages = useTourPackages()
   const pricing = usePricing()
   const registered = useRegisteredHotels(true)
-  const hotels = selectFeaturedHotels(registered.hotels.map((hotel) => ({
-    ...hotel,
-    price: hotel.price > 0 ? hotelNightlyPrice(hotel, false, false) : 0,
-    originalPrice: hotel.price > 0 ? selectedHotelRoom(hotel)?.originalPrice ?? hotel.originalPrice : undefined,
-  })))
+  const hotels = selectFeaturedHotels(registered.hotels)
   const offers: BannerOffer[] = [
   ...tourPackages.filter((item) => !item.underDevelopment).map((item) => ({
     id: item.id,
@@ -59,8 +55,8 @@ export default function OfferBanner() {
   ...hotels.map((hotel) => ({
     id: `hotels-${hotel.id}`, title: `Hotels · ${hotel.location}`,
     description: `${hotel.name} · ${hotelCategoryLabel(hotel.category)}`,
-    image: hotel.image, price: hotel.price > 0 ? hotel.price : undefined, originalPrice: hotel.price > 0 ? hotel.originalPrice : undefined, discountPercent: hotel.price > 0 ? hotel.discountPercent : undefined,
-    priceLabel: hotel.price > 0 ? `from / room / night · ${hotel.breakfastPrice === undefined ? hotel.mealPlan ?? 'Room only' : 'Room only'}` : 'Price on request',
+    image: hotel.image,
+    priceLabel: 'Request our best price',
     referenceLabel: 'Original price', href: `/hotels/${hotel.id}`,
   })),
   ...(!hotels.length ? [{

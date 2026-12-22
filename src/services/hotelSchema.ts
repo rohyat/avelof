@@ -65,7 +65,7 @@ const hotelListingFields = {
   photos: z.array(z.string().regex(/^\/api\/hotel-images\/[a-f0-9-]{36}\/[0-4]$/)).min(1).max(hotelPhotoCount),
   averageRating: z.number().min(1).max(5).nullable().default(null), reviewCount: z.number().int().min(0).default(0),
 }
-const publicHotelObject = hotelDetailsObject.omit({ totalRooms: true }).extend({ ...hotelListingFields, price: customerPriceSchema, originalPrice: customerPriceSchema.optional(), discountPercent: z.number().min(0).max(100).optional(), roomRates: customerRoomRatesSchema.optional(), totalRooms: z.number().int().min(0).max(10000).optional() })
+const publicHotelObject = hotelDetailsObject.omit({ totalRooms: true }).extend({ ...hotelListingFields, price: customerPriceSchema, originalPrice: customerPriceSchema.optional(), discountPercent: z.number().min(0).max(100).optional(), roomRates: customerRoomRatesSchema.optional(), totalRooms: z.number().int().min(0).max(10000).optional(), defaultRoomType: z.enum(hotelRoomTypes).optional(), mealOptionsAvailable: z.boolean().optional(), extraBedAvailable: z.boolean().optional() })
 export const publicHotelSchema = publicHotelObject.refine(coordinatesPaired, coordinatePairError)
 const privateHotelObject = hotelDetailsObject.extend(hotelListingFields)
 export const adminHotelSchema = privateHotelObject.extend({

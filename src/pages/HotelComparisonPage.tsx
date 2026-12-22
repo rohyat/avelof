@@ -4,15 +4,12 @@ import { BedDouble, ChevronDown } from 'lucide-react'
 import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router-dom'
 import BackButton from '../components/BackButton'
 import HotelFeature from '../components/HotelFeature'
-import { hotelCategoryLabel, hotelLocationLabel, hotelRoomRateBasis, hotelRoomTypeName, propertyTypeOf, roomDetailsOnRequest } from '../data/hotelRegistration'
+import { hotelCategoryLabel, hotelLocationLabel, hotelRoomTypeName, propertyTypeOf } from '../data/hotelRegistration'
 import { regionBasePath, regionFromPath } from '../data/regions'
 import type { Region } from '../data/regions'
-import { hotelExtraBedPrice, hotelNightlyPrice, hotelRoomPriceOnRequest, hotelSelectionValue, selectedHotelRoom, useRegisteredHotels } from '../services/hotelService'
-import { hotelPackagePriceInclusions } from '../services/pricing'
+import { hotelSelectionValue, useRegisteredHotels } from '../services/hotelService'
 import type { SiteContext } from '../components/SiteLayout'
 import type { Hotel } from '../types'
-
-const money = (price: number) => `₹${price.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
 
 function ComparisonPhotos({ hotel }: { hotel: Hotel }) {
   const [selected, setSelected] = useState(0)
@@ -69,13 +66,13 @@ export function HotelComparison({ region, initialLeft = '', initialRight = '', o
   const rows: { label: string; render: (hotel: Hotel) => ReactNode }[] = [
     { label: 'Photos', render: (hotel) => <ComparisonPhotos key={hotel.id} hotel={hotel} /> },
     { label: 'Location & category', render: (hotel) => <><p>{hotelLocationLabel(hotel)}</p><p>{propertyTypeOf(hotel)} · {hotelCategoryLabel(hotel.category)}</p></> },
-    { label: 'Starting room rate', render: (hotel) => <><strong className="comparison-price">{hotelRoomPriceOnRequest(hotel) ? 'Price on request' : money(hotelNightlyPrice(hotel, false, false))}</strong><p>{hotelRoomRateBasis(selectedHotelRoom(hotel)?.roomType)}</p><small>{hotel.breakfastPrice === undefined ? hotel.mealPlan : 'Room only · Meals optional'}</small><small>{hotelPackagePriceInclusions}</small></> },
-    { label: 'Room types & rates', render: (hotel) => hotel.roomRates?.length ? <ul>{hotel.roomRates.map((room) => <li key={room.roomType}><strong>{room.roomType === roomDetailsOnRequest ? 'Room details on request' : `${room.roomType}: ${room.price > 0 ? money(room.price) : 'Price on request'}`}</strong><br />{hotelRoomRateBasis(room.roomType)}</li>)}</ul> : <ul>{hotel.roomTypes.map(hotelRoomTypeName).map((room) => <li key={room}>{room}</li>)}</ul> },
+    { label: 'Hotel quote', render: () => <><strong className="comparison-price">Tell us your price. Let's bargain.</strong><p>Request our best available rate, including taxes.</p></> },
+    { label: 'Room types', render: (hotel) => <ul>{(hotel.roomRates?.map((room) => room.roomType) ?? hotel.roomTypes.map(hotelRoomTypeName)).map((room) => <li key={room}>{room}</li>)}</ul> },
     { label: 'Meals', render: (hotel) => {
-      if (hotel.breakfastPrice === undefined) return <p>{hotel.mealPlan ?? 'Ask about meal options'}</p>
-      return <><p>Breakfast: {money(hotel.breakfastPrice)}</p><p>Dinner: {hotel.dinnerPrice === undefined ? 'Ask about dinner' : money(hotel.dinnerPrice)}</p><small>For 2 people per room/night. Family rooms cover 4 people at twice these meal charges.</small></>
+      if (!hotel.mealOptionsAvailable) return <p>{hotel.mealPlan === 'Room only' ? 'Ask about meal options' : hotel.mealPlan}</p>
+      return <p>Breakfast and dinner available on request. Charges are included in your quote.</p>
     } },
-    { label: 'Extra bed', render: (hotel) => hotelExtraBedPrice(hotel) > 0 ? <><p>{money(hotelExtraBedPrice(hotel))} per room/night without meals.</p><small>Selected breakfast or dinner adds meals for one extra guest. Subject to availability.</small></> : <p>Not offered</p> },
+    { label: 'Extra bed', render: (hotel) => <p>{hotel.extraBedAvailable ? 'Available on request, subject to confirmation.' : 'Ask about availability.'}</p> },
     { label: 'Amenities', render: (hotel) => hotel.facilities.length ? <ul>{hotel.facilities.map((facility) => <li key={facility}><HotelFeature label={facility} /></li>)}</ul> : <p>Not listed</p> },
     { label: 'Highlights', render: (hotel) => hotel.highlights.length ? <ul>{hotel.highlights.map((highlight) => <li key={highlight}><HotelFeature label={highlight} /></li>)}</ul> : <p>Not listed</p> },
     { label: 'Check-in & check-out', render: (hotel) => <><p>Check-in: {hotel.checkIn}</p><p>Check-out: {hotel.checkOut}</p></> },

@@ -146,7 +146,7 @@ export default function SiteLayout({ maintenanceMode }: { maintenanceMode?: bool
     const regionalDirectory = regionFromPath(location.pathname) !== 'Kashmir' && (section === 'hotels' || section === 'drivers')
     const hotelComparison = /\/hotels\/compare$/.test(location.pathname)
     const details = hotelComparison
-      ? { title: `Compare ${regionFromPath(location.pathname)} Hotels & Houseboats | AVELOF`, description: 'Compare approved hotel and houseboat photos, room rates, meals and facilities side by side.' }
+      ? { title: `Compare ${regionFromPath(location.pathname)} Hotels & Houseboats | AVELOF`, description: 'Compare approved hotel and houseboat photos, rooms, meals and facilities side by side.' }
       : journey
       ? { title: `${journey.name} | AVELOF Ladakh`, description: journey.description }
       : ladakhDetails

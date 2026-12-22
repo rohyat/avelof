@@ -8,14 +8,13 @@ import SubmissionProgress from './SubmissionFeedback'
 import { rentalCars, tourPackages } from '../data/catalog'
 import { createWhatsAppUrl, enquiryPath, formatEnquiryDetails, prepareRequest, saveEnquiry } from '../services/bookingService'
 import { indianPhoneNumber } from '../services/phoneNumbers'
-import { hotelExtraBedPrice, hotelExtraBedTotal, hotelNightlyPrice, hotelRoomPriceOnRequest, hotelSelectionValue, includedHotelMeals, selectedHotelRoom, useRegisteredHotels } from '../services/hotelService'
+import { hotelSelectionValue, includedHotelMeals, selectedHotelRoom, useRegisteredHotels } from '../services/hotelService'
 import HotelRates from './HotelRates'
 import RegularPrice from './RegularPrice'
 import { hotelPackagePriceInclusions, packagePriceForNights } from '../services/pricing'
-import { hotelRateRange, hotelStayPrice } from '../services/hotelPricing'
 import { usePricing, useTourPackages } from '../services/pricingContext'
 import { PricingNotice } from './PricingProvider'
-import { hotelCategoryLabel, hotelLocationLabel, hotelRoomOccupancy, hotelRoomRateBasis, minimumHotelRooms } from '../data/hotelRegistration'
+import { hotelCategoryLabel, hotelLocationLabel, hotelRoomOccupancy, minimumHotelRooms } from '../data/hotelRegistration'
 import type { BookingKind, BookingPayload, PreparedRequest } from '../types'
 import { regionBasePath, regionHomePath } from '../data/regions'
 import type { Region } from '../data/regions'
@@ -76,25 +75,14 @@ export function EnquiryForm({ kind = 'package', selectedItem, onPrepared, additi
   const people = Number(adults) + Number(childCount)
   const roomQuantity = Number(rooms ?? minimumHotelRooms(people, room?.roomType))
   const validRoomQuantity = Number.isInteger(roomQuantity) && roomQuantity >= minimumHotelRooms(people, room?.roomType) && roomQuantity <= 100
-  const extraBedRate = selectedHotel ? hotelExtraBedTotal(selectedHotel, hotelMeals.breakfast, hotelMeals.dinner) : 0
-  const extraBedSelected = hotelMeals.extraBed && extraBedRate > 0
-  const selectedRoomRate = selectedHotel ? room?.price ?? selectedHotel.roomOnlyPrice ?? selectedHotel.price : undefined
-  const hotelPriceOnRequest = Boolean(selectedHotel && hotelRoomPriceOnRequest(selectedHotel, room?.roomType))
-  const baseNightlyRate = selectedHotel ? hotelNightlyPrice(selectedHotel, hotelMeals.breakfast, hotelMeals.dinner, room?.roomType, undefined, extraBedSelected) : 0
-  const selectedNightlyRate = selectedHotel ? hotelNightlyPrice(selectedHotel, hotelMeals.breakfast, hotelMeals.dinner, room?.roomType, checkInDate || undefined, extraBedSelected) : 0
-  const includedMeals = selectedHotel?.registeredHotelId && selectedHotel.breakfastPrice === undefined ? includedHotelMeals(selectedHotel) : hotelMeals
+  const extraBedSelected = hotelMeals.extraBed
+  const includedMeals = selectedHotel?.registeredHotelId && !selectedHotel.mealOptionsAvailable && selectedHotel.breakfastPrice === undefined ? includedHotelMeals(selectedHotel) : hotelMeals
   const millisecondsPerDay = 24 * 60 * 60 * 1000
   const nights = checkInDate && checkOutDate ? (Date.parse(checkOutDate) - Date.parse(checkInDate)) / millisecondsPerDay : 0
   const stayDuration = nights > 0 ? `${nights + 1} days, ${nights} ${nights === 1 ? 'night' : 'nights'}` : ''
   const rentalDays = checkInDate && checkOutDate && nights >= 0 ? nights + 1 : 0
   const earliestCheckout = checkInDate ? new Date(Date.parse(checkInDate) + millisecondsPerDay).toISOString().slice(0, 10) : undefined
   const selectedPackagePrice = selectedPackage && nights > 0 && !customPackage ? packagePriceForNights(selectedPackage.price, packageNights, nights, checkInDate) : undefined
-  const stayPrice = !hotelPriceOnRequest && selectedRoomRate !== undefined && nights > 0 && validRoomQuantity ? hotelStayPrice(selectedRoomRate, Math.round((baseNightlyRate - selectedRoomRate) * 100) / 100, checkInDate, checkOutDate, roomQuantity) : undefined
-  const nightlyRange = hotelPriceOnRequest ? 'Price on request' : hotelRateRange(stayPrice?.minNightly ?? selectedNightlyRate, stayPrice?.maxNightly ?? selectedNightlyRate)
-  const stayBreakdown = stayPrice?.groups.map((group) => `${group.nights} ${group.nights === 1 ? 'night' : 'nights'} × ₹${group.roomRate.toLocaleString('en-IN')} room-only per room`).join('; ')
-  const mealRate = selectedRoomRate === undefined ? 0 : Math.round((baseNightlyRate - selectedRoomRate) * 100) / 100
-  const mealOnlyRate = Math.round((mealRate - (extraBedSelected ? extraBedRate : 0)) * 100) / 100
-  const priceBreakdown = stayPrice ? `${stayBreakdown}; room meals ₹${mealOnlyRate.toLocaleString('en-IN')} per room/night${extraBedSelected && selectedHotel ? `; extra bed ₹${extraBedRate.toLocaleString('en-IN')} per room/night (bed only ₹${hotelExtraBedPrice(selectedHotel).toLocaleString('en-IN')}; ${hotelMeals.breakfast || hotelMeals.dinner ? 'selected meals for 1 extra person included' : 'without meals'})` : ''}; ${roomQuantity} rooms. Check-out not charged.` : ''
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -118,22 +106,18 @@ export function EnquiryForm({ kind = 'package', selectedItem, onPrepared, additi
       if (!selectedPackage || selectedPackagePrice === undefined) { setSubmitError('Choose an available package and valid travel dates.'); return }
       fields.packageRate = `₹${selectedPackagePrice.toLocaleString('en-IN')} per person for ${nights} ${nights === 1 ? 'night' : 'nights'}; based on ₹${selectedPackage.price.toLocaleString('en-IN')} for ${packageNights} nights`
     }
-    if (kind === 'hotel' || kind === 'package' && !customPackage) fields.priceInclusions = hotelPackagePriceInclusions
+    if (kind === 'package' && !customPackage) fields.priceInclusions = hotelPackagePriceInclusions
     if (kind === 'hotel') {
       fields.roomCount = String(roomQuantity)
-      if (!stayPrice && !hotelPriceOnRequest) { setSubmitError('Choose valid hotel dates and room quantities to calculate your stay.'); return }
-      const roomLabel = `${roomQuantity} ${roomQuantity === 1 ? 'room' : 'rooms'}`
-      fields.hotelNightlyTotal = stayPrice ? `${hotelRateRange(Math.round(stayPrice.minNightly * roomQuantity * 100) / 100, Math.round(stayPrice.maxNightly * roomQuantity * 100) / 100)} for ${roomLabel} per night` : `Price on request for ${roomLabel} per night`
-      fields.hotelStayEstimate = stayPrice ? `₹${stayPrice.total.toLocaleString('en-IN')} for ${roomLabel} over ${nights} nights; subject to availability and final confirmation` : `Price on request for ${roomLabel} over ${nights} nights; AVELOF will confirm the room rate and availability`
-      fields.hotelPriceBreakdown = stayPrice ? priceBreakdown : 'Room rate, room capacity and any meal and extra-bed charges are to be confirmed with the hotel.'
-      fields.mealCoverage = selectedHotel?.pricesOnRequest ? 'Meal and extra-bed availability and prices are to be confirmed with the hotel.' : includedMeals.breakfast || includedMeals.dinner
+      fields.hotelStayEstimate = 'Quote requested, including taxes; subject to availability.'
+      fields.mealCoverage = includedMeals.breakfast || includedMeals.dinner
         ? room?.roomType === 'Room details on request'
           ? 'Selected meals and room occupancy to be confirmed with the hotel.'
-          : `Selected meals cover ${hotelRoomOccupancy(room?.roomType)} people per room per day; ${roomQuantity} rooms cover ${hotelRoomOccupancy(room?.roomType) * roomQuantity} people.${extraBedSelected && (hotelMeals.breakfast || hotelMeals.dinner) ? ` Extra beds include selected meals for 1 additional person per room (${roomQuantity} additional people).` : ''}`
+          : `Requested meals are subject to confirmation for ${hotelRoomOccupancy(room?.roomType)} people per room per day; ${roomQuantity} rooms cover ${hotelRoomOccupancy(room?.roomType) * roomQuantity} people.${extraBedSelected ? ' Extra beds are requested subject to availability.' : ''}`
         : 'No meals selected.'
     }
     if (kind === 'hotel' && room) fields.roomType = room.roomType
-    const payload: BookingPayload = { kind, fields: { ...additionalFields, ...fields, region, ...(plannerDates ? { customDetails: formatEnquiryDetails(additionalFields) } : {}), ...(kind === 'package' ? { arrivalDate: checkInDate, departureDate: checkOutDate, tripDays: String(nights + 1), tripNights: String(nights) } : {}), ...(kind === 'car' ? { rentalDays: String(rentalDays) } : {}), ...(kind === 'hotel' ? { stayDuration, ...(!selectedHotel?.pricesOnRequest ? { breakfast: includedMeals.breakfast ? 'Included' : 'Not included', dinner: includedMeals.dinner ? 'Included' : 'Not included', ...(extraBedRate > 0 ? { extraBed: extraBedSelected ? 'Included' : 'Not included' } : {}) } : {}), nightlyRate: selectedHotel?.pricesOnRequest ? `${nightlyRange} ${hotelRoomRateBasis(room?.roomType)}; meals and extra beds to be confirmed` : `${nightlyRange} ${hotelRoomRateBasis(room?.roomType)}; breakfast ${includedMeals.breakfast ? 'included' : 'excluded'}, dinner ${includedMeals.dinner ? 'included' : 'excluded'}${extraBedSelected ? ', extra bed in each room' : ''}` } : {}) } }
+    const payload: BookingPayload = { kind, fields: { ...additionalFields, ...fields, region, ...(plannerDates ? { customDetails: formatEnquiryDetails(additionalFields) } : {}), ...(kind === 'package' ? { arrivalDate: checkInDate, departureDate: checkOutDate, tripDays: String(nights + 1), tripNights: String(nights) } : {}), ...(kind === 'car' ? { rentalDays: String(rentalDays) } : {}), ...(kind === 'hotel' ? { stayDuration, breakfast: includedMeals.breakfast ? 'Included' : 'Not included', dinner: includedMeals.dinner ? 'Included' : 'Not included', ...(selectedHotel?.extraBedAvailable ? { extraBed: extraBedSelected ? 'Included' : 'Not included' } : {}), nightlyRate: 'Price on request; availability and selected options to be confirmed.' } : {}) } }
     const fingerprint = JSON.stringify(payload)
     if (pendingRequest.current?.fingerprint !== fingerprint) pendingRequest.current = { fingerprint, request: prepareRequest(payload) }
     const request = pendingRequest.current.request
@@ -195,23 +179,25 @@ export function EnquiryForm({ kind = 'package', selectedItem, onPrepared, additi
     </fieldset>}
     {kind === 'hotel' ? <>
       <div className="form-grid trip-dates enquiry-date-fields">
-        <HotelDateInput label="Check-in date" name="checkInDate" value={checkInDate} onChange={setCheckInDate} roomRate={hotelPriceOnRequest ? undefined : selectedNightlyRate} allowUnpriced={hotelPriceOnRequest} />
+        <HotelDateInput label="Check-in date" name="checkInDate" value={checkInDate} onChange={setCheckInDate} allowUnpriced />
         <HotelDateInput label="Check-out date" name="checkOutDate" value={checkOutDate} min={earliestCheckout} onChange={setCheckOutDate} checkout />
       </div>
       <p className="privacy-note" role="status">{stayDuration ? <strong>{stayDuration}</strong> : checkInDate && checkOutDate ? 'Check-out must be after check-in.' : null}</p>
       {registered.loading && <p role="status">Loading registered hotels...</p>}
       {registered.error && <p className="enquiry-error" role="alert">{registered.error} <button type="button" className="text-link" onClick={registered.reload}>Retry loading hotels</button></p>}
       {!selectedHotel && !registered.loading && !registered.error && <p className="enquiry-error" role="alert">This selected hotel is no longer available. Choose another hotel.</p>}
-      {selectedHotel && <><HotelRates key={selectedHotel.id} hotel={selectedHotel} date={checkInDate || undefined} showRooms showSeasonNotice={false} people={people} rooms={rooms} onRoomsChange={setRooms} roomType={room?.roomType} onChange={(breakfast, dinner, _price, roomType, extraBed) => { setHotelMeals({ breakfast, dinner, extraBed: Boolean(extraBed) }); if (room?.roomType !== roomType) setRooms(undefined); setRoomSelection({ hotelId: selectedHotel.id, roomType: roomType ?? '' }) }} />{stayPrice && <div className="hotel-price-breakdown" role="status"><p className="privacy-note hotel-stay-estimate">Stay estimate: ₹{stayPrice.total.toLocaleString('en-IN')} for {roomQuantity} rooms over {nights} nights. Subject to availability and final confirmation.</p><p>{priceBreakdown}</p><p>{nightlyRange} per room/night including selected meals{extraBedSelected ? ' and extra bed' : ''}. {hotelPackagePriceInclusions}.</p></div>}{hotelPriceOnRequest && stayDuration && <p className="privacy-note" role="status">Price on request for {roomQuantity} rooms over {nights} nights. Room type and capacity, meals, final rate and availability will be confirmed with the hotel.</p>}</>}
+      {selectedHotel && <HotelRates key={selectedHotel.id} hotel={selectedHotel} showRooms people={people} rooms={rooms} onRoomsChange={setRooms} roomType={room?.roomType} onChange={(breakfast, dinner, _price, roomType, extraBed) => { setHotelMeals({ breakfast, dinner, extraBed: Boolean(extraBed) }); if (room?.roomType !== roomType) setRooms(undefined); setRoomSelection({ hotelId: selectedHotel.id, roomType: roomType ?? '' }) }} />}
+      <label className="full-field">Your desired total budget for the stay (₹, optional)<input name="desiredBudget" type="number" min="1" max="9999999" step="1" inputMode="numeric" placeholder="Your budget including taxes" /></label>
+      <label className="full-field">Anything else you'd like? (optional)<textarea name="customDetails" rows={3} maxLength={2000} placeholder="Tell us about your preferences" /></label>
+      <p className="privacy-note">Tell us what you want to pay. We'll discuss the rate and availability with you on WhatsApp; your enquiry is not a confirmed booking.</p>
     </> : !plannerDates && <label className="full-field">{kind === 'car' ? 'Preferred vehicle' : 'Car rental'}<select name="carRental" value={preferredCar} onChange={(event) => setPreferredCar(event.target.value)}>
       {rentalCars.map((car) => <option key={car.id} value={car.name}>{car.name} - {car.seats} seats</option>)}
       <option>No car needed</option>
     </select></label>}
     {customPackage && !plannerDates && <label className="full-field">Custom trip details<textarea name="customDetails" rows={4} maxLength={20000} defaultValue={formatEnquiryDetails(additionalFields)} /></label>}
-    {kind === 'hotel' && selectedHotel && <p className="privacy-note price-inclusions">{hotelPackagePriceInclusions}.</p>}
     {submitError && <p className="enquiry-error" role="alert">{submitError}</p>}
     <button className="button button-dark enquiry-submit" type="submit" disabled={submitDisabled || submitting || (kind === 'hotel' && !selectedHotel)}>{submitting ? 'Saving enquiry...' : 'Submit enquiry'} <ArrowRight size={17} /></button>
-    {kind !== 'hotel' && <p className="privacy-note" aria-live="polite">{submitting ? 'Saving your enquiry. Please wait.' : 'By submitting, you agree that AVELOF may store these details, show your selected service and dates with masked contact details in booking lookup, and contact you about your enquiry. This is not a confirmed booking.'}</p>}
+    <p className="privacy-note" aria-live="polite">{submitting ? 'Saving your enquiry. Please wait.' : 'By submitting, you agree that AVELOF may store these details, show your selected service and dates with masked contact details in booking lookup, and contact you about your enquiry, including on WhatsApp. This is not a confirmed booking.'}</p>
     <div className="enquiry-help-links">
       <a className="text-link enquiry-help" href={createWhatsAppUrl('Hello AVELOF, I need help with an enquiry.')} target="_blank" rel="noreferrer"><MessageCircle size={17} /> Need help?</a>
       {kind === 'hotel'

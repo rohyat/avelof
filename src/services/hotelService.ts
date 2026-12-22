@@ -88,15 +88,16 @@ export function toCatalogHotel(hotel: PublicHotel): Hotel {
   return {
     kind: 'hotel', id: hotel.id, registeredHotelId: hotel.hotelId, propertyType: hotel.propertyType ?? 'Hotel',
     hotelAverageRating: hotel.averageRating, hotelReviewCount: hotel.reviewCount,
-    name: hotel.name, location: hotel.location, exactLocation: hotel.exactLocation, category: hotel.category, price: hotel.price, originalPrice: hotel.originalPrice, discountPercent: hotel.discountPercent,
+    name: hotel.name, location: hotel.location, exactLocation: hotel.exactLocation, category: hotel.category, price: 0,
     latitude: hotel.latitude, longitude: hotel.longitude,
     image: hotel.photos[0], gallery: hotel.photos,
     description: hotel.description, rateBasis: hotelRoomRateBasis(selectedHotelRoom(hotel)?.roomType),
     mealPlan: hotel.mealPlan, totalRooms: hotel.totalRooms,
-    pricesOnRequest: hotel.pricesOnRequest,
-    ...(hotel.breakfastPrice !== undefined && hotel.dinnerPrice !== undefined ? { roomOnlyPrice: hotel.price, breakfastPrice: hotel.breakfastPrice, dinnerPrice: hotel.dinnerPrice } : {}),
-    ...(hotel.extraBedPrice ? { extraBedPrice: hotel.extraBedPrice } : {}),
-    roomTypes: hotel.roomTypes, roomRates: hotel.roomRates, hotColdAc: hotel.hotColdAc ?? hotel.heating === 'Hot & cold AC',
+    pricesOnRequest: true,
+    defaultRoomType: hotel.defaultRoomType ?? selectedHotelRoom(hotel)?.roomType,
+    mealOptionsAvailable: hotel.mealOptionsAvailable ?? (!hotel.pricesOnRequest && hotel.breakfastPrice !== undefined && hotel.dinnerPrice !== undefined),
+    extraBedAvailable: hotel.extraBedAvailable ?? (!hotel.pricesOnRequest && (hotel.extraBedPrice ?? 0) > 0),
+    roomTypes: hotel.roomTypes, roomRates: hotel.roomRates?.map((room) => ({ roomType: room.roomType, price: 0 })), hotColdAc: hotel.hotColdAc ?? hotel.heating === 'Hot & cold AC',
     facilities: [...new Set([...(hotel.heating === 'Hot & cold AC' ? [] : [hotel.heating]), ...((hotel.hotColdAc ?? hotel.heating === 'Hot & cold AC') ? ['Hot & cold AC'] : []), ...hotel.amenities])],
     checkIn: hotel.checkIn, checkOut: hotel.checkOut, highlights: hotel.highlights,
   }
@@ -138,12 +139,13 @@ export const includedHotelMeals = (hotel: Hotel) => ({
   dinner: hotel.mealPlan === 'Breakfast and dinner included' || hotel.mealPlan === 'All meals included',
   }),
 })
-export function selectedHotelRoom(hotel: Pick<Hotel, 'roomRates'>, roomType?: string) {
+export function selectedHotelRoom(hotel: Pick<Hotel, 'roomRates' | 'defaultRoomType'>, roomType?: string) {
   const rates = hotel.roomRates ?? []
   if (roomType) return rates.find((room) => room.roomType === roomType) ?? rates.find((room) => room.price > 0) ?? rates[0]
+  if (hotel.defaultRoomType) return rates.find((room) => room.roomType === hotel.defaultRoomType) ?? rates[0]
   return rates.filter((room) => room.price > 0).reduce((lowest, room) => !lowest || room.price < lowest.price ? room : lowest, undefined as (typeof rates)[number] | undefined) ?? rates[0]
 }
-export const hotelRoomPriceOnRequest = (hotel: Pick<Hotel, 'roomRates' | 'roomOnlyPrice' | 'price'>, roomType?: string) =>
+export const hotelRoomPriceOnRequest = (hotel: Pick<Hotel, 'roomRates' | 'defaultRoomType' | 'roomOnlyPrice' | 'price'>, roomType?: string) =>
   (selectedHotelRoom(hotel, roomType)?.price ?? hotel.roomOnlyPrice ?? hotel.price) <= 0
 export const hotelExtraBedPrice = (hotel: Pick<Hotel, 'extraBedPrice'>) => hotel.extraBedPrice && hotel.extraBedPrice > 0 ? hotel.extraBedPrice : 0
 export function hotelExtraBedTotal(hotel: Hotel, breakfast: boolean, dinner: boolean) {

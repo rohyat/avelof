@@ -50,8 +50,8 @@ test('compare hotels and houseboats in a simple popup with alphabetical dropdown
     assert.equal(await card.getByRole('link', { name: /reviews/i }).count(), 0)
     assert.match(await card.locator('.hotel-card-rating').innerText(), /No ratings yet/)
     assert.equal(await card.locator('.hotel-season-note').count(), 0)
-    assert.match(await card.locator('.hotel-compact-price').innerText(), /per room per night for 4 people/)
-    assert.match(await card.locator('.hotel-compact-price').innerText(), /Room only · Meals optional/)
+    assert.match(await card.locator('.hotel-rates').innerText(), /Tell us your price\. Let's bargain\./)
+    assert.doesNotMatch(await card.locator('.hotel-rates').innerText(), /₹2,000/)
     for (const width of [320, 390, 820, 1440]) {
       await page.setViewportSize({ width, height: 900 })
       const actions = card.locator('.hotel-card-actions')
@@ -103,11 +103,11 @@ test('compare hotels and houseboats in a simple popup with alphabetical dropdown
     await photos.getByRole('button', { name: 'Show Lake Houseboat photo 2', exact: true }).click()
     assert.ok((await photos.locator('.hotel-compare-main-photo').nth(1).getAttribute('src')).endsWith('/1'))
     const meals = page.getByRole('region', { name: 'Meals', exact: true })
-    assert.match(await meals.innerText(), /Breakfast: ₹200/)
-    assert.ok(!(await meals.innerText()).includes('Breakfast: ₹400'), 'Family-only hotel still shows base two-person meal charges')
-    const prices = page.getByRole('region', { name: 'Starting room rate', exact: true })
-    assert.match(await prices.innerText(), /₹2,000/)
-    assert.match(await prices.innerText(), /₹3,000/)
+    assert.match(await meals.innerText(), /Breakfast and dinner available on request/)
+    assert.doesNotMatch(await meals.innerText(), /₹/)
+    const prices = page.getByRole('region', { name: 'Hotel quote', exact: true })
+    assert.match(await prices.innerText(), /Tell us your price/)
+    assert.doesNotMatch(await prices.innerText(), /₹/)
     for (const width of [320, 390, 820, 1440]) {
       await page.setViewportSize({ width, height: 900 })
       for (const theme of ['light', 'dark']) {

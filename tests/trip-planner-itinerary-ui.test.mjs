@@ -90,8 +90,8 @@ test('planner excludes request-only hotel rates from estimates and calls them ou
   const hotel = {
     id, hotelId: 'AVELOF_HTL_10091SRG', name: 'Srinagar Price Request Stay', propertyType: 'Hotel',
     location: 'Srinagar', category: 'Premium', description: 'A Srinagar hotel available by enquiry.',
-    price: 0, originalPrice: 0, discountPercent: 23, roomRates: [{ roomType: 'Room details on request', price: 0 }],
-    roomTypes: ['Room details on request'], mealPlan: 'Room only', breakfastPrice: 0, dinnerPrice: 0,
+    price: 0, pricesOnRequest: true, mealOptionsAvailable: true, extraBedAvailable: true, roomRates: [{ roomType: 'Room details on request', price: 0 }],
+    roomTypes: ['Room details on request'], mealPlan: 'Room only',
     heating: 'Room heaters', hotColdAc: false, amenities: ['Wi-Fi'], highlights: ['Near the market'],
     checkIn: '14:00', checkOut: '11:00', photos: [`/api/hotel-images/${id}/0`], averageRating: null, reviewCount: 0,
   }
@@ -113,7 +113,9 @@ test('planner excludes request-only hotel rates from estimates and calls them ou
     await planner.getByRole('button', { name: 'Next: hotels' }).click()
     const card = planner.locator('.planner-hotel-card').filter({ hasText: hotel.name }).first()
     await card.locator('.planner-hotel-tile').click()
-    assert.equal(await card.locator('.hotel-rates strong[role="status"]').innerText(), 'Price on request')
+    assert.equal(await card.locator('.hotel-rates strong').innerText(), "Tell us your price. Let's bargain.")
+    await card.getByLabel('Breakfast', { exact: true }).check()
+    await card.getByLabel('Request one extra bed per room').check()
     const estimate = await planner.locator('.planner-trip-estimate').innerText()
     assert.match(estimate, /selected hotel stay needs a price quote/i)
     assert.doesNotMatch(estimate, /₹0/)
@@ -124,6 +126,8 @@ test('planner excludes request-only hotel rates from estimates and calls them ou
     await form.getByRole('button', { name: 'Submit enquiry', exact: true }).click()
     await page.getByRole('heading', { name: 'Thank you for submitting your details.' }).waitFor()
     assert.match(enquiry.fields.placesToVisit, /hotel rate: Price on request/i)
+    assert.match(enquiry.fields.placesToVisit, /breakfast: requested/i)
+    assert.match(enquiry.fields.placesToVisit, /extra bed requested in each room/i)
     assert.match(enquiry.fields.planningNote, /needs a price quote/i)
     assert.doesNotMatch(JSON.stringify(enquiry.fields), /₹0/)
   } finally { await browser.close() }

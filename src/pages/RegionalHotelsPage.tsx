@@ -25,7 +25,7 @@ export default function RegionalHotelsPage({ region }: { region: Region }) {
     <section className="page-hero"><div className="page-width">
       <div className="breadcrumb"><BackButton /><Link to={regionHomePath(region)}>Home</Link><span>/</span><span>{region} hotels</span></div>
       <p className="eyebrow">A place to land</p><h1>Hotels in {region}.</h1>
-      <p>Browse approved hotels and houseboats in {region}. Each property shows its own facilities, room rates and meal options. Availability requires confirmation.</p>
+      <p>Browse approved hotels and houseboats in {region}. Tell us your budget and request our best available rate. Availability requires confirmation.</p>
     </div></section>
     <section className="catalog-page page-width">
       <div className="filters-bar hotel-search-bar"><label htmlFor="hotel-search"><span>Search hotels and houseboats</span><input id="hotel-search" type="search" list="hotel-search-options" placeholder="Hotel name or location" maxLength={100} value={search} onChange={(event) => updateSearch(event.target.value)} /></label><datalist id="hotel-search-options">{searchOptions.map((value) => <option key={value} value={value} />)}</datalist>{search && <button type="button" className="text-link" onClick={() => updateSearch('')}>Clear search</button>}</div>

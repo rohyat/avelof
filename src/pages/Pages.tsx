@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, BedDouble, CalendarDays, CarFront,
 import { Link, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
 import { business } from '../config'
 import { rentalCars } from '../data/catalog'
-import { hotelCategoryLabel, hotelLocationLabel, hotelPriceRanges, hotelRoomOccupancy, hotelRoomTypeName, propertyTypeOf, propertyTypes, roomDetailsOnRequest } from '../data/hotelRegistration'
+import { hotelCategoryLabel, hotelLocationLabel, hotelRoomOccupancy, hotelRoomTypeName, propertyTypeOf, propertyTypes, roomDetailsOnRequest } from '../data/hotelRegistration'
 import { providedDestinationPhotos } from '../data/previewPhotos'
 import TripPlanner from '../components/TripPlanner'
 import OfferPrice from '../components/OfferPrice'
@@ -143,7 +143,7 @@ export function HomePage() {
     <TripPlanner />
     <section className="section page-width feature-section"><SectionHeading eyebrow="Everything for your Kashmir holiday" title={'Your stay. Your journey.\nYour Kashmir experience.'} copy="From handpicked stays and comfortable transportation to thoughtfully arranged tours, bring your Kashmir holiday together in one place." link="See all packages" to="/tour-packages" /><div className="catalog-grid home-package-grid">{tourPackages.map((item) => <CatalogCard key={item.id} item={item} kind="package" disabled={maintenanceMode} />)}</div></section>
     <section className="section page-width split-promo"><div className="promo-photo"><img src={rentalCars[1].image} alt="Comfortable vehicle for Kashmir mountain travel" loading="lazy" /><span>THE VALLEY, YOUR WAY</span></div><div className="promo-copy"><Eyebrow>Go at your own pace</Eyebrow><h2>Good roads.<br /><em>Better company.</em></h2><p>From a quick Srinagar pickup to a week on the mountain roads, travel with a local driver who knows the turns and the stories.</p><div className="service-points"><span><Check size={15} /> Comfortable vehicles</span><span><Check size={15} /> Local, experienced drivers</span><span><Check size={15} /> Routes made around you</span></div>{maintenanceMode ? <button className="button button-dark" disabled title="Temporarily disabled during maintenance">Explore car rentals <ArrowRight size={16} /></button> : <Link className="button button-dark" to="/car-rentals">Explore car rentals <ArrowRight size={16} /></Link>}</div></section>
-    <section className="stay-strip"><div className="page-width stay-content"><div><Eyebrow>Stay a little longer</Eyebrow><h2>From lake mornings<br />to mountain evenings.</h2><p>Explore approved hotels and houseboats, with room rates and optional meals shown by each property.</p>{maintenanceMode ? <button className="button button-ivory" disabled title="Temporarily disabled during maintenance">Find your stay <ArrowRight size={16} /></button> : <Link className="button button-ivory" to="/hotels">Find your stay <ArrowRight size={16} /></Link>}</div><div className="stay-image"><BedDouble size={120} strokeWidth={1} aria-hidden="true" /></div></div></section>
+    <section className="stay-strip"><div className="page-width stay-content"><div><Eyebrow>Stay a little longer</Eyebrow><h2>From lake mornings<br />to mountain evenings.</h2><p>Explore approved hotels and houseboats and request our best available rate.</p>{maintenanceMode ? <button className="button button-ivory" disabled title="Temporarily disabled during maintenance">Find your stay <ArrowRight size={16} /></button> : <Link className="button button-ivory" to="/hotels">Find your stay <ArrowRight size={16} /></Link>}</div><div className="stay-image"><BedDouble size={120} strokeWidth={1} aria-hidden="true" /></div></div></section>
     <section className="final-cta page-width"><div><Eyebrow>Your Kashmir, your way</Eyebrow><h2>Let’s make room<br /><em>for the unexpected.</em></h2></div><div><p>Tell us what you’re dreaming about. We’ll help shape the rest.</p><button className="button button-dark" onClick={() => openBooking('package')}>Start a conversation <ArrowUpRight size={16} /></button></div></section>
   </>
 }
@@ -180,9 +180,6 @@ export function CollectionPage() {
   const hotelLocations = [...new Set(items.map((item) => item.location))]
   const hotelSearchOptions = kind === 'hotel' ? [...new Set(items.flatMap((item) => [item.name, item.location]))].sort((a, b) => a.localeCompare(b)) : []
   const category = searchParams.get('category') ?? 'All'
-  const requestedPrice = searchParams.get('price') ?? 'all'
-  const priceRange = hotelPriceRanges.find((range) => range.value === requestedPrice)
-  const priceFilter = priceRange || requestedPrice === 'above-10500' ? requestedPrice : 'all'
   const locationFilter = searchParams.get('location') ?? 'all'
   const hotelSearch = searchParams.get('q') ?? ''
   const searchWords = hotelSearch.trim().toLowerCase().split(/\s+/).filter(Boolean)
@@ -199,17 +196,14 @@ export function CollectionPage() {
   const headings: Record<CatalogKind, { label: string; title: string; copy: string }> = {
     package: { label: 'Journeys through Kashmir', title: 'Find your kind of journey.', copy: 'Small-group and private routes, shaped by local knowledge and a little breathing room.' },
     car: { label: 'The open road', title: 'The valley, at your pace.', copy: 'Comfortable vehicles and local drivers for airport transfers, day trips and longer journeys.' },
-    hotel: { label: 'A place to land', title: 'Stay somewhere that feels right.', copy: 'Explore approved hotels and houseboats across Kashmir. Each listing shows its own room rates and meal options.' },
+    hotel: { label: 'A place to land', title: 'Stay somewhere that feels right.', copy: 'Explore approved hotels and houseboats across Kashmir. Tell us your budget and request our best available rate.' },
   }
   const categories = ['All', ...new Set(typeItems.map((item) => item.category))]
   const filtered = typeItems.filter((item) => {
-    const matchPrice = kind !== 'hotel' || priceFilter === 'all'
-      || item.price > 0 && (priceFilter === 'above-10500' ? item.price > 10500
-        : Boolean(priceRange && item.price >= priceRange.minimum && (priceRange.maximum === 10500 ? item.price <= priceRange.maximum : item.price < priceRange.maximum)))
     const matchSeats = kind !== 'car' || seats === 'all' || (item as RentalCar).seats >= Number(seats) || (item.kind === 'car' && !item.registeredDriverId && item.category === 'Tempo Traveller' && rentalCars.some((car) => car.category === 'Tempo Traveller' && car.seats >= Number(seats)))
     const matchLocation = kind !== 'hotel' || locationFilter === 'all' || item.location === locationFilter
     const matchSearch = kind !== 'hotel' || searchWords.every((word) => `${item.name} ${item.location}`.toLowerCase().includes(word))
-    return (category === 'All' || item.category === category) && matchPrice && matchSeats && matchLocation && matchSearch
+    return (category === 'All' || item.category === category) && matchSeats && matchLocation && matchSearch
   })
 
   return <>
@@ -224,7 +218,6 @@ export function CollectionPage() {
         <div className="stay-type-filter" role="group" aria-label="Stay type">{(['all', ...propertyTypes] as const).map((type) => <button key={type} type="button" className={typeFilter === type ? 'is-active' : ''} aria-pressed={typeFilter === type} onClick={() => { const next = new URLSearchParams(searchParams); next.delete('category'); if (type === 'all') next.delete('type'); else next.set('type', type); setSearchParams(next, { replace: true }) }}>{type === 'all' ? 'All stays' : `${type}s`}</button>)}</div>
         <label><span>Category</span><select value={category} onChange={(event) => updateFilter('category', event.target.value, 'All')}>{categories.map((value) => <option key={value} value={value}>{kind === 'hotel' ? hotelCategoryLabel(value) : value}</option>)}</select></label>
         <label><span>Location</span><select value={locationFilter} onChange={(event) => updateFilter('location', event.target.value, 'all')}><option value="all">All locations</option>{hotelLocations.map((value) => <option key={value}>{value}</option>)}</select></label>
-        <label><span>Price</span><select value={priceFilter} onChange={(event) => updateFilter('price', event.target.value, 'all')}><option value="all">Any price</option>{hotelPriceRanges.map((range) => <option key={range.value} value={range.value}>{range.label}</option>)}<option value="above-10500">Above ₹10,500</option></select></label>
         <span className="result-count">{filtered.length} {filtered.length === 1 ? 'option' : 'options'}</span>
       </div>}
       {kind === 'package' && (pricing.loading || pricing.error) ? null : filtered.length ? <div className="catalog-grid">{filtered.map((item) => <CatalogCard key={item.id} item={item} kind={kind} />)}</div> : kind === 'hotel' && !items.length ? !registered.loading && !registered.error && <div className="empty-state"><BedDouble size={28} /><h2>No approved stays yet</h2><p>New hotels and houseboats will appear here after registration and AVELOF approval.</p><Link className="button button-outline" to="/register-hotel">Register your hotel or houseboat</Link></div> : <div className="empty-state"><Compass size={28} /><h2>No matches just yet</h2><p>Try another category or clear a filter to see more of Kashmir.</p><button className="button button-outline" onClick={() => setSearchParams({}, { replace: true })}>Clear filters</button></div>}

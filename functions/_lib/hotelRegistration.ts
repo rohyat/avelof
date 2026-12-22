@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { discountedHotelRoomPrice } from '../../src/services/pricing.ts'
 import { hotelDetailsSchema } from '../../src/services/hotelSchema.ts'
 import { hotelLocationCodes, hotelRoomTypeName, propertyTypeOf, stayIdPrefix, hotelPhotoCount, hotelPhotoDimension, hotelPhotoLimit } from '../../src/data/hotelRegistration.ts'
 import { partnerStatusAccessCode } from '../../src/services/partnerAccessCode.ts'
@@ -40,16 +39,18 @@ function hotelDetails(row: HotelRow) {
   }
 }
 export const customerHotelRate = (price: number) => Math.ceil(Math.round(price * 100) * 150 / 10000)
-export function publicHotel(row: HotelRow, discountPercent: number) {
+export function publicHotel(row: HotelRow, _discountPercent: number) {
   const hotel = hotelDetails(row)
-  const { totalRooms: _totalRooms, roomTypes, roomRates, ...publicDetails } = hotel
+  const { totalRooms: _totalRooms, roomTypes, roomRates, breakfastPrice, dinnerPrice, extraBedPrice, ...publicDetails } = hotel
   return {
     ...publicDetails,
     roomTypes: roomTypes.map(hotelRoomTypeName),
-    originalPrice: customerHotelRate(hotel.price),
-    discountPercent,
-    price: discountedHotelRoomPrice(customerHotelRate(hotel.price), discountPercent),
-    ...(roomRates ? { roomRates: roomRates.map((room) => ({ roomType: room.roomType, originalPrice: customerHotelRate(room.price), price: discountedHotelRoomPrice(customerHotelRate(room.price), discountPercent) })) } : {}),
+    price: 0,
+    pricesOnRequest: true,
+    ...(roomRates?.length ? { defaultRoomType: roomRates.filter((room) => room.price > 0).reduce((lowest, room) => !lowest || room.price < lowest.price ? room : lowest, undefined as (typeof roomRates)[number] | undefined)?.roomType ?? roomRates[0].roomType } : {}),
+    mealOptionsAvailable: breakfastPrice !== undefined && dinnerPrice !== undefined && !hotel.pricesOnRequest,
+    extraBedAvailable: (extraBedPrice ?? 0) > 0 && !hotel.pricesOnRequest,
+    ...(roomRates ? { roomRates: roomRates.map((room) => ({ roomType: room.roomType, price: 0 })) } : {}),
   }
 }
 export function adminHotel(row: HotelRow) {

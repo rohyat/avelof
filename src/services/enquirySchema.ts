@@ -32,6 +32,7 @@ export const enquirySchema = z.object({
     checkOutDate: dateText.optional(),
     preferredStay: shortText.optional(),
     stayDuration: shortText.optional(),
+    desiredBudget: z.string().regex(/^(?:[1-9]\d{0,6})?$/).optional(),
     breakfast: z.enum(['Included', 'Not included']).optional(),
     dinner: z.enum(['Included', 'Not included']).optional(),
     extraBed: z.enum(['Included', 'Not included']).optional(),

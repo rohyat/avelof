@@ -128,10 +128,9 @@ approval, privacy and legacy-record checks, and
 `node --test tests/regional-pages.test.mjs` against port 8792 for regional forms.
 
 Kashmir package stays show up to three approved properties per overnight location,
-ranked by a combined score: 45% guest reviews (average rating smoothed towards 3.5
-with three virtual reviews, so one review cannot dominate and unreviewed hotels stay
-neutral), 35% value (cheapest matching rate scores highest) and 20% amenity count.
-Ties fall back to lowest rate, then name. Comfort, Classic, Premium and Luxury
+ranked using guest reviews and amenity count. The value component is neutral when
+public hotel rates are unavailable; prices no longer affect public ranking.
+Comfort, Classic, Premium and Luxury
 match 2-star Comfort, 3-star Classic, 3-star Premium and 4-star Classic, 4-star
 Premium and 5-star Luxury categories respectively; Luxury also has a final Luxury
 Houseboat night. Legacy Deluxe, Premium,
@@ -167,25 +166,18 @@ after the room/meal information. Older records derive Yes only from the legacy
 Hot & cold AC heating choice; all other existing records derive No. An explicit
 saved choice takes precedence. No migration or destructive record rewrite is needed.
 
-Hotel customer room rates are the submitted/admin-reviewed rates plus 50%,
-rounded up to a whole rupee: INR 2,000 becomes INR 3,000. Private partner/admin
-rates are not changed. The saved hotel discount (initially 23%) applies to that regular room rate:
-INR 3,000 becomes INR 2,310. Discounted hotel room rates round to the nearest
-whole rupee, with .50 rounding up (INR 1,786.40 becomes INR 1,786). Listings,
-enquiries and planner totals use this same rounded nightly rate before multiplying
-by rooms and nights. Meal add-ons are unchanged.
-The regular rate is crossed out
-above the discounted rate with the current discount label (no crossed-out rate at 0%). Customer-facing rates use the
-rupee symbol. Hotel/package listing cards, the front-page offer heading and
-standard hotel/package enquiry forms say All taxes and charges included.
-The same statement is saved in enquiry details; no separate GST is added.
-Selected meals are added separately without markup or discount.
+Hotel room, meal and extra-bed rates are no longer published to guests. Existing
+partner/admin rates remain stored without modification. Guests can submit a
+hotel enquiry with an optional total budget and preferences; the owner reviews
+it and can open a WhatsApp draft with a tax-inclusive quote. The owner must send
+the message manually; the draft is not stored and does not confirm a booking.
+Hotel rates are not included in public trip-planner estimates.
 Package regular prices per person are Comfort INR 21,298.70, Classic INR 29,220.78,
 Premium INR 41,558.44 and Luxury INR 55,194.81. With a 23% saved discount, they
 become INR 16,400, INR 22,500, INR 32,000 and INR 42,500 respectively. Home/cards,
 details, banners, enquiries and package PDFs all use the current discounted prices.
 In `/admin/panel`,
-signed-in admins can change **Hotel and package discount** from 0 to 100%, with up to two decimal places.
+signed-in admins can change the package discount from 0 to 100%, with up to two decimal places.
 The same saved percentage applies to package regular prices (`originalPrice`, or
 `price` when no regular price is specified), without stacking the previous
 catalog discount. Package rates keep two decimal places and adjust to selected
@@ -195,7 +187,7 @@ Public GET exposes only the percentage/version; PATCH requires same-origin admin
 authentication and an optimistic version check. Failed or conflicting saves show
 an error rather than confirmation. Packages wait for valid settings; hotel listing
 reads fail explicitly if pricing storage is unavailable. Admin saves refresh hotel
-rates, and returning visitors refresh on window focus.
+settings, and returning visitors refresh on window focus.
 Apply migration `0026_restore_pricing_discount.sql` before deploying this restored
 control: it initializes the previously retired settings row to 23% once, replacing
 its stale historical value. Later edits persist without being reset on deployment.
@@ -203,15 +195,14 @@ Legacy tax metadata remains readable but is not used to calculate prices.
 Breakfast/dinner labels and selected-meal messages state the coverage: 2 people
 per room per day, or 4 in a Family room (twice the meal add-on).
 Cabs, their rates and existing 30% offer remain unchanged.
-The winter offer banner shows the saved hotel/package percentage alongside the
+The winter offer banner shows the saved package percentage alongside the
 30% cab offer. Stays slides automatically feature up to three approved
 Premium-or-higher properties, with at most one per destination. Each destination
-uses its highest available category, choosing the lowest current room rate within
-that category. Destination winners are ranked by category, then price, with stable
+uses its highest available category with stable ID ties. Destination winners are ranked by category with stable
 ID ties; visit shuffles and previous clicks cannot override this selection.
 Premium/Luxury houseboats qualify; lower or unknown categories never fill gaps.
-Slides use each selected stay's public photo, regular and discounted room rates,
-discount percentage and detail link, with explicit loading, empty and retry states
+Slides use each selected stay's public photo, request-price message and detail link,
+with explicit loading, empty and retry states
 rather than a fixed hotel or rate. Snowflakes vary in size,
 depth, opacity, speed and drift against a deep-blue winter background. Small
 six-armed flakes gently rotate as they fall, crossing the banner in 4-7 seconds.

@@ -589,10 +589,15 @@ test('hotel room-only and meal add-on rates survive approval, including free mea
     assert.equal((await hotelRequest(DB, bucket, 'PATCH', { ...edit, dinnerPrice: undefined }, { headers: { Cookie } })).status, 400)
     assert.equal((await hotelRequest(DB, bucket, 'PATCH', edit, { headers: { Cookie } })).status, 200)
     const published = (await (await hotelRequest(DB, bucket, 'GET')).json()).hotels[0]
-    assert.equal(published.price, 4389)
-    assert.equal(published.originalPrice, 5700)
-    assert.equal(published.breakfastPrice, 0)
-    assert.equal(published.dinnerPrice, 700)
+    assert.equal(published.price, 0)
+    assert.equal(published.originalPrice, undefined)
+    assert.equal(published.breakfastPrice, undefined)
+    assert.equal(published.dinnerPrice, undefined)
+    assert.equal(published.mealOptionsAvailable, true)
+    const admin = (await (await hotelRequest(DB, bucket, 'GET', undefined, { query: '?scope=admin', headers: { Cookie } })).json()).hotels[0]
+    assert.equal(admin.price, 3800)
+    assert.equal(admin.breakfastPrice, 0)
+    assert.equal(admin.dinnerPrice, 700)
     assert.equal(published.mealPlan, 'Room only')
   } finally { DB.sqlite.close() }
 })
@@ -726,11 +731,34 @@ test('hotel enquiries preserve the selected seasonal stay estimate and breakdown
   const DB = database()
   try {
     const body = payload('hotel')
-    Object.assign(body.fields, { checkInDate: '2026-12-05', checkOutDate: '2026-12-07', roomCount: '1', hotelStayEstimate: '₹5,851 for 1 room over 2 nights; subject to availability and final confirmation', hotelPriceBreakdown: '1 night × ₹2,310 room-only per room; 1 night × ₹2,541 room-only per room; meals ₹500 per room/night; 1 room. Check-out not charged.' })
+    Object.assign(body.fields, { checkInDate: '2026-12-05', checkOutDate: '2026-12-07', roomCount: '1', desiredBudget: '5000', hotelStayEstimate: '₹5,851 for 1 room over 2 nights; subject to availability and final confirmation', hotelPriceBreakdown: '1 night × ₹2,310 room-only per room; 1 night × ₹2,541 room-only per room; meals ₹500 per room/night; 1 room. Check-out not charged.' })
     assert.equal((await send(DB, body)).status, 201)
     const saved = JSON.parse(DB.sqlite.prepare('SELECT fields_json FROM enquiries WHERE reference = ?').get(body.reference).fields_json)
+    assert.equal(saved.desiredBudget, '5000')
     assert.equal(saved.hotelStayEstimate, body.fields.hotelStayEstimate)
     assert.equal(saved.hotelPriceBreakdown, body.fields.hotelPriceBreakdown)
+  } finally { DB.sqlite.close() }
+})
+
+test('hotel bargaining budgets are private and available to the signed-in owner', async () => {
+  const DB = database()
+  try {
+    const body = payload('hotel')
+    body.fields.desiredBudget = '54321'
+    body.fields.customDetails = 'A quiet room, please'
+    const response = await send(DB, body)
+    assert.equal(response.status, 201)
+    const receipt = await response.json()
+    const publicResult = await (await access(DB, { action: 'booking-search', identifier: receipt.reference })).json()
+    assert.doesNotMatch(JSON.stringify(publicResult), /54321|A quiet room/)
+    const login = await access(DB, { action: 'admin-login', code: '123456789012345678901234567890123456789012345678' })
+    const Cookie = login.headers.get('Set-Cookie').split(';')[0]
+    const owner = await (await access(DB, undefined, { headers: { Cookie } })).json()
+    assert.equal(owner.enquiries[0].fields.desiredBudget, '54321')
+    assert.equal(owner.enquiries[0].fields.customDetails, 'A quiet room, please')
+    for (const invalid of ['-1', '2.5', '10000000', 'abc']) {
+      assert.equal((await send(DB, { ...body, reference: `AV-${crypto.randomUUID().toUpperCase()}`, fields: { ...body.fields, desiredBudget: invalid } })).status, 400)
+    }
   } finally { DB.sqlite.close() }
 })
 
@@ -766,12 +794,14 @@ test('room-type rates persist, require consistent minimum prices and remain edit
     assert.equal((await hotelRequest(DB, bucket, 'PATCH', edit, { headers: { Cookie } })).status, 200)
     const published = (await (await hotelRequest(DB, bucket, 'GET')).json()).hotels[0]
     assert.deepEqual(published.roomRates, [
-      { roomType: 'Standard', originalPrice: 3901, price: 3004 },
-      { roomType: 'Suite', originalPrice: 9150, price: 7046 },
+      { roomType: 'Standard', price: 0 },
+      { roomType: 'Suite', price: 0 },
     ])
-    assert.equal(published.price, 3004)
-    assert.equal(published.breakfastPrice, 0)
-    assert.equal(published.dinnerPrice, 700)
+    assert.equal(published.price, 0)
+    assert.equal(published.breakfastPrice, undefined)
+    assert.equal(published.dinnerPrice, undefined)
+    assert.equal(published.mealOptionsAvailable, true)
+    assert.equal(published.defaultRoomType, 'Standard')
     const admin = (await (await hotelRequest(DB, bucket, 'GET', undefined, { query: '?scope=admin', headers: { Cookie } })).json()).hotels[0]
     assert.deepEqual(admin.roomRates, reviewed)
     assert.equal(admin.price, 2600.50)
@@ -827,7 +857,10 @@ test('hotel extra bed charge is saved by owners, reviewed by admins and publishe
     const login = await access(DB, { action: 'admin-login', code: '123456789012345678901234567890123456789012345678' })
     const Cookie = login.headers.get('Set-Cookie').split(';')[0]
     assert.equal((await hotelRequest(DB, bucket, 'PATCH', { id: input.id, version: 0, status: 'approved', ownerNote: '', price: input.price, extraBedPrice: 700 }, { headers: { Cookie } })).status, 200)
-    assert.equal((await (await hotelRequest(DB, bucket, 'GET')).json()).hotels[0].extraBedPrice, 700)
+    const published = (await (await hotelRequest(DB, bucket, 'GET')).json()).hotels[0]
+    assert.equal(published.extraBedPrice, undefined)
+    assert.equal(published.extraBedAvailable, true)
+    assert.equal((await (await hotelRequest(DB, bucket, 'GET', undefined, { query: '?scope=admin', headers: { Cookie } })).json()).hotels[0].extraBedPrice, 700)
     assert.equal(hotelSubmissionSchema.safeParse({ ...input, extraBedPrice: -1 }).success, false)
   } finally { DB.sqlite.close() }
 })
@@ -840,8 +873,8 @@ test('hotel room discount rounds to whole rupees, including half-up boundaries, 
     assert.equal((await hotelRequest(DB, bucket, 'POST', input)).status, 201)
     DB.sqlite.prepare("UPDATE hotel_registrations SET status = 'approved' WHERE id = ?").run(input.id)
     const hotel = (await (await hotelRequest(DB, bucket, 'GET')).json()).hotels[0]
-    assert.equal(hotel.price, 1848)
-    assert.equal(hotel.originalPrice, 2400)
+    assert.equal(hotel.price, 0)
+    assert.equal(hotel.originalPrice, undefined)
     assert.equal(hotel.hotColdAc, false)
   } finally { DB.sqlite.close() }
 })
@@ -855,13 +888,14 @@ test('hotel prices add 50% then apply default 23% off, ignoring legacy GST witho
     const stored = JSON.parse(DB.sqlite.prepare('SELECT details_json FROM hotel_registrations WHERE id = ?').get(input.id).details_json)
     DB.sqlite.prepare('UPDATE hotel_registrations SET details_json = ? WHERE id = ?').run(JSON.stringify({ ...stored, gstPercent: 18 }), input.id)
     const hotel = (await (await hotelRequest(DB, bucket, 'GET')).json()).hotels[0]
-    assert.equal(hotel.price, 2310)
-    assert.equal(hotel.originalPrice, 3000)
-    assert.equal(hotel.discountPercent, 23)
+    assert.equal(hotel.price, 0)
+    assert.equal(hotel.originalPrice, undefined)
+    assert.equal(hotel.discountPercent, undefined)
     assert.equal(hotel.gstPercent, undefined)
-    assert.deepEqual(hotel.roomRates.map(({ price, originalPrice }) => [price, originalPrice]), [[2310, 3000], [4620, 6000]])
-    assert.equal(hotel.breakfastPrice, 200)
-    assert.equal(hotel.dinnerPrice, 300)
+    assert.deepEqual(hotel.roomRates.map(({ price, originalPrice }) => [price, originalPrice]), [[0, undefined], [0, undefined]])
+    assert.equal(hotel.breakfastPrice, undefined)
+    assert.equal(hotel.dinnerPrice, undefined)
+    assert.equal(hotel.mealOptionsAvailable, true)
     const privateRow = DB.sqlite.prepare('SELECT price, details_json FROM hotel_registrations WHERE id = ?').get(input.id)
     assert.equal(privateRow.price, 2000)
     assert.equal(JSON.parse(privateRow.details_json).roomRates[1].price, 4000)
@@ -897,16 +931,16 @@ test('admin discount starts at 23%, persists securely and changes public hotel r
     const input = { ...hotelPayload(), price: 2000, mealPlan: 'Room only', breakfastPrice: 200, dinnerPrice: 300 }
     assert.equal((await hotelRequest(DB, bucket, 'POST', input)).status, 201)
     DB.sqlite.prepare("UPDATE hotel_registrations SET status = 'approved' WHERE id = ?").run(input.id)
-    for (const [percent, expected] of [[20, 2400], [12.5, 2625], [0, 3000], [100, 0], [23, 2310]]) {
+    for (const percent of [20, 12.5, 0, 100, 23]) {
       const saved = await request('PATCH', { discountPercent: percent, version: settings.version }, { Cookie })
       assert.equal(saved.status, 200)
       assert.ok(saved.headers.get('Cache-Control').includes('no-store'))
       settings = await saved.json()
       assert.deepEqual(await (await request()).json(), settings)
       const hotel = (await (await hotelRequest(DB, bucket, 'GET')).json()).hotels[0]
-      assert.equal(hotel.price, expected)
-      assert.equal(hotel.discountPercent, percent)
-      assert.equal(hotel.breakfastPrice, 200)
+      assert.equal(hotel.price, 0)
+      assert.equal(hotel.discountPercent, undefined)
+      assert.equal(hotel.breakfastPrice, undefined)
       assert.equal(DB.sqlite.prepare('SELECT price FROM hotel_registrations WHERE id = ?').get(input.id).price, 2000)
     }
     assert.equal((await request('PATCH', { discountPercent: 20, version: 1 }, { Cookie })).status, 409)
@@ -933,7 +967,7 @@ test('historical hotel tax labels remain readable without altering prices', asyn
     const hotel = (await (await hotelRequest(DB, bucket, 'GET')).json()).hotels[0]
     assert.equal(hotel.taxDetails, 'Taxes extra')
     assert.equal(hotel.gstPercent, undefined)
-    assert.equal(hotel.price, discountedHotelRoomPrice(customerHotelRate(input.price)))
+    assert.equal(hotel.price, 0)
   } finally { DB.sqlite.close() }
 })
 
@@ -1061,8 +1095,12 @@ test('hotel moderation publishes edited prices only with owner auth and hides ph
     const feed = (await (await hotelRequest(DB, bucket, 'GET')).json()).hotels
     assert.equal(feed.length, 1)
     assert.equal(feed[0].photos.length, 5)
-    assert.equal(feed[0].price, 4505)
-    assert.equal(feed[0].originalPrice, 5851)
+    assert.equal(feed[0].price, 0)
+    assert.equal(feed[0].originalPrice, undefined)
+    assert.equal(feed[0].pricesOnRequest, true)
+    assert.equal(feed[0].breakfastPrice, undefined)
+    assert.equal(feed[0].dinnerPrice, undefined)
+    assert.equal(feed[0].extraBedPrice, undefined)
     assert.equal(feed[0].hotelId, receipt.hotelId)
     for (const key of ['phone', 'contactName', 'ownerNote', 'payload_hash', 'photo_keys_json', 'accessCode', 'version']) assert.equal(feed[0][key], undefined)
     const image = await photoRequest()
@@ -2549,7 +2587,9 @@ test('hotel request pricing survives registration, owner editing and approval', 
     assert.equal((await (await lookup()).json()).hotel.pricesOnRequest, true)
     assert.equal((await hotelRequest(DB, bucket, 'PATCH', { ...approval, version: 2, price: 2000, roomRates: [{ roomType: 'Deluxe', price: 2000 }], breakfastPrice: 200, dinnerPrice: 300, extraBedPrice: 400, pricesOnRequest: false }, { headers: { Cookie } })).status, 200)
     const repriced = (await (await hotelRequest(DB, bucket, 'GET')).json()).hotels[0]
-    assert.equal(repriced.pricesOnRequest, false)
-    assert.ok(repriced.price > 0)
+    assert.equal(repriced.pricesOnRequest, true)
+    assert.equal(repriced.price, 0)
+    assert.equal(repriced.mealOptionsAvailable, true)
+    assert.equal(repriced.extraBedAvailable, true)
   } finally { DB.sqlite.close() }
 })
