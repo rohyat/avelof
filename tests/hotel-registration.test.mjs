@@ -242,7 +242,7 @@ test('request-priced hotel displays add-ons without suggesting they are free', a
       return route.fulfill({ status: 201, json: { saved: true, requestReference: enquiry.reference, reference: 'AVELOF_CSTM_10001' } })
     })
     await page.goto(`${origin}/hotels/${id}`)
-    await page.getByRole('button', { name: 'Book Now', exact: true }).first().click()
+    await page.getByRole('button', { name: 'Bargain Now', exact: true }).first().click()
     const rates = page.locator('.enquiry-form .hotel-rates')
     assert.match(await rates.innerText(), /Price on request/)
     assert.match(await rates.innerText(), /Breakfast and dinner: Ask for price/)
@@ -289,7 +289,7 @@ test('hotel registration, private lookup and moderation integrate with public st
         await page.setViewportSize({ width: 390, height: 844 })
         await page.goto(`${origin}/hotels/${id}`)
         assert.equal(await page.locator('.detail-aside .hotel-rates strong').innerText(), '₹2,900')
-        await page.getByRole('button', { name: 'Book Now', exact: true }).click()
+        await page.getByRole('button', { name: 'Bargain Now', exact: true }).click()
         const form = page.locator('.enquiry-form')
         await form.getByLabel('Room type', { exact: true }).selectOption('Suite')
         const rates = form.locator('.hotel-rates')
@@ -465,7 +465,7 @@ test('hotel registration, private lookup and moderation integrate with public st
           const seasonalNoteBox = await card.locator('.hotel-season-note').boundingBox()
           const maximumRatio = (box.width < 300 ? 1.85 : 1.7) + (mapLinkBox.height + acStatusBox.height + seasonalNoteBox.height + 6) / box.width
           assert.ok(box.height / box.width >= 1.2 && box.height / box.width <= maximumRatio, `Hotel card ratio at ${width}px: ${box.height / box.width}`)
-          for (const action of [card.getByRole('link', { name: 'Explore Now' }), card.getByRole('button', { name: 'Book Now' })]) {
+          for (const action of [card.getByRole('link', { name: 'Explore Now' }), card.getByRole('button', { name: 'Bargain Now' })]) {
             assert.equal(await action.isVisible(), true)
             const contained = await action.evaluate((element) => {
               const actionBox = element.getBoundingClientRect()
@@ -489,14 +489,14 @@ test('hotel registration, private lookup and moderation integrate with public st
         assert.ok((await summary.innerText()).includes('rooms'))
         assert.ok(await summary.getByRole('link', { name: 'View hotel reviews' }).isVisible())
         assert.ok((await summary.boundingBox()).y < (await page.locator('.hotel-detail-photo').boundingBox()).y)
-        assert.equal(await page.locator('.detail-heading').getByRole('button', { name: 'Book Now' }).count(), 0)
-        const bottomBooking = page.locator('.hotel-end-booking').getByRole('button', { name: 'Book Now' })
-        const sidebarBooking = page.locator('.detail-aside').getByRole('button', { name: 'Book Now' })
+        assert.equal(await page.locator('.detail-heading').getByRole('button', { name: 'Bargain Now' }).count(), 0)
+        const bottomBooking = page.locator('.hotel-end-booking').getByRole('button', { name: 'Bargain Now' })
+        const sidebarBooking = page.locator('.detail-aside').getByRole('button', { name: 'Bargain Now' })
         for (const width of [320, 390, 820, 821, 1440]) {
           await page.setViewportSize({ width, height: 900 })
           assert.equal(await bottomBooking.isVisible(), width <= 820)
           assert.equal(await sidebarBooking.isVisible(), true)
-          assert.equal(await page.getByRole('button', { name: 'Book Now', exact: true }).count(), width <= 820 ? 2 : 1)
+          assert.equal(await page.getByRole('button', { name: 'Bargain Now', exact: true }).count(), width <= 820 ? 2 : 1)
           assert.equal(await page.locator('.hotel-detail-layout').evaluate((element) => element.scrollWidth > element.clientWidth), false)
           if (width <= 820) {
             const bottom = await bottomBooking.boundingBox()
@@ -680,7 +680,7 @@ test('hotel registration, private lookup and moderation integrate with public st
         await page.locator('.hotel-room-types-available').waitFor()
         assert.ok((await page.locator('.hotel-room-types-available li').filter({ hasText: 'Family room' }).innerText()).includes('4 people per room'))
         assert.ok((await page.locator('.detail-aside .hotel-rates').innerText()).includes('for 4 people'))
-        await page.locator('.hotel-end-booking').getByRole('button', { name: 'Book Now' }).click()
+        await page.locator('.hotel-end-booking').getByRole('button', { name: 'Bargain Now' }).click()
         const form = page.locator('.enquiry-form')
         const rates = form.locator('.hotel-rates')
         assert.equal(await rates.getByLabel('Room type', { exact: true }).inputValue(), 'Family')
@@ -771,7 +771,7 @@ test('hotel registration, private lookup and moderation integrate with public st
       })
       try {
         await page.goto(`${origin}/hotels`)
-        await page.locator('.hotel-card').getByRole('button', { name: 'Book Now' }).click()
+        await page.locator('.hotel-card').getByRole('button', { name: 'Bargain Now' }).click()
         const form = page.locator('.enquiry-form')
         await form.getByLabel('Adults', { exact: true }).fill('6')
         await form.getByLabel('Children (5 years+)', { exact: true }).fill('2')
@@ -1298,7 +1298,7 @@ test('hotel registration, private lookup and moderation integrate with public st
         assert.equal(new URL(await page.getByRole('link', { name: 'View on Google Maps', exact: true }).getAttribute('href')).searchParams.get('query'), `${hotel.latitude},${hotel.longitude}`)
         assert.equal(await page.getByRole('region', { name: `${hotel.name} hotel photos` }).getAttribute('data-photo-count'), '3')
         assert.ok((await page.locator('.detail-aside').innerText()).includes('Breakfast included'))
-        await page.locator('.detail-aside').getByRole('button', { name: 'Book Now' }).click()
+        await page.locator('.detail-aside').getByRole('button', { name: 'Bargain Now' }).click()
         await page.locator('.selected-hotel-field').waitFor()
         assert.equal(await page.locator('[name="preferredStay"]').inputValue(), `${hotel.name} (${hotelId})`)
         assert.ok((await page.locator('.enquiry-form .hotel-rates').innerText()).includes('4,500'))

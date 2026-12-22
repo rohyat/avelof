@@ -13,7 +13,7 @@ const hotel = {
   breakfastPrice: 200, dinnerPrice: 300, photos: [`/api/hotel-images/${id}/0`],
 }
 
-test('hotel bargaining enquiry collects a budget without displaying or submitting a rate', async () => {
+test('hotel bargaining enquiry keeps options and online price without selecting a room type', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   const page = await browser.newPage({ viewport: { width: 390, height: 900 }, reducedMotion: 'reduce' })
   const { originalPrice, discountPercent, breakfastPrice, dinnerPrice, ...details } = hotel
@@ -37,19 +37,29 @@ test('hotel bargaining enquiry collects a budget without displaying or submittin
       await page.setViewportSize({ width, height: 900 })
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
     }
-    await card.getByRole('button', { name: 'Book Now', exact: true }).click()
+    await card.getByRole('button', { name: 'Bargain Now', exact: true }).click()
     const form = page.locator('.enquiry-form')
     await form.getByLabel('Name', { exact: true }).fill('Test Guest')
     await form.getByLabel('Phone number').fill('9876543210')
     await form.getByLabel('Check-in date', { exact: true }).fill('2027-01-05')
     await form.getByLabel('Check-out date', { exact: true }).fill('2027-01-07')
-    await form.getByLabel('Your desired total budget for the stay (₹, optional)').fill('5000')
+    assert.equal(await form.getByLabel('Room type', { exact: true }).count(), 0)
+    assert.equal(await form.getByLabel('Your desired total budget for the stay (₹, optional)').count(), 0)
+    await form.getByLabel('Adults', { exact: true }).fill('6')
+    await form.getByLabel('Children (5 years+)', { exact: true }).fill('2')
+    assert.equal(await form.getByLabel('Number of rooms', { exact: true }).inputValue(), '1')
+    await form.getByLabel('Lowest total price found online for this stay (₹, optional)').fill('5500')
     await form.getByLabel('Breakfast', { exact: true }).check()
+    await form.getByLabel('Dinner', { exact: true }).check()
     await form.getByLabel('Request one extra bed per room').check()
     await form.getByRole('button', { name: 'Submit enquiry', exact: true }).click()
     await page.getByRole('heading', { name: 'Thank you for submitting your details.' }).waitFor()
-    assert.equal(enquiry.fields.desiredBudget, '5000')
+    assert.equal(enquiry.fields.desiredBudget, undefined)
+    assert.equal(enquiry.fields.roomType, undefined)
+    assert.equal(enquiry.fields.roomCount, '1')
+    assert.equal(enquiry.fields.lowestOnlinePrice, '5500')
     assert.equal(enquiry.fields.breakfast, 'Included')
+    assert.equal(enquiry.fields.dinner, 'Included')
     assert.equal(enquiry.fields.extraBed, 'Included')
     assert.equal(enquiry.fields.hotelPriceBreakdown, undefined)
     assert.match(enquiry.fields.hotelStayEstimate, /Quote requested/)
@@ -59,12 +69,13 @@ test('hotel bargaining enquiry collects a budget without displaying or submittin
 test('hotel owner can prepare a WhatsApp quote without marking it as sent', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   const page = await browser.newPage({ viewport: { width: 390, height: 900 } })
-  const record = { reference: 'AVELOF_HTL_10001', kind: 'hotel', status: 'received', statusVersion: 0, statusUpdatedAt: null, createdAt: '2026-12-22T10:00:00Z', fields: { fullName: 'Test Guest', phoneNumber: '9876543210', preferredStay: 'Hotel Crown Prince', checkInDate: '2027-01-05', checkOutDate: '2027-01-07', desiredBudget: '5000' } }
+  const record = { reference: 'AVELOF_HTL_10001', kind: 'hotel', status: 'received', statusVersion: 0, statusUpdatedAt: null, createdAt: '2026-12-22T10:00:00Z', fields: { fullName: 'Test Guest', phoneNumber: '9876543210', preferredStay: 'Hotel Crown Prince', checkInDate: '2027-01-05', checkOutDate: '2027-01-07', desiredBudget: '5000', lowestOnlinePrice: '5500' } }
   await page.route('**/api/enquiry-access*', (route) => route.fulfill({ json: { enquiries: [record], total: 1, page: 1, pageSize: 25 } }))
   await page.route('**/api/pricing*', (route) => route.fulfill({ json: { discountPercent: 23, version: 1 } }))
   try {
     await page.goto(`${origin}/admin/panel`)
     await page.getByText('AVELOF_HTL_10001', { exact: true }).first().click()
+    assert.match(await page.locator('.enquiry-detail-list').innerText(), /Lowest online total \(₹\)\s+5500/)
     await page.getByLabel('Total quote including taxes (₹)').fill('4800')
     const link = page.getByRole('link', { name: 'Open WhatsApp with quote' })
     const url = new URL(await link.getAttribute('href'))
@@ -76,7 +87,7 @@ test('hotel owner can prepare a WhatsApp quote without marking it as sent', asyn
   } finally { await browser.close() }
 })
 
-test('hotel room-rate Book Now stays visible above details on mobile without changing desktop booking', async () => {
+test('hotel bargaining action stays visible above details on mobile and desktop', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   const page = await browser.newPage({ reducedMotion: 'reduce' })
   await page.route('**/api/pricing', (route) => route.fulfill({ json: { discountPercent: 23, version: 1 } }))
@@ -87,12 +98,12 @@ test('hotel room-rate Book Now stays visible above details on mobile without cha
       await page.setViewportSize({ width, height: 900 })
       await page.goto(`${origin}/hotels/${id}`)
       const panel = page.locator('.hotel-detail-layout .detail-aside')
-      const button = panel.getByRole('button', { name: 'Book Now', exact: true })
+      const button = panel.getByRole('button', { name: 'Bargain Now', exact: true })
       await button.waitFor()
       assert.equal(await button.isVisible(), true)
       const rateBounds = await panel.locator('.hotel-rates').boundingBox()
       const buttonBounds = await button.boundingBox()
-      assert.ok(buttonBounds.y >= rateBounds.y + rateBounds.height, 'Book Now follows the room rate')
+      assert.ok(buttonBounds.y >= rateBounds.y + rateBounds.height, 'Bargain Now follows the room details')
       assert.equal(await page.locator('.hotel-end-booking').isVisible(), width <= 820)
       if (width <= 820) {
         const details = await page.locator('.detail-body').boundingBox()
@@ -105,7 +116,8 @@ test('hotel room-rate Book Now stays visible above details on mobile without cha
       await button.click()
       const form = page.locator('.enquiry-form')
       await form.waitFor()
-      assert.equal(await form.getByLabel('Room type', { exact: true }).inputValue(), 'Deluxe')
+      assert.equal(await form.getByLabel('Room type', { exact: true }).count(), 0)
+      assert.equal(await form.getByLabel('Number of rooms', { exact: true }).inputValue(), '1')
       assert.match(await form.innerText(), /Hotel Crown Prince/)
     }
   } finally { await browser.close() }
@@ -119,7 +131,7 @@ test('hotel calendars allow date selection without disclosing rates', async () =
   await page.route('**/api/hotel-images/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"/>' }))
   try {
     await page.goto(`${origin}/hotels`)
-    await page.locator('.hotel-card').getByRole('button', { name: 'Book Now', exact: true }).click()
+    await page.locator('.hotel-card').getByRole('button', { name: 'Bargain Now', exact: true }).click()
     const form = page.locator('.enquiry-form')
     assert.equal(await form.getByLabel('Start date', { exact: true }).count(), 0)
     assert.equal(await form.getByLabel('End date', { exact: true }).count(), 0)
@@ -186,10 +198,12 @@ test('request-only hotel rooms accept dates and save an enquiry without a zero t
     await card.waitFor()
     assert.ok((await card.locator('.hotel-rates').innerText()).includes("Tell us your price. Let's bargain."))
     assert.doesNotMatch(await card.locator('.hotel-rates').innerText(), /₹0(?:\D|$)/)
-    await card.getByRole('button', { name: 'Book Now', exact: true }).click()
+    await card.getByRole('button', { name: 'Bargain Now', exact: true }).click()
     const form = page.locator('.enquiry-form')
     await form.waitFor()
-    await form.getByLabel('Room type', { exact: true }).selectOption('Room details on request')
+    assert.equal(await form.getByLabel('Room type', { exact: true }).count(), 0)
+    assert.equal(await form.getByLabel('Breakfast', { exact: true }).count(), 1)
+    assert.equal(await form.getByLabel('Request one extra bed per room').count(), 1)
     assert.ok((await form.locator('.hotel-rates').innerText()).includes("Tell us your price. Let's bargain."))
     assert.doesNotMatch(await form.locator('.hotel-rates').innerText(), /₹0(?:\D|$)/)
     await form.getByLabel('Check-in date', { exact: true }).fill('2026-12-05')
@@ -198,7 +212,8 @@ test('request-only hotel rooms accept dates and save an enquiry without a zero t
     await form.getByLabel('Phone number').fill('9876543210')
     await form.getByRole('button', { name: 'Submit enquiry', exact: true }).click()
     await page.getByRole('heading', { name: 'Thank you for submitting your details.' }).waitFor()
-    assert.equal(enquiry.fields.roomType, 'Room details on request')
+    assert.equal(enquiry.fields.roomType, undefined)
+    assert.equal(enquiry.fields.lowestOnlinePrice, '')
     assert.match(enquiry.fields.hotelStayEstimate, /Quote requested/)
     assert.equal(enquiry.fields.hotelPriceBreakdown, undefined)
     assert.doesNotMatch(JSON.stringify(enquiry.fields), /₹0/)

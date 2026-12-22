@@ -745,19 +745,22 @@ test('hotel bargaining budgets are private and available to the signed-in owner'
   try {
     const body = payload('hotel')
     body.fields.desiredBudget = '54321'
+    body.fields.lowestOnlinePrice = '65432'
     body.fields.customDetails = 'A quiet room, please'
     const response = await send(DB, body)
     assert.equal(response.status, 201)
     const receipt = await response.json()
     const publicResult = await (await access(DB, { action: 'booking-search', identifier: receipt.reference })).json()
-    assert.doesNotMatch(JSON.stringify(publicResult), /54321|A quiet room/)
+    assert.doesNotMatch(JSON.stringify(publicResult), /54321|65432|A quiet room/)
     const login = await access(DB, { action: 'admin-login', code: '123456789012345678901234567890123456789012345678' })
     const Cookie = login.headers.get('Set-Cookie').split(';')[0]
     const owner = await (await access(DB, undefined, { headers: { Cookie } })).json()
     assert.equal(owner.enquiries[0].fields.desiredBudget, '54321')
+    assert.equal(owner.enquiries[0].fields.lowestOnlinePrice, '65432')
     assert.equal(owner.enquiries[0].fields.customDetails, 'A quiet room, please')
     for (const invalid of ['-1', '2.5', '10000000', 'abc']) {
       assert.equal((await send(DB, { ...body, reference: `AV-${crypto.randomUUID().toUpperCase()}`, fields: { ...body.fields, desiredBudget: invalid } })).status, 400)
+      assert.equal((await send(DB, { ...body, reference: `AV-${crypto.randomUUID().toUpperCase()}`, fields: { ...body.fields, lowestOnlinePrice: invalid } })).status, 400)
     }
   } finally { DB.sqlite.close() }
 })
@@ -1529,6 +1532,11 @@ test('hotel enquiries preserve room quantities and reject insufficient capacity 
     const family = { ...body, reference: payload().reference, fields: { ...body.fields, roomType: 'Family', roomCount: '2' } }
     assert.equal((await send(DB, family)).status, 201)
     assert.equal((await send(DB, { ...family, reference: payload().reference, fields: { ...family.fields, roomCount: '1' } })).status, 400)
+    const unspecified = { ...body, reference: payload().reference, fields: { ...body.fields, roomType: undefined, roomCount: '1' } }
+    assert.equal((await send(DB, unspecified)).status, 201)
+    const savedUnspecified = JSON.parse(DB.sqlite.prepare('SELECT fields_json FROM enquiries WHERE reference = ?').get(unspecified.reference).fields_json)
+    assert.equal(savedUnspecified.roomType, undefined)
+    assert.equal(savedUnspecified.roomCount, '1')
     assert.equal((await send(DB, { ...body, reference: payload().reference, fields: { ...body.fields, adults: '100', children: '1', roomCount: '100' } })).status, 400)
     const planned = payload()
     Object.assign(planned.fields, { adults: '6', children: '2', placesToVisit: 'Day 1: selected hotel; rooms: 4; all rooms per night: INR 12,000', selectedDestinations: 'Srinagar', selectedActivities: 'Srinagar: Dal Lake shikara ride (Weather permitting)', unionCabRequests: 'Add union cabs in Pahalgam for Aru Valley, Betaab Valley and Chandanwari.', carRental: 'Tempo Traveller 12-seater' })

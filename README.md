@@ -168,7 +168,7 @@ saved choice takes precedence. No migration or destructive record rewrite is nee
 
 Hotel room, meal and extra-bed rates are no longer published to guests. Existing
 partner/admin rates remain stored without modification. Guests can submit a
-hotel enquiry with an optional total budget and preferences; the owner reviews
+hotel enquiry with an optional lowest online price, meal and extra-bed requests and preferences; the owner reviews
 it and can open a WhatsApp draft with a tax-inclusive quote. The owner must send
 the message manually; the draft is not stored and does not confirm a booking.
 Hotel rates are not included in public trip-planner estimates.

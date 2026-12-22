@@ -56,7 +56,7 @@ test('compare hotels and houseboats in a simple popup with alphabetical dropdown
       await page.setViewportSize({ width, height: 900 })
       const actions = card.locator('.hotel-card-actions')
       const explore = await actions.getByRole('link', { name: 'Explore Now', exact: true }).boundingBox()
-      const book = await actions.getByRole('button', { name: 'Book Now', exact: true }).boundingBox()
+      const book = await actions.getByRole('button', { name: 'Bargain Now', exact: true }).boundingBox()
       const compare = await actions.getByRole('button', { name: 'Compare', exact: true }).boundingBox()
       const ac = await card.locator('.hotel-ac-status').boundingBox()
       assert.ok(Math.abs(explore.y - book.y) < 1)
@@ -121,7 +121,7 @@ test('compare hotels and houseboats in a simple popup with alphabetical dropdown
         assert.ok(right.x >= left.x + left.width - 1)
       }
     }
-    await page.getByRole('region', { name: 'Explore or enquire', exact: true }).getByRole('button', { name: 'Book Now', exact: true }).nth(1).click()
+    await page.getByRole('region', { name: 'Explore or enquire', exact: true }).getByRole('button', { name: 'Bargain Now', exact: true }).nth(1).click()
     const dialog = page.getByRole('dialog', { name: 'Send us your hotel enquiry.', exact: true })
     await dialog.locator('.selected-hotel-field strong').waitFor()
     assert.equal(await dialog.locator('.selected-hotel-field strong').innerText(), 'Lake Houseboat')
@@ -130,7 +130,7 @@ test('compare hotels and houseboats in a simple popup with alphabetical dropdown
       await page.setViewportSize({ width, height: 900 })
       await page.goto(`${origin}/hotels/${firstId}`)
       const actions = page.locator('.hotel-detail-actions')
-      const book = actions.getByRole('button', { name: 'Book Now', exact: true })
+      const book = actions.getByRole('button', { name: 'Bargain Now', exact: true })
       const compare = actions.getByRole('button', { name: 'Compare', exact: true })
       await compare.waitFor()
       const bookBox = await book.boundingBox()

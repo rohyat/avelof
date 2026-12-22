@@ -76,7 +76,7 @@ export function HotelComparison({ region, initialLeft = '', initialRight = '', o
     { label: 'Amenities', render: (hotel) => hotel.facilities.length ? <ul>{hotel.facilities.map((facility) => <li key={facility}><HotelFeature label={facility} /></li>)}</ul> : <p>Not listed</p> },
     { label: 'Highlights', render: (hotel) => hotel.highlights.length ? <ul>{hotel.highlights.map((highlight) => <li key={highlight}><HotelFeature label={highlight} /></li>)}</ul> : <p>Not listed</p> },
     { label: 'Check-in & check-out', render: (hotel) => <><p>Check-in: {hotel.checkIn}</p><p>Check-out: {hotel.checkOut}</p></> },
-    { label: 'Explore or enquire', render: (hotel) => <div className="hotel-compare-actions"><Link className="button button-outline" to={`${directory}/${hotel.id}`} onClick={onClose}>View details</Link><button type="button" className="button button-dark" onClick={() => { onClose?.(); openBooking('hotel', hotelSelectionValue(hotel)) }}>Book Now</button></div> },
+    { label: 'Explore or enquire', render: (hotel) => <div className="hotel-compare-actions"><Link className="button button-outline" to={`${directory}/${hotel.id}`} onClick={onClose}>View details</Link><button type="button" className="button button-dark" onClick={() => { onClose?.(); openBooking('hotel', hotelSelectionValue(hotel)) }}>Bargain Now</button></div> },
   ]
   return <div className="hotel-comparison-content">
     {loading && <p role="status">Loading hotels to compare...</p>}

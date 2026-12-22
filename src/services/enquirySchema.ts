@@ -33,6 +33,7 @@ export const enquirySchema = z.object({
     preferredStay: shortText.optional(),
     stayDuration: shortText.optional(),
     desiredBudget: z.string().regex(/^(?:[1-9]\d{0,6})?$/).optional(),
+    lowestOnlinePrice: z.string().regex(/^(?:[1-9]\d{0,6})?$/).optional(),
     breakfast: z.enum(['Included', 'Not included']).optional(),
     dinner: z.enum(['Included', 'Not included']).optional(),
     extraBed: z.enum(['Included', 'Not included']).optional(),
@@ -63,7 +64,7 @@ export const enquirySchema = z.object({
     context.addIssue({ code: 'custom', message: 'Provide the traveller count for your enquiry.', path: ['fields'] })
   }
   const start = kind === 'hotel' ? fields.checkInDate : kind === 'car' ? fields.startDate : fields.arrivalDate
-  if (fields.roomCount !== undefined && (kind !== 'hotel' || Number(fields.roomCount) < minimumHotelRooms(Number(fields.adults) + Number(fields.children), fields.roomType))) {
+  if (fields.roomCount !== undefined && (kind !== 'hotel' || fields.roomType !== undefined && Number(fields.roomCount) < minimumHotelRooms(Number(fields.adults) + Number(fields.children), fields.roomType))) {
     context.addIssue({ code: 'custom', message: 'Choose enough rooms for every guest, including children.', path: ['fields', 'roomCount'] })
   }
   if ((plannedTrip || fields.roomCount !== undefined) && fields.adults !== undefined && fields.children !== undefined && Number(fields.adults) + Number(fields.children) > 100) {
