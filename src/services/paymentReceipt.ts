@@ -74,8 +74,8 @@ export async function buildPaymentReceiptPdf(input: PaymentReceipt) {
     ['PHONE NUMBER', data.guestPhone],
     ['TRIP / PACKAGE', data.title],
     ['LOCAL TRANSPORT OPTIONS', data.transportOption === 'with'
-      ? '[X] With union cabs and chain vehicles\n[ ] Without union cabs and chain vehicles'
-      : '[ ] With union cabs and chain vehicles\n[X] Without union cabs and chain vehicles'],
+      ? 'With union cabs and chain vehicles'
+      : 'Without union cabs and chain vehicles'],
     ['PRICE BASIS', data.perPersonPricing ? `${money(data.perPersonPricing.pricePerPerson)} per person x ${data.perPersonPricing.persons} persons` : 'Agreed total payment'],
     ['PAYMENT METHOD', data.paymentMethod],
     ['TRANSACTION REFERENCE', data.transactionReference || 'Not provided'],
