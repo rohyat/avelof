@@ -4,7 +4,7 @@ import type { OwnerBooking, OwnerBookingFields } from './ownerBookingSchema'
 import { localToday } from './ownerBookingNights'
 import { HotelError, requestHotel } from './hotelService'
 
-const listSchema = z.object({ bookings: z.array(ownerBookingRecordSchema), total: z.number().int().min(0), page: z.number().int().min(1), pageSize: z.literal(25), summary: z.object({ sales: z.number(), hotelPaid: z.number(), driverVehiclePaid: z.number(), extraCharges: z.number(), profit: z.number() }) })
+const listSchema = z.object({ bookings: z.array(ownerBookingRecordSchema), total: z.number().int().min(0), page: z.number().int().min(1), pageSize: z.literal(25), summary: z.object({ sales: z.number(), hotelCost: z.number(), driverVehicleCost: z.number(), extraCharges: z.number(), profit: z.number() }) })
 const responseSchema = z.object({ booking: ownerBookingRecordSchema })
 const exportSchema = z.object({ bookings: z.array(ownerBookingRecordSchema) })
 

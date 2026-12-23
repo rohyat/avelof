@@ -10,7 +10,7 @@ import { hotelsInLocation, useRegisteredHotels, HotelError } from '../services/h
 import { bookingDates, ownerBookingFieldsSchema } from '../services/ownerBookingSchema'
 import type { OwnerBooking } from '../services/ownerBookingSchema'
 import { bookingStatus, bookingStatusLabels, localToday, nightDates, nightRowsFromStays, staysFromNights } from '../services/ownerBookingNights'
-import { settledAmounts } from '../services/ownerBookingMoney'
+import { isSettled, settledAmounts } from '../services/ownerBookingMoney'
 import type { NightRow } from '../services/ownerBookingNights'
 import { exportOwnerBookings, listOwnerBookings, saveOwnerBooking } from '../services/ownerBookingService'
 import './guestManagement.css'
@@ -85,9 +85,11 @@ export default function OwnerBookingsPage() {
   function edit(booking: OwnerBooking) {
     if (editor && !window.confirm('Discard your unsaved booking changes?')) return
     setError(''); setNotice('')
+    // Completed bookings with untouched payments open with paid equal to the full amounts.
+    const settled = isSettled(booking, localToday())
     const nightRows = nightRowsFromStays(nightDates(booking.startDate, booking.endDate), booking.stays)
-    const nights = Object.fromEntries(nightRows.map(night => [night.date, { location: night.location, hotel: night.hotel, total: night.hotel ? toRupees(night.total) : '', paid: night.hotel ? toRupees(night.paid) : '' }]))
-    setEditor({ ...booking, previous: booking, routes: Object.fromEntries(booking.days.map(day => [day.date, day.route])), nights, total: toRupees(booking.total), paid: toRupees(booking.paid), driverVehicleTotal: toRupees(booking.driverVehicleTotal), driverVehiclePaid: toRupees(booking.driverVehiclePaid), unionCabTotal: toRupees(booking.unionCabTotal), extraCharges: toRupees(booking.extraCharges), settleOnComplete: booking.settleOnComplete })
+    const nights = Object.fromEntries(nightRows.map(night => [night.date, { location: night.location, hotel: night.hotel, total: night.hotel ? toRupees(night.total) : '', paid: night.hotel ? toRupees(settled ? night.total : night.paid) : '' }]))
+    setEditor({ ...booking, previous: booking, routes: Object.fromEntries(booking.days.map(day => [day.date, day.route])), nights, total: toRupees(booking.total), paid: toRupees(settled ? booking.total : booking.paid), driverVehicleTotal: toRupees(booking.driverVehicleTotal), driverVehiclePaid: toRupees(settled ? booking.driverVehicleTotal : booking.driverVehiclePaid), unionCabTotal: toRupees(booking.unionCabTotal), extraCharges: toRupees(booking.extraCharges), settleOnComplete: booking.settleOnComplete })
   }
   function markPaidEdited() {
     setEditor(current => current ? { ...current, settleOnComplete: false } : current)
@@ -222,7 +224,7 @@ export default function OwnerBookingsPage() {
           <div className="guest-actions"><button className="button button-dark" type="submit"><Save size={16} /> {busy ? 'Saving...' : 'Save booking'}</button><button type="button" className="button button-outline" onClick={() => { if (window.confirm('Discard your unsaved booking changes?')) { setEditor(null); setError('') } }}>Cancel</button></div>
         </fieldset>
       </form>}
-      {loading ? <p role="status">Loading bookings...</p> : listing && <><section className="booking-summary" aria-label="Sales and profit"><h2>Sales and profit</h2><dl><div><dt>Sales</dt><dd>{formatMoney(listing.summary.sales)}</dd></div><div><dt>Hotels paid</dt><dd>{formatMoney(listing.summary.hotelPaid)}</dd></div><div><dt>Driver and vehicle paid</dt><dd>{formatMoney(listing.summary.driverVehiclePaid)}</dd></div><div><dt>Extra charges</dt><dd>{formatMoney(listing.summary.extraCharges)}</dd></div><div><dt>Profit</dt><dd>{formatMoney(listing.summary.profit)}</dd></div></dl></section><h2>{filters.date ? `Bookings on ${filters.date}` : 'All bookings'}</h2><p>{listing.total} {listing.total === 1 ? 'booking' : 'bookings'}</p><ul className="guest-list">{listing.bookings.map(booking => {
+      {loading ? <p role="status">Loading bookings...</p> : listing && <><section className="booking-summary" aria-label="Sales and profit"><h2>Sales and profit</h2><dl><div><dt>Sales</dt><dd>{formatMoney(listing.summary.sales)}</dd></div><div><dt>Hotel cost</dt><dd>{formatMoney(listing.summary.hotelCost)}</dd></div><div><dt>Driver and vehicle cost</dt><dd>{formatMoney(listing.summary.driverVehicleCost)}</dd></div><div><dt>Extra charges</dt><dd>{formatMoney(listing.summary.extraCharges)}</dd></div><div><dt>Profit</dt><dd>{formatMoney(listing.summary.profit)}</dd></div></dl></section><h2>{filters.date ? `Bookings on ${filters.date}` : 'All bookings'}</h2><p>{listing.total} {listing.total === 1 ? 'booking' : 'bookings'}</p><ul className="guest-list">{listing.bookings.map(booking => {
         const amounts = settledAmounts(booking, today)
         const status = bookingStatus(booking.startDate, booking.endDate, today)
         const selectedDay = booking.days.find(day => day.date === filters.date)

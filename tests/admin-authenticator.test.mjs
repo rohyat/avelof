@@ -93,7 +93,7 @@ test('admin sections keep the same single-row order while navigating', async () 
     const path = new URL(route.request().url()).pathname
     if (path === '/api/enquiry-access') return route.fulfill({ json: { ...emptyList, enquiries: [] } })
     if (path === '/api/guests') return route.fulfill({ json: { ...emptyList, guests: [] } })
-    if (path === '/api/owner-bookings') return route.fulfill({ json: { ...emptyList, bookings: [], summary: { sales: 0, hotelPaid: 0, driverVehiclePaid: 0, extraCharges: 0, profit: 0 } } })
+    if (path === '/api/owner-bookings') return route.fulfill({ json: { ...emptyList, bookings: [], summary: { sales: 0, hotelCost: 0, driverVehicleCost: 0, extraCharges: 0, profit: 0 } } })
     if (path === '/api/admin-session') return route.fulfill({ json: { authorized: true } })
     if (path === '/api/itineraries') return route.fulfill({ json: { authorized: true, storage: false } })
     if (path === '/api/reviews') return route.fulfill({ json: { ...emptyList, reviews: [], averageRating: null } })

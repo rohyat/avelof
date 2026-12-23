@@ -47,7 +47,7 @@ export const onRequest: PagesFunction<AccessEnv> = async ({ request, env }) => {
         const count = await DB.prepare(`SELECT count(*) AS total FROM owner_bookings ${where}`).bind(...params).first<{ total: number }>()
         const rows = await DB.prepare(`SELECT ${columns} FROM owner_bookings ${where} ${order} LIMIT 25 OFFSET ?`).bind(...params, today, today, today, (page - 1) * 25).all<Row>()
         const everything = await DB.prepare('SELECT details FROM owner_bookings').all<{ details: string }>()
-        const summary = bookingSummary(everything.results.map(row => ownerBookingFieldsSchema.parse(JSON.parse(row.details))), today)
+        const summary = bookingSummary(everything.results.map(row => ownerBookingFieldsSchema.parse(JSON.parse(row.details))))
         return privateReply({ bookings: rows.results.map(record), total: count?.total ?? 0, page, pageSize: 25, summary })
       }
       const parsed = ownerBookingCreateSchema.safeParse(input)

@@ -17,14 +17,14 @@ export function settledAmounts(booking: MoneyBooking, today: string) {
   }
 }
 
-export function bookingSummary(bookings: MoneyBooking[], today: string) {
-  const totals = { sales: 0, hotelPaid: 0, driverVehiclePaid: 0, extraCharges: 0 }
+// Profit uses full costs, so unpaid balances do not reduce it.
+export function bookingSummary(bookings: MoneyBooking[]) {
+  const totals = { sales: 0, hotelCost: 0, driverVehicleCost: 0, extraCharges: 0 }
   for (const booking of bookings) {
-    const amounts = settledAmounts(booking, today)
     totals.sales += booking.total
-    totals.hotelPaid += amounts.hotelPaid.reduce((sum, paid) => sum + paid, 0)
-    totals.driverVehiclePaid += amounts.driverVehiclePaid
+    totals.hotelCost += booking.stays.reduce((sum, stay) => sum + stay.total, 0)
+    totals.driverVehicleCost += booking.driverVehicleTotal
     totals.extraCharges += booking.extraCharges + booking.unionCabTotal
   }
-  return { ...totals, profit: totals.sales - totals.hotelPaid - totals.driverVehiclePaid - totals.extraCharges }
+  return { ...totals, profit: totals.sales - totals.hotelCost - totals.driverVehicleCost - totals.extraCharges }
 }

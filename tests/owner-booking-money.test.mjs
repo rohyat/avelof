@@ -28,11 +28,11 @@ test('running bookings keep entered payments', () => {
   assert.equal(amounts.driverVehiclePaid, 3000)
 })
 
-test('summary profit is sales minus hotels, driver and vehicle payments, union cabs and extra charges', () => {
-  const summary = bookingSummary([base, { ...base, settleOnComplete: false, total: 50000 }], '2027-01-06')
+test('summary profit is sales minus full hotel and driver costs, union cabs and extra charges', () => {
+  const summary = bookingSummary([base, { ...base, settleOnComplete: false, total: 50000 }])
   assert.equal(summary.sales, 150000)
-  assert.equal(summary.hotelPaid, 20000)
-  assert.equal(summary.driverVehiclePaid, 6000)
+  assert.equal(summary.hotelCost, 60000)
+  assert.equal(summary.driverVehicleCost, 18000)
   assert.equal(summary.extraCharges, 1600)
-  assert.equal(summary.profit, 150000 - 20000 - 6000 - 1600)
+  assert.equal(summary.profit, 150000 - 60000 - 18000 - 1600)
 })
