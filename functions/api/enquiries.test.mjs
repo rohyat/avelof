@@ -63,7 +63,7 @@ test('guest management is private, validates and persists only follow-up details
     const env = { DB, ENQUIRY_ACCESS_SECRET: 'test-secret-with-more-than-thirty-two-characters', ENQUIRY_ADMIN_CODE_HASH: await hashText('123456789012345678901234567890123456789012345678') }
     const token = await createAdminSession(env)
     const request = (method, body, { authenticated = true, origin = 'https://avelof.test' } = {}) => onGuestsRequest({ env, request: new Request('https://avelof.test/api/guests', { method, headers: { Origin: origin, 'Content-Type': 'application/json', ...(authenticated ? { Cookie: `__Host-avelof_admin=${token}` } : {}) }, body: JSON.stringify(body) }) })
-    const input = { action: 'create', id: crypto.randomUUID(), name: 'Test guest', phone: '\u2066+91 98765\u201143210\u2069', startDate: '2027-01-15', days: 5, people: 4, pricePerPerson: 8000, comment: 'Shared the package' }
+    const input = { action: 'create', id: crypto.randomUUID(), name: 'Test guest', phone: '\u2066+91 98765\u201143210\u2069', startDate: '2027-01-15', endDate: '', ticketsBooked: 'not-sure', days: 5, people: 4, pricePerPerson: 8000, comment: 'Shared the package' }
     assert.equal((await request('POST', input, { authenticated: false })).status, 401)
     assert.equal((await request('POST', input, { origin: 'https://elsewhere.test' })).status, 403)
     assert.equal((await onGuestsRequest({ env, request: new Request('http://avelof.test/api/guests', { method: 'POST', headers: { Origin: 'http://avelof.test', 'Content-Type': 'application/json' }, body: JSON.stringify(input) }) })).status, 403)

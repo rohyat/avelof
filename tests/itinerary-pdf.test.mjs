@@ -5,12 +5,18 @@ import { chromium } from 'playwright'
 import { destinations, tourPackages } from '../src/data/catalog.ts'
 import { business } from '../src/config.ts'
 import { brandPromises } from '../src/data/brandPromises.ts'
-import { kashmirPhotosForPdf } from '../src/data/kashmirPhotoGallery.ts'
+import { kashmirPhotoGallery, kashmirPhotosForPdf } from '../src/data/kashmirPhotoGallery.ts'
 import { localTrekPhotos } from '../src/data/localTrips.ts'
+import { catalogPhotos as catalogPreviewPhotos, providedDestinationPhotos } from '../src/data/previewPhotos.ts'
 import { buildBrandedItineraryPdf, tourPackagePdfData, ladakhJourneyPdfData } from '../src/services/itineraryPdf.ts'
 import { ladakhJourneys, ladakhJourneyPhotos } from '../src/data/ladakhJourneys.ts'
 
 const origin = process.env.AVELOF_HOTEL_TEST_URL || 'http://127.0.0.1:8792'
+const approvedPhotoPaths = new Set([
+  ...kashmirPhotosForPdf.map((photo) => photo.image),
+  ...Object.values(catalogPreviewPhotos),
+  providedDestinationPhotos.homeHero,
+])
 const nativeFetch = globalThis.fetch
 globalThis.fetch = async (input, init) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.pathname : input.url
@@ -63,9 +69,8 @@ test('all supplied photos exist and are used in relevant package and destination
     assert.ok(bytes.length > 10_000, `${photo.image} is present and optimized`)
     assert.ok(catalogPhotos.includes(photo.image), `${photo.image} is mapped into a package or destination gallery`)
   }
-  const suppliedPhotoPaths = new Set(kashmirPhotosForPdf.map((photo) => photo.image))
   for (const image of [...catalogPhotos, ...Object.values(localTrekPhotos).map((photo) => photo.image)]) {
-    assert.ok(suppliedPhotoPaths.has(image), `${image} uses a supplied photo without a printed destination name`)
+    assert.ok(approvedPhotoPaths.has(image), `${image} is an approved gallery photo without a printed destination name`)
   }
 })
 
@@ -203,16 +208,15 @@ test('Premium includes a Sonamarg day trip and the final night in Srinagar', () 
   assert.match(premium.itinerary[1].detail, /return to Srinagar/)
   assert.match(premium.itinerary[4].detail, /Srinagar by evening/)
   assert.match(premium.itinerary[5].detail, /from your Srinagar hotel/)
-  assert.ok(premium.gallery.includes('/images/destinations/kashmir-snowy-peaks.jpg'))
+  assert.ok(premium.gallery.includes(kashmirPhotoGallery.houseboat.image))
   assert.deepEqual(tourPackagePdfData(premium).days, premium.itinerary.map((day) => ({ label: day.day, title: day.title, detail: day.detail })))
 })
 
-test('destination and local-trek pages display only supplied unlabelled gallery photos', async () => {
+test('destination and local-trek pages display only approved unlabelled gallery photos', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   const page = await browser.newPage({ viewport: { width: 390, height: 900 }, reducedMotion: 'reduce' })
   await page.route('**/api/pricing', (route) => route.fulfill({ json: { discountPercent: 23, version: 1 } }))
   await page.route('**/api/hotels*', (route) => route.fulfill({ json: { hotels: [], total: 0, page: 1, pageSize: 25 } }))
-  const suppliedPhotoPaths = new Set(kashmirPhotosForPdf.map((photo) => photo.image))
   try {
     for (const [path, selector] of [['/destinations', '.destination-photo-frame img'], ['/local-trips', '#local-treks .local-discovery-photo']]) {
       await page.goto(`${origin}${path}`)
@@ -225,7 +229,7 @@ test('destination and local-trek pages display only supplied unlabelled gallery 
           img.loading = 'eager'
           await img.decode().catch((cause) => { throw new Error(`Could not decode ${img.src}`, { cause }) })
         })
-        assert.ok(suppliedPhotoPaths.has(await image.getAttribute('src')), `${path} uses supplied photos`)
+        assert.ok(approvedPhotoPaths.has(await image.getAttribute('src')), `${path} uses approved photos`)
         assert.ok(await image.evaluate((img) => img.naturalWidth > 0), `${path} image loads`)
       }
       assert.equal(await documentWidthOverflows(page), false)
