@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { ArrowRight, CalendarDays, Check, CircleCheck, Copy, MessageCircle, UserRound, X } from 'lucide-react'
+import { ArrowRight, CalendarDays, CarFront, Check, CircleCheck, Copy, MessageCircle, UserRound, Users, X } from 'lucide-react'
 import DateInput from './DateInput'
 import HotelDateInput from './HotelDateInput'
 import DateCalendarInput from './DateCalendarInput'
@@ -11,6 +11,7 @@ import { indianPhoneNumber } from '../services/phoneNumbers'
 import { hotelSelectionValue, useRegisteredHotels } from '../services/hotelService'
 import HotelRates from './HotelRates'
 import NumberStepper from './NumberStepper'
+import EnquirySectionHeading from './EnquirySectionHeading'
 import RegularPrice from './RegularPrice'
 import { hotelPackagePriceInclusions, packagePriceForNights } from '../services/pricing'
 import { usePricing, useTourPackages } from '../services/pricingContext'
@@ -138,12 +139,13 @@ export function EnquiryForm({ kind = 'package', selectedItem, onPrepared, additi
     {submitting && <SubmissionProgress title="Saving your enquiry">Please keep this page open while we save your enquiry. This does not confirm a booking.</SubmissionProgress>}
     {children}
     <label className="enquiry-honeypot" aria-hidden="true">Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
-    {kind === 'hotel' && <div className="hotel-enquiry-heading"><UserRound size={18} aria-hidden="true" /><span>Your contact details</span></div>}
+    <EnquirySectionHeading icon={UserRound}>Your contact details</EnquirySectionHeading>
     <div className="form-grid">
       <label>Name<input name="fullName" type="text" autoComplete="name" autoCapitalize="words" required maxLength={100} placeholder="Your full name" /></label>
       <label>Phone number<input name="phoneNumber" type="tel" autoComplete="tel" inputMode="tel" required pattern={'[+0-9\\s\\(\\)\\-]{7,25}'} onBlur={(event) => { const phone = indianPhoneNumber(event.currentTarget.value); if (phone) event.currentTarget.value = phone }} title="Enter your 10-digit Indian phone number. The 91 or +91 prefix is optional." placeholder="10-digit phone number" /></label>
     </div>
     {!plannerDates && (kind === 'car' || kind === 'package') && <>
+      <EnquirySectionHeading icon={CalendarDays}>Your travel dates</EnquirySectionHeading>
       <div className="form-grid trip-dates enquiry-date-fields">
         {fixedPackage ? <DateCalendarInput label="Start date" name="arrivalDate" value={checkInDate} onChange={setCheckInDate} defaultOpen helpText="Select your package start date. The end date is calculated from the included nights." /> : <label>Start date<DateInput name={kind === 'package' ? 'arrivalDate' : 'startDate'} value={checkInDate} onChange={(event) => setCheckInDate(event.target.value)} required /></label>}
         {!fixedPackage && <label>End date<DateInput name={kind === 'package' ? 'departureDate' : 'endDate'} value={checkOutDate} min={kind === 'package' ? earliestCheckout : checkInDate || undefined} onChange={(event) => setCheckOutDate(event.target.value)} required /></label>}
@@ -167,7 +169,7 @@ export function EnquiryForm({ kind = 'package', selectedItem, onPrepared, additi
     {kind === 'hotel' && (lockedHotel
       ? <div className="full-field selected-hotel-field"><span>Selected hotel</span><strong>{lockedHotel.name}</strong>{lockedHotel.exactLocation && <span>{hotelLocationLabel(lockedHotel)}</span>}<input type="hidden" name="preferredStay" value={hotelSelectionValue(lockedHotel)} /></div>
       : <label className="full-field">Preferred stay<select name="preferredStay" value={preferredStay} disabled={!availableHotels.length} required onChange={(event) => { setPreferredStay(event.target.value); setHotelMeals({ breakfast: false, dinner: false }); setExtraBedRooms([]); setRooms(undefined) }}>{!preferredStay && <option value="">No approved hotels available</option>}{selectedItem && !selectedHotel && <option value={selectedItem}>{selectedItem}</option>}{availableHotels.map((hotel) => <option key={hotel.id} value={hotelSelectionValue(hotel)}>{hotel.name} - {hotelLocationLabel(hotel)} - {hotelCategoryLabel(hotel.category.replace(/ package$/i, ''))}</option>)}</select></label>)}
-    {plannerDates ? <p className="privacy-note">Your dates, guests, places, vehicle and hotel choices are included in this enquiry. Use Back to change your plan.</p> : <fieldset className="guest-fields"><legend>{kind === 'car' ? 'Who will travel?' : 'Who will stay?'}</legend>
+    {plannerDates ? <p className="privacy-note">Your dates, guests, places, vehicle and hotel choices are included in this enquiry. Use Back to change your plan.</p> : <fieldset className="guest-fields"><legend><span className="enquiry-legend-heading"><Users size={18} aria-hidden="true" />{kind === 'car' ? 'Who will travel?' : 'Who will stay?'}</span></legend>
       <div className="form-grid">
         {kind === 'hotel' ? <><NumberStepper label="Adults" name="adults" min={1} max={100} value={adults} onChange={setAdults} /><NumberStepper label="Children (5 years+)" name="children" min={0} max={100} value={childCount} onChange={setChildCount} /></> : <><label>Adults<input name="adults" type="number" min="1" max="100" value={adults} onChange={(event) => setAdults(event.target.value)} required /></label><label>Children (5 years+)<input name="children" type="number" min="0" max="100" value={childCount} onChange={(event) => setChildCount(event.target.value)} required /></label></>}
       </div>
@@ -175,7 +177,7 @@ export function EnquiryForm({ kind = 'package', selectedItem, onPrepared, additi
       {(kind === 'package' || kind === 'contact') && <label className="full-field">Travelling as<select name="travelGroup" defaultValue="Couple"><option>Couple</option><option>Family</option><option>Friends</option><option>Solo traveller</option><option>Group</option></select></label>}
     </fieldset>}
     {kind === 'hotel' ? <>
-      <div className="hotel-enquiry-heading"><CalendarDays size={18} aria-hidden="true" /><span>Your stay dates</span></div>
+      <EnquirySectionHeading icon={CalendarDays}>Your stay dates</EnquirySectionHeading>
       <div className="form-grid trip-dates enquiry-date-fields hotel-enquiry-dates">
         <HotelDateInput label="Check-in date" name="checkInDate" value={checkInDate} onChange={setCheckInDate} allowUnpriced />
         <HotelDateInput label="Check-out date" name="checkOutDate" value={checkOutDate} min={earliestCheckout} onChange={setCheckOutDate} checkout />
@@ -187,7 +189,7 @@ export function EnquiryForm({ kind = 'package', selectedItem, onPrepared, additi
       {selectedHotel && <HotelRates key={selectedHotel.id} hotel={selectedHotel} unassignedRoom people={people} rooms={rooms} onRoomsChange={(value) => { setRooms(value); if (/^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 100) setExtraBedRooms((current) => current.filter((room) => room <= Number(value))) }} extraBedRooms={extraBedRooms} onExtraBedRoomsChange={setExtraBedRooms} onChange={(breakfast, dinner) => setHotelMeals({ breakfast, dinner })} />}
       <label className="full-field">Lowest total price found online for this stay (₹, optional)<input name="lowestOnlinePrice" type="number" min="1" max="9999999" step="1" inputMode="numeric" placeholder="Lowest online price" /><small>Use the same dates and rooms, including taxes and fees if shown.</small></label>
       <p className="privacy-note">We'll discuss the room type, rate and availability with you on WhatsApp; your enquiry is not a confirmed booking.</p>
-    </> : !plannerDates && <label className="full-field">{kind === 'car' ? 'Preferred vehicle' : 'Car rental'}<select name="carRental" value={preferredCar} onChange={(event) => setPreferredCar(event.target.value)}>
+    </> : !plannerDates && <label className="full-field"><span className="enquiry-field-heading"><CarFront size={17} aria-hidden="true" />{kind === 'car' ? 'Preferred vehicle' : 'Car rental'}</span><select name="carRental" value={preferredCar} onChange={(event) => setPreferredCar(event.target.value)}>
       {rentalCars.map((car) => <option key={car.id} value={car.name}>{car.name} - {car.seats} seats</option>)}
       <option>No car needed</option>
     </select></label>}

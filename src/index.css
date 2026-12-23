@@ -1745,11 +1745,15 @@ dialog.registration-success, dialog.registration-progress { position: fixed; ins
 .enquiry-form .arrival-window-checkbox { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
 .enquiry-form .arrival-window-checkbox input { width: 18px; height: 18px; min-height: 0; padding: 0; flex-shrink: 0; accent-color: var(--forest); }
 .booking-modal .enquiry-date-fields input[type="date"] { box-sizing: border-box; height: 43px; min-height: 43px; padding: 0 11px; border: 1px solid #bacdce; border-radius: 4px; background: #fff; }
-.hotel-enquiry-form .hotel-enquiry-heading, .hotel-enquiry-form .hotel-preferences-heading { display: flex; align-items: center; gap: 9px; color: var(--forest); font-size: 14px; font-weight: 700; }
-.hotel-enquiry-form .hotel-enquiry-heading { margin: 20px 0 12px; }
-.hotel-enquiry-form .hotel-enquiry-heading:first-of-type { margin-top: 0; }
-.hotel-enquiry-form .hotel-enquiry-heading svg, .hotel-enquiry-form .hotel-preferences-heading svg { flex: 0 0 auto; color: var(--copper); }
-.hotel-enquiry-form > .hotel-enquiry-dates { margin-top: 0; }
+.enquiry-section-heading, .enquiry-legend-heading, .enquiry-field-heading, .hotel-enquiry-form .hotel-preferences-heading { display: flex; align-items: center; gap: 9px; color: var(--forest); font-size: 14px; font-weight: 700; }
+.enquiry-section-heading { margin: 20px 0 12px; }
+.enquiry-form > .enquiry-section-heading:first-of-type { margin-top: 0; }
+.enquiry-section-heading svg, .enquiry-legend-heading svg, .enquiry-field-heading svg, .hotel-enquiry-form .hotel-preferences-heading svg { flex: 0 0 auto; color: var(--copper); }
+.enquiry-section-heading + .enquiry-date-fields { margin-top: 0; }
+.local-enquiry-fields .enquiry-section-heading { margin: 0 0 -6px; }
+.ladakh-enquiry .form-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.ladakh-enquiry textarea { width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid #b9cdd1; border-radius: 5px; background: #fff; color: var(--ink); font-size: 16px; resize: vertical; }
+.ladakh-enquiry textarea:focus { outline: 2px solid var(--forest); outline-offset: 2px; border-color: var(--forest); }
 .hotel-enquiry-form .selected-hotel-field strong { border-radius: 8px; font-weight: 600; }
 .hotel-enquiry-form .guest-fields { margin-top: 22px; }
 .hotel-enquiry-form .hotel-rates { gap: 12px; margin: 18px 0; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: #f7faf8; }

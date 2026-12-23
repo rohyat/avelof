@@ -42,7 +42,7 @@ test('hotel bargaining enquiry keeps options and online price without selecting 
     assert.equal(await form.getByLabel('Name', { exact: true }).getAttribute('autocomplete'), 'name')
     assert.equal(await form.getByLabel('Phone number').getAttribute('autocomplete'), 'tel')
     assert.equal(await form.getByLabel("Anything else you'd like? (optional)").count(), 0)
-    assert.equal(await form.locator('.hotel-enquiry-heading').count(), 2)
+    assert.equal(await form.locator('.enquiry-section-heading').count(), 2)
     for (const name of ['Breakfast', 'Dinner', 'Extra bed for room 1']) {
       assert.equal(await form.getByLabel(name, { exact: true }).locator('xpath=ancestor::label').locator('svg[aria-hidden="true"]').count(), 1)
     }

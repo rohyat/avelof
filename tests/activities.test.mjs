@@ -24,6 +24,13 @@ test('enquiry modal stays open while saving and centres its persisted confirmati
     await page.goto(`${origin}/car-rentals`)
     await page.getByRole('button', { name: 'Book Now', exact: true }).first().click()
     const enquiry = page.getByRole('dialog', { name: 'Send us your car rental enquiry.' })
+    assert.deepEqual(await enquiry.locator('.enquiry-section-heading').allTextContents(), ['Your contact details', 'Your travel dates'])
+    assert.equal(await enquiry.locator('.enquiry-legend-heading svg[aria-hidden="true"]').count(), 1)
+    assert.equal(await enquiry.locator('.enquiry-field-heading svg[aria-hidden="true"]').count(), 1)
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      assert.equal(await enquiry.evaluate((element) => element.scrollWidth > element.clientWidth), false)
+    }
     await enquiry.getByLabel('Name', { exact: true }).fill('Test Guest')
     await enquiry.getByLabel('Phone number').fill('9876543210')
     await enquiry.getByLabel('Start date').fill('2099-06-01')
@@ -43,6 +50,44 @@ test('enquiry modal stays open while saving and centres its persisted confirmati
     await success.getByRole('button', { name: 'No Thanks' }).click()
     await success.waitFor({ state: 'hidden' })
   } finally { saveGate.resolve(); await browser.close() }
+})
+
+test('local enquiry groups contact, pickup and trip details while preserving submission', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  const page = await browser.newPage({ viewport: { width: 390, height: 900 } })
+  let submission
+  await page.route('**/api/enquiries', (route) => {
+    submission = route.request().postDataJSON()
+    return route.fulfill({ status: 201, json: { saved: true, requestReference: submission.reference, reference: 'AVELOF_INQ_10001' } })
+  })
+  try {
+    await page.goto(`${origin}/local-trips#local-enquiry`)
+    const form = page.locator('.local-enquiry-form')
+    await form.getByLabel('Name', { exact: true }).waitFor()
+    assert.deepEqual(await form.locator('.enquiry-section-heading').allTextContents(), ['Your contact details', 'Pickup and drop', 'Your group and date'])
+    assert.equal(await form.locator('.enquiry-section-heading svg[aria-hidden="true"]').count(), 3)
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((value) => { document.documentElement.dataset.theme = value }, theme)
+      for (const width of [320, 390, 768, 1440]) {
+        await page.setViewportSize({ width, height: 900 })
+        assert.equal(await form.evaluate((element) => element.scrollWidth > element.clientWidth), false)
+      }
+    }
+    await form.getByLabel('Name', { exact: true }).fill('Test Guest')
+    await form.getByLabel('Phone number').fill('9876543210')
+    await form.getByLabel('Your area / pickup location').fill('Srinagar')
+    await form.getByLabel('Drop location').fill('Srinagar')
+    await form.getByLabel('Preferred date').fill('2099-12-31')
+    await form.getByRole('button', { name: 'Next: places' }).click()
+    await form.getByRole('radio', { name: 'Pahalgam River country', exact: true }).check()
+    await form.getByRole('button', { name: 'Next: vehicle' }).click()
+    await form.getByRole('radio', { name: /No car needed/ }).check()
+    await form.getByRole('button', { name: 'Send enquiry' }).click()
+    await page.getByRole('heading', { name: 'Your enquiry has been saved.' }).waitFor()
+    assert.equal(submission.fields.fullName, 'Test Guest')
+    assert.equal(submission.fields.arrivalDate, '2099-12-31')
+    assert.equal(submission.fields.carRental, 'No car needed')
+  } finally { await browser.close() }
 })
 
 test('local treks and picnic requests preserve choices and confirm only after saving', async () => {

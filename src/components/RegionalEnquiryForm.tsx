@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, CalendarDays, MessageSquareText, UserRound, Users } from 'lucide-react'
 import BookingModal from './BookingModal'
 import DateInput from './DateInput'
 import SubmissionProgress from './SubmissionFeedback'
+import EnquirySectionHeading from './EnquirySectionHeading'
 import { prepareRequest, saveEnquiry } from '../services/bookingService'
 import { enquirySchema } from '../services/enquirySchema'
 import { indianPhoneNumber } from '../services/phoneNumbers'
@@ -50,14 +51,18 @@ export default function RegionalEnquiryForm({ region, kind = 'contact', preferen
       {busy && <SubmissionProgress title="Saving your enquiry">Please wait for the database response. This does not confirm a booking.</SubmissionProgress>}
       <fieldset disabled={busy}>
         <label className="enquiry-honeypot" aria-hidden="true">Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
+        <EnquirySectionHeading icon={UserRound}>Your contact details</EnquirySectionHeading>
         <div className="form-grid">
-          <label>Name<input name="fullName" autoComplete="name" required maxLength={100} /></label>
-          <label>Phone number<input name="phoneNumber" type="tel" autoComplete="tel" required maxLength={25} placeholder="10-digit Indian phone number" /></label>
+          <label>Name<input name="fullName" autoComplete="name" autoCapitalize="words" required maxLength={100} placeholder="Your full name" /></label>
+          <label>Phone number<input name="phoneNumber" type="tel" autoComplete="tel" inputMode="tel" required maxLength={25} placeholder="10-digit Indian phone number" /></label>
+        </div>
+        <EnquirySectionHeading icon={Users}>Your travellers</EnquirySectionHeading>
+        <div className="form-grid">
           <label>Adults<input name="adults" type="number" min={1} max={100} defaultValue={2} required /></label>
           <label>Children<input name="children" type="number" min={0} max={100} defaultValue={0} required /></label>
-          {kind !== 'contact' && <><label>Start date<DateInput name="startDate" value={start} onChange={(event) => setStart(event.target.value)} required /></label><label>End date<DateInput name="endDate" min={start || undefined} required /></label></>}
         </div>
-        <label>Dates, route and requirements<textarea name="customDetails" rows={4} maxLength={20000} defaultValue={initialDetails} placeholder="Starting point, dates, preferred stays and anything you would like us to know" /></label>
+        {kind !== 'contact' && <><EnquirySectionHeading icon={CalendarDays}>Your travel dates</EnquirySectionHeading><div className="form-grid"><label>Start date<DateInput name="startDate" value={start} onChange={(event) => setStart(event.target.value)} required /></label><label>End date<DateInput name="endDate" min={start || undefined} required /></label></div></>}
+        <label><span className="enquiry-field-heading"><MessageSquareText size={17} aria-hidden="true" />Dates, route and requirements</span><textarea name="customDetails" rows={4} maxLength={20000} defaultValue={initialDetails} placeholder="Starting point, dates, preferred stays and anything you would like us to know" /></label>
         {error && <p className="enquiry-error" role="alert">{error}</p>}
         <button className="button button-dark" type="submit">{busy ? 'Saving enquiry...' : 'Submit enquiry'}<ArrowRight size={17} aria-hidden="true" /></button>
         <p className="privacy-note">By submitting, you agree that AVELOF may store these details, show your selected service and dates with masked contact details in booking lookup, and contact you about your enquiry. This is not a confirmed booking.</p>

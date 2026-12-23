@@ -1,7 +1,7 @@
 import BackButton from '../components/BackButton'
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowLeft, ArrowRight, Check, Flame, MapPin, MoonStar, Mountain, ShieldCheck, TriangleAlert, Trees, Users } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CalendarDays, Check, Flame, MapPin, MoonStar, Mountain, ShieldCheck, TriangleAlert, Trees, UserRound, Users } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import DestinationPhotos from '../components/DestinationPhotos'
 import CallAssistance from '../components/CallAssistance'
@@ -9,6 +9,7 @@ import LocalTripCarousel from '../components/LocalTripCarousel'
 import TripPlannerSteps from '../components/TripPlannerSteps'
 import HotelRates from '../components/HotelRates'
 import DateInput from '../components/DateInput'
+import EnquirySectionHeading from '../components/EnquirySectionHeading'
 import { rentalCars } from '../data/catalog'
 import { localTreks, localTrekPhotos, localTripPreferences, picnicPlaces } from '../data/localTrips'
 import { providedDestinationPhotos } from '../data/previewPhotos'
@@ -187,8 +188,11 @@ export default function LocalTripsPage() {
                   <label className={`planner-place-card${kind === 'trek' ? ' is-selected' : ''}`}><input type="radio" name="tripType" checked={kind === 'trek'} onChange={() => chooseKind('trek')} /><Mountain size={24} aria-hidden="true" /><strong>Trek</strong></label>
                 </div></fieldset>
                 {kind === 'picnic' && <label className="local-campfire"><input type="checkbox" aria-labelledby="local-overnight-label" aria-describedby="local-overnight-help" checked={overnight} onChange={(event) => { setOvernight(event.target.checked); if (!event.target.checked) setHotelId('') }} /><span><MoonStar size={16} aria-hidden="true" /> <span id="local-overnight-label">Stay overnight for one night</span><small id="local-overnight-help">Check in on your trip date and check out the next day. Hotel availability and rooms will be confirmed by AVELOF.</small></span></label>}
-                <div className="form-grid"><label>Name<input name="fullName" autoComplete="name" maxLength={100} required value={details.fullName} onChange={(event) => setDetails({ ...details, fullName: event.target.value })} /></label><label>Phone number<input name="phoneNumber" type="tel" autoComplete="tel" maxLength={25} required value={details.phoneNumber} onChange={(event) => setDetails({ ...details, phoneNumber: event.target.value })} /></label></div>
+                <EnquirySectionHeading icon={UserRound}>Your contact details</EnquirySectionHeading>
+                <div className="form-grid"><label>Name<input name="fullName" autoComplete="name" autoCapitalize="words" placeholder="Your full name" maxLength={100} required value={details.fullName} onChange={(event) => setDetails({ ...details, fullName: event.target.value })} /></label><label>Phone number<input name="phoneNumber" type="tel" autoComplete="tel" inputMode="tel" placeholder="10-digit Indian phone number" maxLength={25} required value={details.phoneNumber} onChange={(event) => setDetails({ ...details, phoneNumber: event.target.value })} /></label></div>
+                <EnquirySectionHeading icon={MapPin}>Pickup and drop</EnquirySectionHeading>
                 <div className="form-grid"><label>Your area / pickup location<input name="pickup" maxLength={200} required placeholder="Enter your area or pickup point" value={details.pickup} onChange={(event) => setDetails({ ...details, pickup: event.target.value })} /></label><label>Drop location<input name="drop" maxLength={200} required placeholder="Where should we drop you after the trip?" value={details.drop} onChange={(event) => setDetails({ ...details, drop: event.target.value })} /></label></div>
+                <EnquirySectionHeading icon={CalendarDays}>Your group and date</EnquirySectionHeading>
                 <div className="form-grid"><label>Group size<input type="number" name="adults" min="1" max="100" required value={details.adults} onChange={(event) => setDetails({ ...details, adults: event.target.value })} /></label><label>Preferred date<DateInput name="arrivalDate" min={today()} required value={details.arrivalDate} onChange={(event) => setDetails({ ...details, arrivalDate: event.target.value })} /></label></div>
                 {wantsStay && checkout && <p className="privacy-note">One night · Check-in: {details.arrivalDate} · Check-out: {checkout}</p>}
               </>}

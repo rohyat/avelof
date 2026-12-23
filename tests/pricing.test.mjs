@@ -137,6 +137,7 @@ test('package dates retain the same rates across the former seasonal cutoff', as
     assert.ok((await page.locator('.detail-aside').innerText()).includes('16,400'))
     await page.locator('.package-end-booking').getByRole('button', { name: 'Book Now', exact: true }).click()
     const form = page.locator('.enquiry-form')
+    assert.deepEqual(await form.locator('.enquiry-section-heading').allTextContents(), ['Your contact details', 'Your travel dates'])
     const estimate = form.locator('.package-stay-estimate')
     await form.getByRole('dialog').waitFor()
     assert.equal(await form.getByLabel('End date', { exact: true }).count(), 0)

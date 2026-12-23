@@ -153,6 +153,13 @@ test('Ladakh enquiries retain region and chosen route, retry safely and only sho
       })
       await page.goto(`${origin}/ladakh/${section}`)
       const form = page.locator('.ladakh-enquiry')
+      await form.getByLabel('Name', { exact: true }).waitFor()
+      assert.deepEqual(await form.locator('.enquiry-section-heading').allTextContents(), kind === 'contact' ? ['Your contact details', 'Your travellers'] : ['Your contact details', 'Your travellers', 'Your travel dates'])
+      assert.equal(await form.locator('.enquiry-field-heading svg[aria-hidden="true"]').count(), 1)
+      for (const width of [320, 390, 768, 1440]) {
+        await page.setViewportSize({ width, height: 900 })
+        assert.equal(await form.evaluate((element) => element.scrollWidth > element.clientWidth), false)
+      }
       await form.getByLabel('Name', { exact: true }).fill('Regional Guest')
       await form.getByLabel('Phone number', { exact: true }).fill('9876543210')
       if (kind !== 'contact') {
