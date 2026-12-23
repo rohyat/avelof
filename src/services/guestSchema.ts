@@ -9,7 +9,7 @@ export const guestFieldsSchema = z.object({
   ticketsBooked: z.enum(['yes', 'not-sure']),
   days: z.number().int().min(2).max(15),
   people: z.number().int().min(1).max(100),
-  pricePerPerson: z.number().min(0).max(10000000).refine(value => Math.abs(value * 100 - Math.round(value * 100)) < 0.00001),
+  pricePerPerson: z.number().min(0).max(10000000).refine(value => Math.abs(value * 100 - Math.round(value * 100)) < 0.00001, 'Price per person can have at most two decimal places.'),
   comment: z.string().trim().max(1000),
 }).strict()
 
