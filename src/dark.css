@@ -48,6 +48,7 @@
   border-color: #48665f;
   color: #e3efec;
 }
+:root[data-theme="dark"] .reason-grid article > span { background: #4a3b1c; color: #ffd166; }
 :root[data-theme="dark"] :is(main, .booking-modal, .install-dialog) :is(p, small, label, legend, dt, dd, figcaption, .breadcrumb, .privacy-note, .hotel-season-note) {
   color: #c5d8d1;
 }

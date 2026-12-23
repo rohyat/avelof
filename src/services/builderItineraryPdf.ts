@@ -151,7 +151,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     const kind = label.toLowerCase()
     pdf.saveGraphicsState()
     pdf.setDrawColor(color[0], color[1], color[2])
-    pdf.setLineWidth(0.4)
+    pdf.setLineWidth(0.4 * Math.max(1, scale * 0.7))
     if (kind.includes('support')) {
       pdf.ellipse(px(2.5), py(2.4), 2 * scale, 2 * scale)
       pdf.line(px(0.5), py(2.3), px(0.5), py(4))
@@ -342,7 +342,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   summaryCards.forEach(([label, value, icon, background], i) => {
     const x = 14 + i * 62
     box(x, 212, 55, 22, background, 1.2)
-    serviceIcon(icon, x + 4, 220.75, gold, 4.5)
+    serviceIcon(icon, x + 4, 220.75, [201, 137, 16], 4.5)
     text(label, x + 10.5, 219.5, { size: 6.7, bold: true, color: muted, width: 41 })
     text(value, x + 10.5, 227, { size: 8.2, bold: true, color: forest, width: 41 })
   })
@@ -366,16 +366,16 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   promises.forEach(([heading, detail, icon], index) => {
     const full = index === promises.length - 1
     const x = full ? 14 : 14 + (index % 2) * 94
-    const y = 70 + Math.floor(index / 2) * 37
+    const y = 70 + Math.floor(index / 2) * 46
     const width = full ? 182 : 88
-    box(x, y, width, 30, white, 2)
+    box(x, y, width, 38, white, 2)
     box(x, y, width, 1.2, gold)
-    box(x + 5, y + 7, 14, 14, forest, 7)
-    serviceIcon(icon, x + 8.5, y + 10.5, gold, 7)
-    text(heading, x + 24, y + 12, { size: 9, bold: true, color: forest, width: width - 30 })
-    text(detail, x + 24, y + 17.5, { size: 7.5, color: muted, width: width - 30 })
+    box(x + 6, y + 11, 16, 16, forest, 8)
+    serviceIcon(icon, x + 14 - 4.5, y + 19 - 4.5, gold, 9)
+    text(heading, x + 30, y + 14, { size: 11, bold: true, color: forest, width: width - 38 })
+    text(detail, x + 30, y + 20.5, { size: 8.5, color: ink, width: width - 38 })
   })
-  text('Your itinerary, your choices. We confirm availability and final details with you before booking.', 14, 188, { size: 9, width: 182, color: forest })
+  text('Your itinerary, your choices. We confirm availability and final details with you before booking.', 14, 212, { size: 9, width: 182, color: forest })
 
   let y = 0
   let cardOnPage = 0
