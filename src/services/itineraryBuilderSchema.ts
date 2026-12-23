@@ -20,10 +20,11 @@ const itineraryDraftObjectSchema = z.object({
   numChildren: z.number().int().min(0).max(100).optional(), // number of children (7-15)
   pricePerAdult: z.number().min(0).max(10000000).optional(), // per person price for adults
   pricePerChild: z.number().min(0).max(10000000).optional(), // per person price for children 7-15
+  ticketsBooked: z.enum(['yes', 'not-sure']),
   roomsPerNight: z.number().int().min(1).max(100).nullable(),
   roomTypes: z.array(z.enum(itineraryRoomTypes)).max(100),
   roomExtraBeds: z.array(z.boolean()).max(100), pricePerPerson: z.number().min(0).max(10000000),
-  travelDate: z.union([z.literal(''), z.iso.date()]),
+  travelDate: z.union([z.literal(''), z.iso.date()]), travelEndDate: z.union([z.literal(''), z.iso.date()]),
   arrivalLocation: z.enum(['Srinagar', 'Jammu', 'Katra']), arrivalSightseeing: z.boolean(),
   advancePercent: z.number().int().min(0).max(100),
   priceNote: z.string().trim().max(120),
@@ -78,9 +79,10 @@ const itineraryDraftObjectSchema = z.object({
 })
 // Templates saved before room types existed only had Double rooms with optional extra beds.
 export const itineraryDraftSchema = z.preprocess(value => {
-  if (!value || typeof value !== 'object' || Array.isArray(value) || 'roomTypes' in value) return value
-  const roomExtraBeds = (value as { roomExtraBeds?: unknown }).roomExtraBeds
-  return Array.isArray(roomExtraBeds) ? { ...value, roomTypes: roomExtraBeds.map(() => 'Double') } : value
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value
+  const draft = value as { roomExtraBeds?: unknown; travelEndDate?: unknown; ticketsBooked?: unknown }
+  const roomTypes = Array.isArray(draft.roomExtraBeds) ? draft.roomExtraBeds.map(() => 'Double') : []
+  return { ...value, roomTypes, travelEndDate: typeof draft.travelEndDate === 'string' ? draft.travelEndDate : '', ticketsBooked: draft.ticketsBooked === 'yes' ? 'yes' : 'not-sure' }
 }, itineraryDraftObjectSchema)
 export type ItineraryDraft = z.infer<typeof itineraryDraftObjectSchema>
 export type BuilderDay = z.infer<typeof itineraryDaySchema>

@@ -658,7 +658,9 @@ test('itinerary cover keeps long guest and package names inside their sections',
     assert.ok(guest.args[2] <= 31 && [].concat(guest.args[0]).length === 1)
     assert.ok(title.args[2] + ([].concat(title.args[0]).length - 1) * title.size * 0.45864 < 135)
     const cover = pdf.internal.pages[1].join('\n')
-    for (const value of ['YOUR JOURNEY AT A GLANCE', 'Why choose AVELOF?', 'CLICK HERE TO CUSTOMIZE YOUR TRIP', '20% ADVANCE', '80% AFTER THE TRIP', 'START: Srinagar', 'Srinagar : END', '->']) assert.ok(cover.includes(value), value)
+    const trustPage = pdf.internal.pages.slice(1).map(page => page.join('\n')).find(page => page.includes('AVELOF PROMISES'))
+    for (const value of ['YOUR JOURNEY AT A GLANCE', 'CLICK HERE TO CUSTOMIZE YOUR TRIP', '20% ADVANCE', '80% AFTER THE TRIP', 'START: Srinagar', 'Srinagar : END', '->']) assert.ok(cover.includes(value), value)
+    for (const value of ['Why choose AVELOF?', 'No hidden charges', '24/7 support', 'Your safety first', 'Exact hotel names before you book']) assert.ok(trustPage?.includes(value), value)
     assert.ok(cover.includes('www.avelof.in'), 'cover displays the website address in the header')
     const links = pdf.getPageInfo(1).pageContext.annotations.filter(annotation => annotation.type === 'link').map(annotation => annotation.options.url)
     assert.ok(links.includes('https://www.avelof.in/#custom-trip'))
@@ -674,7 +676,7 @@ test('itinerary cover keeps long guest and package names inside their sections',
   }
 })
 
-test('PDF retains chain vehicles, auto-counted Gondola tickets, payment highlight and non-clickable photos', async () => {
+test('PDF retains chain vehicles, auto-counted Gondola tickets, payment highlight and clickable hotel details', async () => {
   const nativeFetch = globalThis.fetch
   globalThis.fetch = async path => new Response(await readFile(new URL(`../public${path}`, import.meta.url)))
   try {
@@ -716,7 +718,8 @@ test('PDF retains chain vehicles, auto-counted Gondola tickets, payment highligh
     assert.ok(images.some(image => image.alias === rentalCars[0].image))
     assert.ok(pages.findIndex(page => page.includes('YOUR SELECTED VEHICLE')) >= pages.findIndex(page => page.includes('YOUR HOTEL STAYS')))
     const urls = pages.flatMap((_, index) => pdf.getPageInfo(index + 1).pageContext.annotations.filter(item => item.type === 'link').map(item => item.options.url))
-    assert.equal(urls.some(url => /\/(hotels|car-rentals)\//.test(url)), false)
+    assert.ok(urls.some(url => /\/hotels\//.test(url)), 'selected hotel links to its amenities page')
+    assert.equal(urls.some(url => /\/car-rentals\//.test(url)), false, 'vehicle photos remain non-clickable')
     assert.ok(urls.includes('https://www.avelof.in'))
     const gondolaPageNumber = pages.findIndex(page => page.includes('GONDOLA AVAILABILITY')) + 1
     const gondolaPageUrls = pdf.getPageInfo(gondolaPageNumber).pageContext.annotations.filter(item => item.type === 'link').map(item => item.options.url)
@@ -826,7 +829,8 @@ test('dynamic PDF embeds selected hotels and preserves the design, links and edi
     assert.ok(pdf.getNumberOfPages() >= 7)
     const links = pdf.internal.pages.flatMap((_, index) => index ? pdf.getPageInfo(index).pageContext.annotations.filter(annotation => annotation.type === 'link').map(annotation => annotation.options.url) : [])
     for (const expected of ['https://www.avelof.in/#custom-trip', 'mailto:info@avelof.in', 'tel:+919149418161', 'https://www.instagram.com/avelof.in/']) assert.ok(links.includes(expected), expected)
-    assert.equal(links.some(url => /\/(hotels|car-rentals)\//.test(url)), false, 'hotel and vehicle photos/names are not links')
+    assert.ok(links.some(url => /\/hotels\//.test(url)), 'selected hotel names link to hotel details')
+    assert.equal(links.some(url => /\/car-rentals\//.test(url)), false, 'vehicle photos and names remain non-clickable')
     for (let page = 1; page <= pdf.getNumberOfPages(); page++) {
       const urls = pdf.getPageInfo(page).pageContext.annotations.filter(annotation => annotation.type === 'link').map(annotation => annotation.options.url)
       for (const url of ['tel:+919149418161', 'mailto:info@avelof.in', 'https://www.avelof.in', 'https://www.instagram.com/avelof.in/']) assert.ok(urls.includes(url), `page ${page}: ${url}`)
@@ -853,10 +857,10 @@ test('dynamic PDF embeds selected hotels and preserves the design, links and edi
     assert.ok(pricePage, 'price page exists')
     assert.ok(pages.findIndex(page => page.includes('Not included.')) < pages.indexOf(pricePage), 'price follows the inclusions and exclusions checklist')
     const priceText = textOnPage(pages.indexOf(pricePage) + 1)
-    for (const expected of ['₹ 21,000', '₹ 84,000', 'Rooms per night: 1 Double, 1 Family, 1 Double + extra bed']) assert.ok(priceText.includes(expected), expected)
-    const checklist = pages.find(page => page.includes('Want anything else included?'))
+    for (const expected of ['₹ 21,000', '₹ 84,000']) assert.ok(priceText.includes(expected), expected)
+    const checklist = pages.find(page => page.includes('KNOW YOUR PACKAGE') || page.includes('Package details.'))
     assert.ok(checklist)
-    assert.ok(checklist.includes('will refund the amount'))
+    assert.ok(pages.some(page => page.includes('Would you like anything else included?')))
     assert.ok(!pages.some(page => page.includes('Photos are illustrative. Dates and final arrangements')))
     const tipsPages = pages.filter(page => page.includes('Before you travel.'))
     assert.equal(tipsPages.length, 1)

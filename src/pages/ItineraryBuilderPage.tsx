@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, Download, Plus, RefreshCw, Save, Share2, Trash2 } f
 import { z } from 'zod'
 import { rentalCars } from '../data/catalog'
 import { getGuestDistribution, gondolaPhasePrices, itineraryBuilderDestinations, itineraryPackageItems, shikaraDurationLabel, synchronizeActivityGuests } from '../data/itineraryBuilder'
-import { changeStayHotelTier, itineraryTierNames, stayHotelTier } from '../data/itineraryBuilder'
+import { itineraryTierNames, stayHotelTier } from '../data/itineraryBuilder'
 import { itineraryTerms } from '../data/itineraryTerms'
 import { changeArrivalPlan, changeItineraryMeals, createItineraryDraft, dayStart, destinationImages, groupedStayHotels, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, stayDisplayName, suggestedOvernightForDestination, synchronizeItinerary, updateDayPlan, getPackagePricing, getActivitiesSummary } from '../data/itineraryBuilder'
 import { formatItineraryRouteLeg, itineraryRouteLegs } from '../data/itineraryRoutes'
@@ -179,7 +179,7 @@ export default function ItineraryBuilderPage() {
     setGuestError('')
     if (!numberInputs.travellers.trim() || Number(dayCountInput) !== draft.days.length) { setGuestError('Check the number of guests and days before saving.'); return }
     if (draft.pricePerAdult === undefined && draft.pricePerPerson === 0) { setGuestError('Enter the price per adult before saving the guest.'); return }
-    const parsed = guestFieldsSchema.safeParse({ name: draft.guestName, phone: guestPhone, startDate: draft.travelDate, days: draft.days.length, people: draft.travellers, pricePerPerson: getPackagePricing(draft).adult, comment: 'Shared the package' })
+    const parsed = guestFieldsSchema.safeParse({ name: draft.guestName, phone: guestPhone, startDate: draft.travelDate, endDate: draft.travelEndDate, days: draft.days.length, people: draft.travellers, pricePerPerson: getPackagePricing(draft).adult, ticketsBooked: draft.ticketsBooked, comment: 'Shared the package' })
     if (!parsed.success) { setGuestError(parsed.error.issues.map(issue => issue.message).join(' ')); return }
     const currentFingerprint = JSON.stringify(parsed.data)
     if (guestPending.current.fingerprint && guestPending.current.fingerprint !== currentFingerprint) guestPending.current.id = crypto.randomUUID()
@@ -242,6 +242,8 @@ export default function ItineraryBuilderPage() {
               <label>Rooms per night<input type="number" min={1} max={100} step={1} value={numberInputs.roomsPerNight} onBlur={() => normalizeNumber('roomsPerNight')} onChange={event => changeNumber('roomsPerNight', event.target.value)} /></label>
               <p>One room count applies to every overnight stay. Required when accommodation is included.</p>
               <label>Arrival date (optional)<input type="date" value={draft.travelDate} onChange={event => edit({ ...draft, travelDate: event.target.value })} /></label>
+              <label>Departure date (optional)<input type="date" min={draft.travelDate || undefined} value={draft.travelEndDate} onChange={event => edit({ ...draft, travelEndDate: event.target.value })} /></label>
+              <label>Tickets booked<select value={draft.ticketsBooked} onChange={event => edit({ ...draft, ticketsBooked: event.target.value === 'yes' ? 'yes' : 'not-sure' })}><option value="yes">Yes</option><option value="not-sure">Not sure</option></select></label>
               <label>Advance payment (%)<input type="number" min={0} max={100} value={numberInputs.advancePercent} onBlur={() => normalizeNumber('advancePercent')} onChange={event => changeNumber('advancePercent', event.target.value)} /></label>
               <label>Transport<select value={draft.transport} onChange={event => edit({ ...draft, transport: event.target.value })}>{rentalCars.map(vehicle => <option key={vehicle.id} value={vehicle.name}>{vehicle.category === 'Sedan' ? `Sedan (${vehicle.name})` : vehicle.name}</option>)}</select></label>
               <label>Meal plan<select aria-label="Meal plan" value={itineraryMealChoice(draft)} onChange={event => edit(changeItineraryMeals(draft, event.target.value))}><option value="both">Breakfast &amp; dinner</option><option value="breakfast">Breakfast only</option><option value="dinner">Dinner only</option><option value="none">Meals not included</option></select></label>
@@ -318,11 +320,7 @@ export default function ItineraryBuilderPage() {
                 <p>{naming.useCategory ? `The PDF shows the ${categoryName} category for this stay. Choose website hotels below to include their photographs as examples.` : naming.name.trim() ? 'The PDF shows this name instead of unrelated website hotel photos.' : `Selected website hotel photographs appear in the PDF; overnight stays show the ${categoryName} category.`}</p>
                 {selected.length > 0 && <p>{selected.length} website {selected.length === 1 ? 'hotel photograph' : 'hotel photographs'} included in the PDF: {selected.map(hotel => `${hotel.name} (${hotel.category})`).join(', ')}.</p>}
                 <details><summary>Choose from website {stay.propertyType === 'Houseboat' ? 'houseboats' : 'hotels'}</summary>
-                <div className="itinerary-hotel-categories" role="group" aria-label={`${stay.key} itinerary category`}>
-                  <button type="button" aria-pressed={!overrideTier} onClick={() => edit(changeStayHotelTier(draft, stay.key))}>Package default ({itineraryTierNames[draft.tier]})</button>
-                  {(['deluxe', 'classic', 'premium', 'luxury'] as const).map(tier => <button key={tier} type="button" aria-pressed={overrideTier === tier} onClick={() => edit(changeStayHotelTier(draft, stay.key, tier))}>Use {itineraryTierNames[tier]} category</button>)}
-                </div>
-                <p>Itinerary stay category: {categoryName}. Website options start with the {itineraryTierNames[draft.tier]} package category.</p>
+                <p>Itinerary stay category: {categoryName}. Use the two filters below to widen the choices without showing room rates here.</p>
                 <label className="itinerary-checkbox"><input type="checkbox" checked={filters.above} onChange={event => { const checked = event.target.checked; setHotelCategoryFilters(current => ({ ...current, [stay.key]: { above: checked, below: current[stay.key]?.below ?? false } })) }} />Show above category {stay.propertyType === 'Houseboat' ? 'houseboats' : 'hotels'}</label>
                 <label className="itinerary-checkbox"><input type="checkbox" checked={filters.below} onChange={event => { const checked = event.target.checked; setHotelCategoryFilters(current => ({ ...current, [stay.key]: { above: current[stay.key]?.above ?? false, below: checked } })) }} />Show below category {stay.propertyType === 'Houseboat' ? 'houseboats' : 'hotels'}</label>
                 {!eligible.length && <p>No matching website stays in {stay.location} for the selected categories.</p>}

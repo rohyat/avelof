@@ -9,8 +9,8 @@ import { HotelError } from '../services/hotelService'
 import AdminSectionNav from '../components/AdminSectionNav'
 import './guestManagement.css'
 
-type Editor = { record: GuestRecord | null; id: string; name: string; phone: string; startDate: string; days: string; people: string; pricePerPerson: string; comment: string }
-const emptyEditor = (): Editor => ({ record: null, id: crypto.randomUUID(), name: '', phone: '', startDate: '', days: '', people: '', pricePerPerson: '', comment: '' })
+type Editor = { record: GuestRecord | null; id: string; name: string; phone: string; startDate: string; endDate: string; ticketsBooked: 'yes' | 'not-sure'; days: string; people: string; pricePerPerson: string; comment: string }
+const emptyEditor = (): Editor => ({ record: null, id: crypto.randomUUID(), name: '', phone: '', startDate: '', endDate: '', ticketsBooked: 'not-sure', days: '', people: '', pricePerPerson: '', comment: '' })
 const errorText = (error: unknown) => error instanceof HotelError ? error.message : 'The guest request could not be confirmed. Please try again.'
 
 export default function GuestManagementPage() {
@@ -61,13 +61,13 @@ export default function GuestManagementPage() {
   function edit(record: GuestRecord, focus: 'name' | 'comment' = 'name') {
     setError(''); setNotice('')
     editorFocus.current = focus
-    setEditor({ record, id: record.id, name: record.name, phone: record.phone, startDate: record.startDate, days: String(record.days), people: String(record.people), pricePerPerson: String(record.pricePerPerson), comment: record.comment })
+    setEditor({ record, id: record.id, name: record.name, phone: record.phone, startDate: record.startDate, endDate: record.endDate, ticketsBooked: record.ticketsBooked, days: String(record.days), people: String(record.people), pricePerPerson: String(record.pricePerPerson), comment: record.comment })
   }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!editor || inFlight.current) return
     if (!editor.days.trim() || !editor.people.trim() || !editor.pricePerPerson.trim()) { setError('Enter the number of days, people and price per person.'); return }
-    const parsed = guestFieldsSchema.safeParse({ name: editor.name, phone: editor.phone, startDate: editor.startDate, days: Number(editor.days), people: Number(editor.people), pricePerPerson: Number(editor.pricePerPerson), comment: editor.comment })
+    const parsed = guestFieldsSchema.safeParse({ name: editor.name, phone: editor.phone, startDate: editor.startDate, endDate: editor.endDate, ticketsBooked: editor.ticketsBooked, days: Number(editor.days), people: Number(editor.people), pricePerPerson: Number(editor.pricePerPerson), comment: editor.comment })
     if (!parsed.success) { setError(parsed.error.issues.map(issue => issue.message).join(' ')); return }
     inFlight.current = true; setBusy(true); setError(''); setNotice('')
     try {
@@ -114,6 +114,8 @@ export default function GuestManagementPage() {
           <label className="guest-editor-name">Name<input ref={nameInput} value={editor.name} onChange={event => change('name', event.target.value)} maxLength={60} required /></label>
           <label className="guest-editor-phone">Phone<input type="tel" value={editor.phone} onChange={event => change('phone', event.target.value)} maxLength={30} autoComplete="tel" placeholder="+91 98765 43210 or 98765 43210" required /></label>
           <label className="guest-editor-date">Start date<input type="date" value={editor.startDate} onChange={event => change('startDate', event.target.value)} /></label>
+          <label className="guest-editor-date">End date<input type="date" min={editor.startDate || undefined} value={editor.endDate} onChange={event => change('endDate', event.target.value)} /></label>
+          <label>Tickets booked<select value={editor.ticketsBooked} onChange={event => change('ticketsBooked', event.target.value === 'yes' ? 'yes' : 'not-sure')}><option value="yes">Yes</option><option value="not-sure">Not sure</option></select></label>
           <label>Days<input type="number" min="2" max="15" value={editor.days} onChange={event => change('days', event.target.value)} required /></label>
           <label>People<input type="number" min="1" max="100" value={editor.people} onChange={event => change('people', event.target.value)} required /></label>
           <label className="guest-editor-price">Price per person (INR)<input type="number" min="0" max="10000000" step="0.01" value={editor.pricePerPerson} onChange={event => change('pricePerPerson', event.target.value)} required /></label>
@@ -130,7 +132,7 @@ export default function GuestManagementPage() {
           return <li className="guest-record" key={record.id}>
             <div className="guest-summary"><strong className="guest-name">{record.name}</strong><a className="guest-phone" href={`tel:+91${record.phone}`} aria-label={`Call ${record.phone}`}><Phone size={15} aria-hidden="true" /> {record.phone}</a><button type="button" className="guest-expand" aria-label={`${isExpanded ? 'View less' : 'View more'} details for ${record.name}`} aria-expanded={isExpanded} aria-controls={`guest-details-${record.id}`} onClick={() => setExpanded(current => current.includes(record.id) ? current.filter(id => id !== record.id) : [...current, record.id])}>{isExpanded ? 'View less' : 'View more'} <ChevronDown size={16} aria-hidden="true" /></button></div>
             <div className="guest-details" id={`guest-details-${record.id}`} hidden={!isExpanded}>
-              <dl className="guest-details-grid"><div><dt>Start date</dt><dd>{record.startDate || 'Not set'}</dd></div><div><dt>Days</dt><dd>{record.days}</dd></div><div><dt>People</dt><dd>{record.people}</dd></div><div><dt>Price per person</dt><dd>₹{record.pricePerPerson.toLocaleString('en-IN')}</dd></div><div><dt>Updated</dt><dd>{new Date(record.updatedAt).toLocaleDateString('en-IN')}</dd></div></dl>
+              <dl className="guest-details-grid"><div><dt>Start date</dt><dd>{record.startDate || 'Not set'}</dd></div><div><dt>End date</dt><dd>{record.endDate || 'Not set'}</dd></div><div><dt>Tickets booked</dt><dd>{record.ticketsBooked === 'yes' ? 'Yes' : 'Not sure'}</dd></div><div><dt>Days</dt><dd>{record.days}</dd></div><div><dt>People</dt><dd>{record.people}</dd></div><div><dt>Price per person</dt><dd>₹{record.pricePerPerson.toLocaleString('en-IN')}</dd></div><div><dt>Updated</dt><dd>{new Date(record.updatedAt).toLocaleDateString('en-IN')}</dd></div></dl>
               <div className="guest-comment"><strong>Latest comment</strong><div className="guest-note"><span>{record.comment || '—'}</span><button type="button" className="guest-note-edit" title={`Edit comment for ${record.name}`} aria-label={`Edit comment for ${record.name}`} disabled={busy} onClick={() => edit(record, 'comment')}><Pencil size={14} aria-hidden="true" /> Edit comment</button></div></div>
               <div className="guest-actions"><button type="button" className="icon-button" title={`Edit ${record.name}`} aria-label={`Edit ${record.name}`} disabled={busy} onClick={() => edit(record)}><Pencil size={17} /></button><button type="button" className="icon-button" title={`Delete ${record.name}`} aria-label={`Delete ${record.name}`} disabled={busy} onClick={() => void remove(record)}><Trash2 size={17} /></button></div>
             </div>

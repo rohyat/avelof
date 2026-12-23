@@ -288,7 +288,7 @@ export function destinationDay(destination: string, _index: number, departure = 
     detail: departure ? `Transfer to ${place.name} for your onward journey. Confirm the pickup time with AVELOF.` : place.name === 'Pahalgam'
       ? 'Discover Pahalgam beside the Lidder River, with sightseeing at Aru Valley, Betaab Valley and Chandanwari, subject to time and road access. Local union cabs and entry fees follow your package inclusions.'
       : place.detail,
-    bullets: departure ? ['Hotel checkout', 'Meet your driver', 'Onward transfer'] : place.attractions.slice(0, 3).map(attraction => attraction.name),
+    bullets: departure ? ['Hotel checkout', 'Meet your driver', 'Onward transfer'] : place.attractions.slice(0, 5).map(attraction => attraction.name),
     image: place.image,
   }
 }
@@ -296,8 +296,10 @@ export function arrivalDay(arrivalLocation: ItineraryDraft['arrivalLocation'], d
   const day = destinationDay(destination ?? arrivalLocation, 0)
   if (!destination) return {
     ...day, dayType: 'Leisure', title: `Arrive in ${arrivalLocation}`,
-    detail: arrivalLocation === 'Katra' ? 'Arrive in Katra and check in. Enjoy time at your own pace; a Mata Vaishno Devi pilgrimage can be planned separately, subject to time and access.' : `Meet your driver in ${arrivalLocation} and transfer to your selected stay. No sightseeing is planned on arrival day.`,
-    bullets: arrivalLocation === 'Katra' ? ['Check in at your stay', 'Time at leisure', 'Mata Vaishno Devi pilgrimage (optional)'] : ['Arrival pickup', 'Meet your driver', 'Transfer and check-in'],
+    detail: arrivalLocation === 'Katra' ? 'Arrive in Katra and check in. Enjoy time at your own pace; a Mata Vaishno Devi pilgrimage can be planned separately, subject to time and access.' : `Meet your driver in ${arrivalLocation}, transfer to your selected stay and explore key local places if time and access allow.`,
+    bullets: arrivalLocation === 'Katra'
+      ? ['Mata Vaishno Devi pilgrimage (optional)', 'Katra town', 'Pilgrimage preparations']
+      : (destinationByName(arrivalLocation)?.attractions.slice(0, 5).map(attraction => attraction.name) ?? ['Arrival pickup', 'Meet your driver', 'Transfer and check-in']),
   }
   return {
     ...day, title: arrivalLocation === destination ? `Arrival and ${destination} sightseeing` : `${arrivalLocation} to ${destination}`,
@@ -338,7 +340,7 @@ export function synchronizeItinerary(next: ItineraryDraft, previous: ItineraryDr
       day.title = start === day.destination ? `Departure from ${day.destination}` : `${start} to ${day.destination} - Departure`
       day.detail = `Check out from your stay in ${start} and transfer to ${day.destination} for your onward journey. Confirm pickup time with AVELOF.`
     } else if (day.dayType === 'Leisure') {
-      day.title = index === 0 ? `Arrive in ${start} - Leisure day` : `Leisure day in ${start}`
+      day.title = index === 0 ? `Arrive in ${start}` : `Explore ${start}`
       day.detail = start === 'Katra'
         ? `${index === 0 ? 'Arrive in Katra and check in. ' : ''}Enjoy time in Katra at your own pace; a Mata Vaishno Devi pilgrimage can be planned separately, subject to time and access.`
         : `${index === 0 ? `Arrive in ${start} and check in. ` : ''}Explore ${start} at your own pace, subject to time and access. Activities and transfers may require separate arrangements.`
@@ -364,7 +366,7 @@ export function updateDayPlan(draft: ItineraryDraft, index: number, patch: Parti
 }
 export function createItineraryDraft(tier: ItineraryDraft['tier'] = 'premium'): ItineraryDraft {
   return {
-    guestName: '', title: 'Your Kashmir journey', tier, travellers: 2, roomsPerNight: null, roomTypes: [], roomExtraBeds: [], pricePerPerson: 0, travelDate: '',
+    guestName: '', title: 'Your Kashmir journey', tier, travellers: 2, roomsPerNight: null, roomTypes: [], roomExtraBeds: [], pricePerPerson: 0, travelDate: '', travelEndDate: '', ticketsBooked: 'not-sure',
     arrivalLocation: 'Srinagar', arrivalSightseeing: false,
     advancePercent: 20, priceNote: 'Prices are negotiable. Not a final quote. Open to negotiation.',
     transport: rentalCars[0].name, days: [arrivalDay('Srinagar'), destinationDay('Srinagar', 1, true)],
