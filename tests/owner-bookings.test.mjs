@@ -24,7 +24,7 @@ test('owner can create, view by date and edit a booking with calculated balances
   await page.route('**/api/pricing*', route => route.fulfill({ json: { discountPercent: 23, version: 1 } }))
   await page.route('**/api/owner-bookings', route => {
     const body = route.request().postDataJSON()
-    if (body.action === 'list') return route.fulfill({ json: { bookings: saved && (!body.date || body.date >= saved.startDate && body.date <= saved.endDate) ? [saved] : [], total: saved && (!body.date || body.date >= saved.startDate && body.date <= saved.endDate) ? 1 : 0, page: body.page, pageSize: 25 } })
+    if (body.action === 'list') return route.fulfill({ json: { bookings: saved && (!body.date || body.date >= saved.startDate && body.date <= saved.endDate) ? [saved] : [], total: saved && (!body.date || body.date >= saved.startDate && body.date <= saved.endDate) ? 1 : 0, page: body.page, pageSize: 25, summary: { sales: 0, hotelPaid: 0, driverVehiclePaid: 0, extraCharges: 0, profit: 0 } } })
     if (body.action === 'export') {
       exports.push(body)
       return exportFailure ? route.fulfill({ status: 503, json: { error: 'Export database unavailable' } }) : route.fulfill({ json: { bookings: [saved] } })
@@ -40,7 +40,7 @@ test('owner can create, view by date and edit a booking with calculated balances
     await form.getByLabel('Booking ID').fill('BK-42')
     await form.getByLabel('Guest name').fill('Test Guest')
     await form.getByLabel('Guest phone').fill('9876543210')
-    await form.getByLabel('Vehicle').selectOption({ label: 'Toyota Innova' })
+    await form.getByRole('combobox', { name: /^Vehicle/ }).selectOption({ label: 'Toyota Innova' })
     await form.getByLabel('Start date').fill('2027-01-05')
     await form.getByLabel('End date').fill('2027-01-07')
     await form.getByLabel('Day 1 · 2027-01-05').fill('Srinagar')

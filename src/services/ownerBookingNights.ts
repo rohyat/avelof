@@ -1,7 +1,7 @@
 import { bookingDates } from './ownerBookingSchema.ts'
 
-export type BookingStatus = 'running' | 'confirmed' | 'closed'
-export const bookingStatusLabels: Record<BookingStatus, string> = { running: 'Running', confirmed: 'Confirmed', closed: 'Closed' }
+export type BookingStatus = 'running' | 'confirmed' | 'completed'
+export const bookingStatusLabels: Record<BookingStatus, string> = { running: 'Running', confirmed: 'Confirmed', completed: 'Completed' }
 
 export type NightRow = { date: string; location: string; hotel: string; total: number; paid: number }
 type Stay = { hotel: string; place: string; checkIn: string; checkOut: string; total: number; paid: number }
@@ -18,7 +18,7 @@ export function localToday() {
 export function bookingStatus(startDate: string, endDate: string, today: string): BookingStatus {
   if (today < startDate) return 'confirmed'
   if (today <= endDate) return 'running'
-  return 'closed'
+  return 'completed'
 }
 
 export function nightDates(startDate: string, endDate: string): string[] {

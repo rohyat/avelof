@@ -31,6 +31,12 @@ export const ownerBookingFieldsSchema = z.object({
   stays: z.array(stay).max(30),
   total: money,
   paid: money,
+  driverTotal: money.default(0),
+  driverPaid: money.default(0),
+  vehicleTotal: money.default(0),
+  vehiclePaid: money.default(0),
+  extraCharges: money.default(0),
+  settleOnComplete: z.boolean().default(true),
   unionIncluded: z.boolean(),
   unionDetails: z.string().trim().max(1000),
 }).strict().superRefine((booking, context) => {
@@ -39,6 +45,8 @@ export const ownerBookingFieldsSchema = z.object({
     context.addIssue({ code: 'custom', message: 'Choose a trip of 1 to 31 days and provide a route entry for each date.' })
   }
   if (booking.paid > booking.total) context.addIssue({ code: 'custom', message: 'Guest payment cannot exceed the booking total.', path: ['paid'] })
+  if (booking.driverPaid > booking.driverTotal) context.addIssue({ code: 'custom', message: 'Driver payment cannot exceed the driver amount.', path: ['driverPaid'] })
+  if (booking.vehiclePaid > booking.vehicleTotal) context.addIssue({ code: 'custom', message: 'Vehicle payment cannot exceed the vehicle amount.', path: ['vehiclePaid'] })
   const ordered = [...booking.stays].sort((a, b) => a.checkIn.localeCompare(b.checkIn))
   ordered.forEach((item, index) => {
     if (item.checkIn < booking.startDate || item.checkOut > booking.endDate || item.checkIn >= item.checkOut) {

@@ -41,5 +41,5 @@ test('booking status follows the dates', () => {
   assert.equal(bookingStatus('2027-01-05', '2027-01-07', '2027-01-04'), 'confirmed')
   assert.equal(bookingStatus('2027-01-05', '2027-01-07', '2027-01-05'), 'running')
   assert.equal(bookingStatus('2027-01-05', '2027-01-07', '2027-01-07'), 'running')
-  assert.equal(bookingStatus('2027-01-05', '2027-01-07', '2027-01-08'), 'closed')
+  assert.equal(bookingStatus('2027-01-05', '2027-01-07', '2027-01-08'), 'completed')
 })
