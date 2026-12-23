@@ -4,16 +4,21 @@ import { Link } from 'react-router-dom'
 import { CalendarDays, Download, Pencil, Plus, Save } from 'lucide-react'
 import AdminSectionNav from '../components/AdminSectionNav'
 import { rentalCars } from '../data/catalog'
-import { useRegisteredHotels, HotelError } from '../services/hotelService'
+import { hotelLocationsByRegion, regions } from '../data/regions'
+import { hotelsInLocation, useRegisteredHotels, HotelError } from '../services/hotelService'
 import { bookingDates, ownerBookingFieldsSchema } from '../services/ownerBookingSchema'
 import type { OwnerBooking } from '../services/ownerBookingSchema'
+import { bookingStatus, bookingStatusLabels, localToday, nightDates, nightRowsFromStays, staysFromNights } from '../services/ownerBookingNights'
+import type { NightRow } from '../services/ownerBookingNights'
 import { exportOwnerBookings, listOwnerBookings, saveOwnerBooking } from '../services/ownerBookingService'
 import './guestManagement.css'
 import './ownerBookings.css'
 
-type StayEditor = { key: string; hotel: string; place: string; checkIn: string; checkOut: string; total: string; paid: string }
-type Editor = { id: string; previous?: OwnerBooking; reference: string; guestName: string; phone: string; vehicle: string; startDate: string; endDate: string; routes: Record<string, string>; stays: StayEditor[]; total: string; paid: string; unionIncluded: boolean; unionDetails: string }
-const newEditor = (): Editor => ({ id: crypto.randomUUID(), reference: '', guestName: '', phone: '', vehicle: '', startDate: '', endDate: '', routes: {}, stays: [], total: '', paid: '', unionIncluded: false, unionDetails: '' })
+type NightEditor = { location: string; hotel: string; total: string; paid: string }
+type Editor = { id: string; previous?: OwnerBooking; reference: string; guestName: string; phone: string; vehicle: string; startDate: string; endDate: string; routes: Record<string, string>; nights: Record<string, NightEditor>; total: string; paid: string; unionIncluded: boolean; unionDetails: string }
+const blankNight: NightEditor = { location: '', hotel: '', total: '', paid: '' }
+const allPlaces: string[] = regions.flatMap(region => [...hotelLocationsByRegion[region]])
+const newEditor = (): Editor => ({ id: crypto.randomUUID(), reference: '', guestName: '', phone: '', vehicle: '', startDate: '', endDate: '', routes: {}, nights: {}, total: '', paid: '', unionIncluded: false, unionDetails: '' })
 const toRupees = (paise: number) => (paise / 100).toFixed(2)
 const formatMoney = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const hotelWithPlace = (stay: { hotel: string; place: string }) => `${stay.hotel}${stay.place ? ` (${stay.place})` : ' (place not entered)'}`
@@ -23,15 +28,11 @@ function paise(value: string) {
   return Number(whole) * 100 + Number(fraction.padEnd(2, '0'))
 }
 const errorText = (error: unknown) => error instanceof HotelError ? error.message : 'The booking request could not be confirmed. Please try again.'
-function localDate() {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-}
 
 export default function OwnerBookingsPage() {
   const [filters, setFilters] = useState({ page: 1, search: '', date: '', revision: 0 })
   const [search, setSearch] = useState('')
-  const [date, setDate] = useState(localDate)
+  const [date, setDate] = useState(localToday)
   const [listing, setListing] = useState<Awaited<ReturnType<typeof listOwnerBookings>> | null>(null)
   const [signedOut, setSignedOut] = useState<boolean | null>(null)
   const [loading, setLoading] = useState(true)
@@ -66,21 +67,39 @@ export default function OwnerBookingsPage() {
   function edit(booking: OwnerBooking) {
     if (editor && !window.confirm('Discard your unsaved booking changes?')) return
     setError(''); setNotice('')
-    setEditor({ ...booking, previous: booking, routes: Object.fromEntries(booking.days.map(day => [day.date, day.route])), stays: booking.stays.map(stay => ({ ...stay, key: crypto.randomUUID(), total: toRupees(stay.total), paid: toRupees(stay.paid) })), total: toRupees(booking.total), paid: toRupees(booking.paid) })
+    const nightRows = nightRowsFromStays(nightDates(booking.startDate, booking.endDate), booking.stays)
+    const nights = Object.fromEntries(nightRows.map(night => [night.date, { location: night.location, hotel: night.hotel, total: night.hotel ? toRupees(night.total) : '', paid: night.hotel ? toRupees(night.paid) : '' }]))
+    setEditor({ ...booking, previous: booking, routes: Object.fromEntries(booking.days.map(day => [day.date, day.route])), nights, total: toRupees(booking.total), paid: toRupees(booking.paid) })
   }
-  function changeStay(key: string, patch: Partial<StayEditor>) {
-    setEditor(current => current ? { ...current, stays: current.stays.map(stay => stay.key === key ? { ...stay, ...patch } : stay) } : current)
+  function changeNight(date: string, patch: Partial<NightEditor>) {
+    setEditor(current => current ? { ...current, nights: { ...current.nights, [date]: { ...(current.nights[date] ?? blankNight), ...patch } } } : current)
   }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!editor || inFlight.current) return
     const dates = bookingDates(editor.startDate, editor.endDate)
+    const nights = nightDates(editor.startDate, editor.endDate)
     const lostRoutes = Object.entries(editor.routes).some(([day, route]) => route.trim() && !dates.includes(day))
-    if (lostRoutes && !window.confirm('Changing the dates removes route entries outside the new trip. Continue?')) return
+    const lostNights = Object.entries(editor.nights).some(([date, night]) => !nights.includes(date) && (night.hotel.trim() || night.location || night.total.trim() || night.paid.trim()))
+    if ((lostRoutes || lostNights) && !window.confirm('Changing the dates removes route or night entries outside the new trip. Continue?')) return
+    const rows: NightRow[] = []
+    for (const date of nights) {
+      const night = editor.nights[date] ?? blankNight
+      const hotel = night.hotel.trim()
+      if (!hotel) {
+        if (night.location || night.total.trim() || night.paid.trim()) { setError(`Enter the hotel name for ${date}, or clear that night.`); return }
+        rows.push({ date, location: '', hotel: '', total: 0, paid: 0 })
+        continue
+      }
+      const total = paise(night.total)
+      const advance = paise(night.paid)
+      if (!Number.isFinite(total) || !Number.isFinite(advance)) { setError(`Enter valid hotel amounts for ${date}.`); return }
+      rows.push({ date, location: night.location, hotel, total, paid: advance })
+    }
     const parsed = ownerBookingFieldsSchema.safeParse({
       reference: editor.reference, guestName: editor.guestName, phone: editor.phone, vehicle: editor.vehicle,
       startDate: editor.startDate, endDate: editor.endDate, days: dates.map(day => ({ date: day, route: editor.routes[day] ?? '' })),
-      stays: editor.stays.map(({ hotel, place, checkIn, checkOut, total, paid }) => ({ hotel, place, checkIn, checkOut, total: paise(total), paid: paise(paid) })),
+      stays: staysFromNights(rows),
       total: paise(editor.total), paid: paise(editor.paid), unionIncluded: editor.unionIncluded, unionDetails: editor.unionDetails,
     })
     if (!parsed.success) { setError(parsed.error.issues.map(issue => issue.message).join(' ')); return }
@@ -99,7 +118,7 @@ export default function OwnerBookingsPage() {
     try {
       const records = await exportOwnerBookings(booking ? '' : filters.search, booking ? '' : filters.date, booking?.id)
       const { downloadBookingsExcel, downloadBookingsPdf } = await import('../services/ownerBookingExport')
-      const filename = `${booking ? 'avelof-booking' : 'avelof-bookings'}-${localDate()}`
+      const filename = `${booking ? 'avelof-booking' : 'avelof-bookings'}-${localToday()}`
       if (format === 'excel') await downloadBookingsExcel(records, filename)
       else await downloadBookingsPdf(records, filename)
       setNotice(`Download started for ${records.length} ${records.length === 1 ? 'booking' : 'bookings'}. Keep the file private.`)
@@ -110,6 +129,8 @@ export default function OwnerBookingsPage() {
   }
 
   const dates = editor ? bookingDates(editor.startDate, editor.endDate) : []
+  const nights = editor ? nightDates(editor.startDate, editor.endDate) : []
+  const today = localToday()
   const hotels = [...kashmir.hotels, ...ladakh.hotels, ...jammu.hotels]
   const hotelSources = [{ region: 'Kashmir', result: kashmir }, { region: 'Ladakh', result: ladakh }, { region: 'Jammu', result: jammu }]
   return <section className="enquiry-access-page page-width guest-management owner-bookings">
@@ -133,40 +154,46 @@ export default function OwnerBookingsPage() {
         <fieldset disabled={busy}>
           <h2>{editor.previous ? 'Edit booking' : 'Add booking'}</h2>
           <div className="guest-editor-fields">
-            <label>Booking ID<input required maxLength={60} value={editor.reference} onChange={event => setEditor({ ...editor, reference: event.target.value })} /></label>
             <label>Guest name<input required maxLength={100} value={editor.guestName} onChange={event => setEditor({ ...editor, guestName: event.target.value })} /></label>
-            <label>Guest phone<input required type="tel" inputMode="tel" maxLength={30} value={editor.phone} onChange={event => setEditor({ ...editor, phone: event.target.value })} /></label>
-            <label>Vehicle<select required value={editor.vehicle} onChange={event => setEditor({ ...editor, vehicle: event.target.value })}><option value="">Choose a vehicle</option>{editor.vehicle && !rentalCars.some(car => car.name === editor.vehicle) && <option>{editor.vehicle}</option>}{rentalCars.map(car => <option key={car.id}>{car.name}</option>)}</select></label>
             <label>Start date<input required type="date" value={editor.startDate} onChange={event => setEditor({ ...editor, startDate: event.target.value })} /></label>
             <label>End date<input required type="date" min={editor.startDate || undefined} value={editor.endDate} onChange={event => setEditor({ ...editor, endDate: event.target.value })} /></label>
+            <label>Vehicle<select required value={editor.vehicle} onChange={event => setEditor({ ...editor, vehicle: event.target.value })}><option value="">Choose a vehicle</option>{editor.vehicle && !rentalCars.some(car => car.name === editor.vehicle) && <option>{editor.vehicle}</option>}{rentalCars.map(car => <option key={car.id}>{car.name}</option>)}</select></label>
           </div>
           {editor.startDate && editor.endDate && !dates.length && <p role="alert" className="enquiry-error">Choose an end date on or after the start date, for a trip of at most 31 days.</p>}
+          {nights.length > 0 && <><h3>Night stays · {nights.length} {nights.length === 1 ? 'night' : 'nights'}</h3><p>Choose the location and hotel for each night. Consecutive nights at the same hotel are saved as one stay. Enter the hotel total and amount paid on the first night of a stay.</p>
+            {hotelSources.some(({ result }) => result.error) && <p role="alert" className="enquiry-error">Some hotel options could not be loaded. You can type a hotel name. {hotelSources.map(({ region, result }) => result.error ? <button key={region} type="button" onClick={result.reload}>Retry {region}</button> : null)}</p>}
+            {nights.map((date, index) => {
+              const night = editor.nights[date] ?? blankNight
+              const options = [...new Set((night.location ? hotelsInLocation(hotels, [night.location]) : hotels).map(hotel => hotel.name))].sort()
+              const total = paise(night.total)
+              const advance = paise(night.paid)
+              return <div key={date} className="booking-stay"><div className="booking-stay-heading"><strong>Night {index + 1} · {date}</strong></div><div className="guest-editor-fields">
+                <label>Location · {date}<select value={night.location} onChange={event => changeNight(date, { location: event.target.value })}><option value="">Choose a location</option>{night.location && !allPlaces.includes(night.location) && <option>{night.location}</option>}{regions.map(region => <optgroup key={region} label={region}>{hotelLocationsByRegion[region].map(place => <option key={place}>{place}</option>)}</optgroup>)}</select></label>
+                <label>Hotel · {date}<input list={`night-hotels-${index}`} maxLength={120} value={night.hotel} placeholder="Type or choose a hotel" onChange={event => changeNight(date, { hotel: event.target.value })} /></label>
+                <datalist id={`night-hotels-${index}`}>{options.map(name => <option key={name} value={name} />)}</datalist>
+                <label>Hotel total (₹) · {date}<input type="number" min="0" max="10000000" step="0.01" value={night.total} onChange={event => changeNight(date, { total: event.target.value })} /></label>
+                <label>Paid to hotel (₹) · {date}<input type="number" min="0" max="10000000" step="0.01" value={night.paid} onChange={event => changeNight(date, { paid: event.target.value })} /></label>
+                {night.hotel.trim() && <p>Hotel balance: {Number.isFinite(total) && Number.isFinite(advance) && advance <= total ? formatMoney(total - advance) : 'Enter valid amounts'}</p>}
+              </div></div>
+            })}</>}
           {dates.length > 0 && <><h3>Daily itinerary · {dates.length} {dates.length === 1 ? 'day' : 'days'}, {dates.length - 1} {dates.length === 2 ? 'night' : 'nights'}</h3><div className="booking-days">{dates.map((day, index) => <label key={day}>Day {index + 1} · {day}<input maxLength={300} value={editor.routes[day] ?? ''} placeholder="e.g. Srinagar to Gulmarg" onChange={event => setEditor({ ...editor, routes: { ...editor.routes, [day]: event.target.value } })} /></label>)}</div></>}
-          <h3>Hotel stays</h3><p>Add one entry for each continuous stay, including its place; checkout is the departure date. Leave empty when no stay is arranged.</p>
-          {hotelSources.some(({ result }) => result.error) && <p role="alert" className="enquiry-error">Some hotel options could not be loaded. You can enter a hotel name manually. {hotelSources.map(({ region, result }) => result.error ? <button key={region} type="button" onClick={result.reload}>Retry {region}</button> : null)}</p>}
-          <datalist id="booking-hotel-options">{[...new Set(hotels.map(hotel => hotel.name))].sort().map(name => <option key={name} value={name} />)}</datalist>
-          {editor.stays.map((stay, index) => <div key={stay.key} className="booking-stay"><div className="booking-stay-heading"><strong>Stay {index + 1}</strong><button type="button" className="text-link" onClick={() => setEditor({ ...editor, stays: editor.stays.filter(item => item.key !== stay.key) })}>Remove stay</button></div><div className="guest-editor-fields">
-            <label>Hotel name<input required list="booking-hotel-options" maxLength={120} value={stay.hotel} onChange={event => changeStay(stay.key, { hotel: event.target.value })} /></label>
-            <label>Hotel place (optional)<input maxLength={120} value={stay.place} placeholder="e.g. Gulmarg" onChange={event => changeStay(stay.key, { place: event.target.value })} /></label>
-            <label>Check-in<input required type="date" value={stay.checkIn} onChange={event => changeStay(stay.key, { checkIn: event.target.value })} /></label>
-            <label>Check-out<input required type="date" value={stay.checkOut} onChange={event => changeStay(stay.key, { checkOut: event.target.value })} /></label>
-            <label>Hotel total (₹)<input required type="number" min="0" max="10000000" step="0.01" value={stay.total} onChange={event => changeStay(stay.key, { total: event.target.value })} /></label>
-            <label>Advance paid to hotel (₹)<input required type="number" min="0" max="10000000" step="0.01" value={stay.paid} onChange={event => changeStay(stay.key, { paid: event.target.value })} /></label>
-            <p>Hotel balance: {Number.isFinite(paise(stay.total)) && Number.isFinite(paise(stay.paid)) && paise(stay.paid) <= paise(stay.total) ? formatMoney(paise(stay.total) - paise(stay.paid)) : 'Enter valid amounts'}</p>
-          </div></div>)}
-          <button type="button" className="button button-outline" disabled={editor.stays.length >= 30} onClick={() => setEditor({ ...editor, stays: [...editor.stays, { key: crypto.randomUUID(), hotel: '', place: '', checkIn: '', checkOut: '', total: '', paid: '' }] })}><Plus size={16} /> Add hotel stay</button>
           <h3>Guest payments</h3><div className="guest-editor-fields"><label>Booking total (₹)<input required type="number" min="0" max="10000000" step="0.01" value={editor.total} onChange={event => setEditor({ ...editor, total: event.target.value })} /></label><label>Guest paid (₹)<input required type="number" min="0" max="10000000" step="0.01" value={editor.paid} onChange={event => setEditor({ ...editor, paid: event.target.value })} /></label><p>Guest balance: {Number.isFinite(paise(editor.total)) && Number.isFinite(paise(editor.paid)) && paise(editor.paid) <= paise(editor.total) ? formatMoney(paise(editor.total) - paise(editor.paid)) : 'Enter valid amounts'}</p></div>
+          <h3>Contact and reference</h3><div className="guest-editor-fields">
+            <label>Booking ID<input required maxLength={60} value={editor.reference} onChange={event => setEditor({ ...editor, reference: event.target.value })} /></label>
+            <label>Guest phone<input required type="tel" inputMode="tel" maxLength={30} value={editor.phone} onChange={event => setEditor({ ...editor, phone: event.target.value })} /></label>
+          </div>
           <label className="booking-checkbox"><input type="checkbox" checked={editor.unionIncluded} onChange={event => setEditor({ ...editor, unionIncluded: event.target.checked })} /> Union cabs included</label>
           <label>Union cab details (optional)<textarea maxLength={1000} rows={2} value={editor.unionDetails} onChange={event => setEditor({ ...editor, unionDetails: event.target.value })} /></label>
           <div className="guest-actions"><button className="button button-dark" type="submit"><Save size={16} /> {busy ? 'Saving...' : 'Save booking'}</button><button type="button" className="button button-outline" onClick={() => { if (window.confirm('Discard your unsaved booking changes?')) { setEditor(null); setError('') } }}>Cancel</button></div>
         </fieldset>
       </form>}
       {loading ? <p role="status">Loading bookings...</p> : listing && <><h2>{filters.date ? `Bookings on ${filters.date}` : 'All bookings'}</h2><p>{listing.total} {listing.total === 1 ? 'booking' : 'bookings'}</p><ul className="guest-list">{listing.bookings.map(booking => {
+        const status = bookingStatus(booking.startDate, booking.endDate, today)
         const selectedDay = booking.days.find(day => day.date === filters.date)
         const selectedStay = booking.stays.find(stay => stay.checkIn <= filters.date && filters.date < stay.checkOut)
         const checkingOut = booking.stays.find(stay => stay.checkOut === filters.date)
         const financialStay = selectedStay ?? checkingOut
-        return <li className="guest-record booking-record" key={booking.id}><div className="booking-record-heading"><div><dl className="booking-identity"><div><dt>Booking ID</dt><dd>{booking.reference}</dd></div><div><dt>Guest</dt><dd>{booking.guestName}</dd></div></dl><p>{booking.startDate} to {booking.endDate} · {booking.vehicle}</p></div><button type="button" className="button button-outline" disabled={busy} onClick={() => edit(booking)}><Pencil size={16} /> Edit</button></div>
+        return <li className="guest-record booking-record" key={booking.id}><div className="booking-record-heading"><div><dl className="booking-identity"><div><dt>Booking ID</dt><dd>{booking.reference}</dd></div><div><dt>Guest</dt><dd>{booking.guestName}</dd></div></dl><p>{booking.startDate} to {booking.endDate} · {booking.vehicle}</p><p><span className={`booking-status booking-status-${status}`}>{bookingStatusLabels[status]}</span></p></div><button type="button" className="button button-outline" disabled={busy} onClick={() => edit(booking)}><Pencil size={16} /> Edit</button></div>
           {filters.date && <><p><strong>Day {booking.days.findIndex(day => day.date === filters.date) + 1}:</strong> {selectedDay?.route || 'Route not entered'} · {selectedStay ? `Stay: ${hotelWithPlace(selectedStay)}` : 'No overnight stay entered'}{checkingOut ? ` · Checkout: ${hotelWithPlace(checkingOut)}` : ''}</p>
             {financialStay && <p>{hotelWithPlace(financialStay)} · Hotel total: {formatMoney(financialStay.total)} · Paid: {formatMoney(financialStay.paid)} · Balance: {formatMoney(financialStay.total - financialStay.paid)}</p>}
             <p>Guest balance: {formatMoney(booking.total - booking.paid)} · Union cabs: {booking.unionIncluded ? 'Included' : 'Not included'}</p></>}

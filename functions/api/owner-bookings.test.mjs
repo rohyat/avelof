@@ -31,7 +31,7 @@ test('owner bookings are private, validated, persistent, searchable and concurre
     }) })
   }
   try {
-    let response = await send('POST', { action: 'list', page: 1, search: '', date: '' }, { anonymous: true })
+    let response = await send('POST', { action: 'list', page: 1, search: '', date: '', today: '2027-01-06' }, { anonymous: true })
     assert.equal(response.status, 401)
     assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
     assert.equal((await send('POST', base, { origin: 'https://other.example' })).status, 403)
@@ -47,18 +47,18 @@ test('owner bookings are private, validated, persistent, searchable and concurre
     delete stored.stays[0].place
     sqlite.prepare('UPDATE owner_bookings SET details = ? WHERE id = ?').run(JSON.stringify(stored), base.id)
     assert.equal((await send('POST', { ...base, id: crypto.randomUUID(), reference: 'bk-42' })).status, 409)
-    response = await send('POST', { action: 'list', page: 1, search: 'guest', date: '2027-01-06' })
+    response = await send('POST', { action: 'list', page: 1, search: 'guest', date: '2027-01-06', today: '2027-01-06' })
     let result = await response.json()
     assert.equal(result.total, 1)
     assert.equal(result.bookings[0].days[1].route, 'Srinagar to Gulmarg')
     assert.equal(result.bookings[0].stays[0].place, '', 'Older saved stays without a place remain readable')
-    response = await send('POST', { action: 'list', page: 1, search: '', date: '2027-01-08' })
+    response = await send('POST', { action: 'list', page: 1, search: '', date: '2027-01-08', today: '2027-01-06' })
     assert.equal((await response.json()).total, 0)
     const updated = { ...base, stays: [{ ...base.stays[0], place: 'Gulmarg' }], version: 0, paid: 1250025 }
     assert.equal((await send('PATCH', updated)).status, 200)
     assert.equal((await send('PATCH', updated)).status, 200, 'An identical update retry is safe')
     assert.equal((await send('PATCH', { ...updated, paid: 1500025 })).status, 409)
-    response = await send('POST', { action: 'list', page: 1, search: 'BK-42', date: '' })
+    response = await send('POST', { action: 'list', page: 1, search: 'BK-42', date: '', today: '2027-01-06' })
     result = await response.json()
     assert.equal(result.bookings[0].paid, 1250025)
     assert.equal(result.bookings[0].version, 1)
@@ -86,5 +86,24 @@ test('owner bookings are private, validated, persistent, searchable and concurre
     assert.equal(result.bookings.length, 1)
     assert.equal(result.bookings[0].paid, 1250025, 'Individual exports use current database values')
     assert.equal((await send('POST', { ...exportRequest, id: crypto.randomUUID() })).status, 404)
+
+    const tripDays = (startDate, endDate) => {
+      const days = []
+      for (let time = Date.parse(`${startDate}T00:00:00Z`); time <= Date.parse(`${endDate}T00:00:00Z`); time += 86400000) days.push({ date: new Date(time).toISOString().slice(0, 10), route: 'Route' })
+      return days
+    }
+    const orderedTrips = [
+      ['ORD-CLOSED-OLD', '2026-11-01', '2026-11-03'],
+      ['ORD-CLOSED-NEW', '2026-12-01', '2026-12-03'],
+      ['ORD-CONFIRMED', '2027-02-01', '2027-02-03'],
+      ['ORD-RUNNING', '2027-01-05', '2027-01-07'],
+    ]
+    for (const [reference, startDate, endDate] of orderedTrips) {
+      const created = await send('POST', { ...base, id: crypto.randomUUID(), reference, startDate, endDate, days: tripDays(startDate, endDate), stays: [], total: 0, paid: 0 })
+      assert.equal(created.status, 201)
+    }
+    response = await send('POST', { action: 'list', page: 1, search: 'ORD-', date: '', today: '2027-01-06' })
+    result = await response.json()
+    assert.deepEqual(result.bookings.map(booking => booking.reference), ['ORD-RUNNING', 'ORD-CONFIRMED', 'ORD-CLOSED-NEW', 'ORD-CLOSED-OLD'], 'Running first, then confirmed, then closed newest first')
   } finally { sqlite.close() }
 })

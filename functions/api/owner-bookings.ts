@@ -4,7 +4,7 @@ import { isAdmin, privateReply, sameOrigin } from '../_lib/enquiryAccess.ts'
 import type { AccessEnv } from '../_lib/enquiryAccess.ts'
 import { limitedBody } from '../_lib/hotelRegistration.ts'
 
-const listSchema = z.object({ action: z.literal('list'), page: z.number().int().min(1).max(10000), search: z.string().trim().max(100), date: z.union([z.literal(''), z.iso.date()]) }).strict()
+const listSchema = z.object({ action: z.literal('list'), page: z.number().int().min(1).max(10000), search: z.string().trim().max(100), date: z.union([z.literal(''), z.iso.date()]), today: z.iso.date() }).strict()
 const exportSchema = z.object({ action: z.literal('export'), search: z.string().trim().max(100), date: z.union([z.literal(''), z.iso.date()]), id: z.uuidv4().optional() }).strict()
 const columns = 'id, details, version, created_at AS createdAt, updated_at AS updatedAt'
 type Row = { id: string; details: string; version: number; createdAt: string; updatedAt: string }
@@ -38,11 +38,13 @@ export const onRequest: PagesFunction<AccessEnv> = async ({ request, env }) => {
       }
       const listing = listSchema.safeParse(input)
       if (listing.success) {
-        const { page, search, date } = listing.data
+        const { page, search, date, today } = listing.data
         const where = `WHERE (? = '' OR (start_date <= ? AND end_date >= ?)) AND (? = '' OR instr(lower(booking_reference), lower(?)) > 0 OR instr(lower(json_extract(details, '$.guestName')), lower(?)) > 0 OR instr(json_extract(details, '$.phone'), ?) > 0)`
         const params = [date, date, date, search, search, search, search]
+        // Running (0) first, then confirmed (1), then closed (2); closed bookings newest first.
+        const order = `ORDER BY CASE WHEN ? < start_date THEN 1 WHEN ? <= end_date THEN 0 ELSE 2 END, CASE WHEN ? > end_date THEN start_date END DESC, start_date ASC, id DESC`
         const count = await DB.prepare(`SELECT count(*) AS total FROM owner_bookings ${where}`).bind(...params).first<{ total: number }>()
-        const rows = await DB.prepare(`SELECT ${columns} FROM owner_bookings ${where} ORDER BY start_date DESC, id DESC LIMIT 25 OFFSET ?`).bind(...params, (page - 1) * 25).all<Row>()
+        const rows = await DB.prepare(`SELECT ${columns} FROM owner_bookings ${where} ${order} LIMIT 25 OFFSET ?`).bind(...params, today, today, today, (page - 1) * 25).all<Row>()
         return privateReply({ bookings: rows.results.map(record), total: count?.total ?? 0, page, pageSize: 25 })
       }
       const parsed = ownerBookingCreateSchema.safeParse(input)
