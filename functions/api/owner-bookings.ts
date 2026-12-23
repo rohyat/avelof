@@ -1,0 +1,73 @@
+import { z } from 'zod'
+import { ownerBookingCreateSchema, ownerBookingRecordSchema, ownerBookingUpdateSchema } from '../../src/services/ownerBookingSchema.ts'
+import { isAdmin, privateReply, sameOrigin } from '../_lib/enquiryAccess.ts'
+import type { AccessEnv } from '../_lib/enquiryAccess.ts'
+import { limitedBody } from '../_lib/hotelRegistration.ts'
+
+const listSchema = z.object({ action: z.literal('list'), page: z.number().int().min(1).max(10000), search: z.string().trim().max(100), date: z.union([z.literal(''), z.iso.date()]) }).strict()
+const exportSchema = z.object({ action: z.literal('export'), search: z.string().trim().max(100), date: z.union([z.literal(''), z.iso.date()]), id: z.uuidv4().optional() }).strict()
+const columns = 'id, details, version, created_at AS createdAt, updated_at AS updatedAt'
+type Row = { id: string; details: string; version: number; createdAt: string; updatedAt: string }
+
+function record(row: Row) {
+  return ownerBookingRecordSchema.parse({ ...JSON.parse(row.details), id: row.id, version: row.version, createdAt: row.createdAt, updatedAt: row.updatedAt })
+}
+
+export const onRequest: PagesFunction<AccessEnv> = async ({ request, env }) => {
+  const url = new URL(request.url)
+  if (url.protocol !== 'https:' && url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') return privateReply({ error: 'HTTPS required.' }, 403)
+  if (!await isAdmin(request, env)) return privateReply({ error: 'Please sign in.' }, 401)
+  if (!['POST', 'PATCH'].includes(request.method)) return privateReply({ error: 'Method not allowed.' }, 405, { Allow: 'POST, PATCH' })
+  if (!sameOrigin(request)) return privateReply({ error: 'Origin not allowed.' }, 403)
+  if (!env.DB) return privateReply({ error: 'Booking storage is unavailable.' }, 503)
+  if (request.headers.get('Content-Type')?.split(';')[0] !== 'application/json') return privateReply({ error: 'JSON required.' }, 415)
+  try {
+    const bytes = await limitedBody(request, 32768)
+    if (bytes === null) return privateReply({ error: 'Booking details are too large.' }, 413)
+    let input: unknown
+    try { input = JSON.parse(new TextDecoder().decode(bytes)) } catch { return privateReply({ error: 'Invalid booking details.' }, 400) }
+    const DB = env.DB
+    if (request.method === 'POST') {
+      const exporting = exportSchema.safeParse(input)
+      if (exporting.success) {
+        const { search, date, id } = exporting.data
+        const where = `WHERE (? = '' OR (start_date <= ? AND end_date >= ?)) AND (? = '' OR instr(lower(booking_reference), lower(?)) > 0 OR instr(lower(json_extract(details, '$.guestName')), lower(?)) > 0 OR instr(json_extract(details, '$.phone'), ?) > 0) AND (? = '' OR id = ?)`
+        const rows = await DB.prepare(`SELECT ${columns} FROM owner_bookings ${where} ORDER BY start_date DESC, id DESC`).bind(date, date, date, search, search, search, search, id ?? '', id ?? '').all<Row>()
+        if (id && !rows.results.length) return privateReply({ error: 'This booking is no longer available. Refresh before exporting.' }, 404)
+        return privateReply({ bookings: rows.results.map(record) })
+      }
+      const listing = listSchema.safeParse(input)
+      if (listing.success) {
+        const { page, search, date } = listing.data
+        const where = `WHERE (? = '' OR (start_date <= ? AND end_date >= ?)) AND (? = '' OR instr(lower(booking_reference), lower(?)) > 0 OR instr(lower(json_extract(details, '$.guestName')), lower(?)) > 0 OR instr(json_extract(details, '$.phone'), ?) > 0)`
+        const params = [date, date, date, search, search, search, search]
+        const count = await DB.prepare(`SELECT count(*) AS total FROM owner_bookings ${where}`).bind(...params).first<{ total: number }>()
+        const rows = await DB.prepare(`SELECT ${columns} FROM owner_bookings ${where} ORDER BY start_date DESC, id DESC LIMIT 25 OFFSET ?`).bind(...params, (page - 1) * 25).all<Row>()
+        return privateReply({ bookings: rows.results.map(record), total: count?.total ?? 0, page, pageSize: 25 })
+      }
+      const parsed = ownerBookingCreateSchema.safeParse(input)
+      if (!parsed.success) return privateReply({ error: parsed.error.issues.map(issue => issue.message).join(' ') }, 400)
+      const { id, ...fields } = parsed.data
+      const details = JSON.stringify(fields)
+      const inserted = await DB.prepare(`INSERT INTO owner_bookings (id, booking_reference, start_date, end_date, details) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING ${columns}`).bind(id, fields.reference, fields.startDate, fields.endDate, details).first<Row>()
+      if (inserted) return privateReply({ booking: record(inserted) }, 201)
+      const existing = await DB.prepare(`SELECT ${columns} FROM owner_bookings WHERE id = ?`).bind(id).first<Row>()
+      if (existing && existing.version === 0 && existing.details === details) return privateReply({ booking: record(existing) })
+      return privateReply({ error: 'This booking ID already exists or this record has changed. Refresh before saving.' }, 409)
+    }
+    const parsed = ownerBookingUpdateSchema.safeParse(input)
+    if (!parsed.success) return privateReply({ error: parsed.error.issues.map(issue => issue.message).join(' ') }, 400)
+    const { id, version, ...fields } = parsed.data
+    const duplicate = await DB.prepare('SELECT id FROM owner_bookings WHERE booking_reference = ? COLLATE NOCASE AND id <> ?').bind(fields.reference, id).first()
+    if (duplicate) return privateReply({ error: 'This booking ID is already in use.' }, 409)
+    const details = JSON.stringify(fields)
+    const row = await DB.prepare(`UPDATE owner_bookings SET booking_reference = ?, start_date = ?, end_date = ?, details = ?, version = version + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ? AND version = ? RETURNING ${columns}`).bind(fields.reference, fields.startDate, fields.endDate, details, id, version).first<Row>()
+    if (row) return privateReply({ booking: record(row) })
+    const existing = await DB.prepare(`SELECT ${columns} FROM owner_bookings WHERE id = ?`).bind(id).first<Row>()
+    if (existing && existing.version === version + 1 && existing.details === details) return privateReply({ booking: record(existing) })
+    return privateReply({ error: 'This booking changed. Refresh before saving.' }, 409)
+  } catch (error) {
+    console.error('Owner booking request failed', error)
+    return privateReply({ error: 'The booking request could not be confirmed. Please try again.' }, 503)
+  }
+}

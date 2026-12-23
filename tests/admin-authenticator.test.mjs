@@ -86,13 +86,14 @@ test('password-only login remains compatible until authenticator enrollment', as
 test('admin sections keep the same single-row order while navigating', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   const page = await browser.newPage({ viewport: { width: 320, height: 844 } })
-  const sections = ['Enquiries', 'Guests', 'Itineraries', 'Payments', 'Reviews', 'Hotels', 'Drivers', 'Businesses']
-  const paths = ['/admin/panel', '/admin/panel/guests', '/admin/panel/itineraries', '/admin/panel/payments', '/admin/panel/reviews', '/admin/panel/hotels', '/admin/panel/drivers', '/admin/panel/businesses']
+  const sections = ['Enquiries', 'Guests', 'Bookings', 'Itineraries', 'Payments', 'Reviews', 'Hotels', 'Drivers', 'Businesses']
+  const paths = ['/admin/panel', '/admin/panel/guests', '/admin/panel/bookings', '/admin/panel/itineraries', '/admin/panel/payments', '/admin/panel/reviews', '/admin/panel/hotels', '/admin/panel/drivers', '/admin/panel/businesses']
   const emptyList = { total: 0, page: 1, pageSize: 25 }
   await page.route('**/api/**', (route) => {
     const path = new URL(route.request().url()).pathname
     if (path === '/api/enquiry-access') return route.fulfill({ json: { ...emptyList, enquiries: [] } })
     if (path === '/api/guests') return route.fulfill({ json: { ...emptyList, guests: [] } })
+    if (path === '/api/owner-bookings') return route.fulfill({ json: { ...emptyList, bookings: [] } })
     if (path === '/api/itineraries') return route.fulfill({ json: { authorized: true, storage: false } })
     if (path === '/api/reviews') return route.fulfill({ json: { ...emptyList, reviews: [], averageRating: null } })
     if (path === '/api/hotels') return route.fulfill({ json: { ...emptyList, hotels: [] } })

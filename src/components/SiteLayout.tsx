@@ -129,6 +129,7 @@ export default function SiteLayout({ maintenanceMode }: { maintenanceMode?: bool
       '/contact': { title: 'Contact AVELOF | Plan Your Kashmir Trip', description: 'Call, email or WhatsApp AVELOF to start planning your Kashmir honeymoon, family vacation, group tour or adventure travel today.' },
       '/my-enquiries': { title: 'Check Your Bookings | AVELOF', description: 'View your private AVELOF booking enquiry summary.' },
       '/admin/panel': { title: 'Owner Enquiry Dashboard | AVELOF', description: 'Private AVELOF owner sign-in.' },
+      '/admin/panel/bookings': { title: 'Owner Bookings | AVELOF', description: 'Private owner booking management.' },
       '/admin/panel/reviews': { title: 'Review Moderation | AVELOF', description: 'Private AVELOF review approval dashboard.' },
       '/admin/panel/hotels': { title: 'Hotel Registrations | AVELOF', description: 'Private AVELOF hotel approval dashboard.' },
       '/register-hotel': { title: 'Register Your Hotel or Houseboat | AVELOF', description: 'Submit your Kashmir hotel or houseboat for AVELOF review and approval.' },

@@ -1,0 +1,22 @@
+import { z } from 'zod'
+import { ownerBookingRecordSchema } from './ownerBookingSchema'
+import type { OwnerBooking, OwnerBookingFields } from './ownerBookingSchema'
+import { HotelError, requestHotel } from './hotelService'
+
+const listSchema = z.object({ bookings: z.array(ownerBookingRecordSchema), total: z.number().int().min(0), page: z.number().int().min(1), pageSize: z.literal(25) })
+const responseSchema = z.object({ booking: ownerBookingRecordSchema })
+const exportSchema = z.object({ bookings: z.array(ownerBookingRecordSchema) })
+
+export async function listOwnerBookings(page: number, search: string, date: string, signal?: AbortSignal) {
+  return listSchema.parse(await requestHotel('/api/owner-bookings', 'POST', { action: 'list', page, search, date }, signal))
+}
+export async function exportOwnerBookings(search: string, date: string, id?: string) {
+  const result = exportSchema.parse(await requestHotel('/api/owner-bookings', 'POST', { action: 'export', search, date, ...(id ? { id } : {}) }))
+  if (!result.bookings.length) throw new HotelError('No bookings match the selected filters.', 404)
+  return result.bookings
+}
+export async function saveOwnerBooking(id: string, fields: OwnerBookingFields, previous?: OwnerBooking) {
+  const booking = responseSchema.parse(await requestHotel('/api/owner-bookings', previous ? 'PATCH' : 'POST', { id, ...fields, ...(previous ? { version: previous.version } : {}) })).booking
+  if (booking.id !== id) throw new HotelError('Booking storage could not be confirmed. Retry with the same details.', 503)
+  return booking
+}

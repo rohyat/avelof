@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 const sections = [
   { label: 'Enquiries', path: '/admin/panel' },
   { label: 'Guests', path: '/admin/panel/guests' },
+  { label: 'Bookings', path: '/admin/panel/bookings' },
   { label: 'Itineraries', path: '/admin/panel/itineraries' },
   { label: 'Payments', path: '/admin/panel/payments' },
   { label: 'Reviews', path: '/admin/panel/reviews' },

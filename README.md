@@ -877,6 +877,27 @@ automatically. The guest list shows each callable phone number immediately and
 keeps other details behind **View more**. Apply `0033_guest_management.sql` with `npm run db:migrate:local`
 locally and `npm run db:migrate` for production before deploying the feature.
 
+The owner-only **Bookings** section (`/admin/panel/bookings`) stores operational
+bookings separately from enquiries, guest records and browser-only itineraries.
+It supports a manually entered unique booking ID, guest and vehicle, a dated route
+for each day, optional non-overlapping hotel stays, and union-cab notes. Hotel
+names can be selected from approved listings or entered manually, with an optional
+place for each stay. Older records without a place remain available for editing.
+Enter the guest
+booking total and amount paid, and the total and advance for each hotel stay;
+balances are calculated from those totals. These are not payment transactions or
+receipts. Search, editing and a paginated date-filtered daily overview are private
+to the owner session. Records are not shared with customers automatically.
+Individual records or all records matching the applied search and date filters
+(including all pages) can be downloaded as an Excel workbook or PDF from the
+Bookings section. The workbook contains separate booking, daily itinerary and
+hotel-stay sheets. Exports are generated in the browser after an authenticated
+request and contain private contact and payment details; store them securely.
+Dates cover 1–31 days; hotel checkout is exclusive and must fall within the trip.
+Apply `0035_owner_bookings.sql` via `npm run db:migrate:local` locally or
+`npm run db:migrate` in production before deploying this section. Back up D1 using
+your established operational process; do not put guest data in public assets.
+
 Apply `0029_remove_itinerary_drafts.sql` to remove the previous drafts table and
 its contents, using `npm run db:migrate:local` locally and
 `npm run db:migrate` for production before deployment. Targeted checks:

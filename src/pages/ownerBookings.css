@@ -1,0 +1,30 @@
+.owner-bookings { padding-bottom: 60px; }
+.booking-view-controls, .booking-record-heading, .booking-stay-heading { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.booking-view-controls { margin: 16px 0; }
+.booking-view-controls label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
+.booking-view-controls input, .booking-editor select { min-width: 0; min-height: 44px; padding: 9px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); background: var(--paper); }
+.booking-editor h3 { margin: 24px 0 10px; }
+.booking-editor p { color: var(--muted); line-height: 1.5; }
+.booking-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+.booking-stay { margin: 14px 0; padding: 14px; border: 1px solid var(--line); border-radius: 8px; }
+.booking-stay-heading, .booking-record-heading { justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.booking-stay .guest-editor-fields { margin: 12px 0 0; }
+.booking-editor .booking-checkbox { display: flex; align-items: center; gap: 9px; margin: 16px 0; }
+.booking-editor .booking-checkbox input { width: 18px; height: 18px; }
+.booking-editor textarea { resize: vertical; }
+.booking-editor .guest-actions { margin-top: 16px; }
+.booking-record { padding: 16px; overflow-wrap: anywhere; }
+.booking-identity { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; }
+.booking-identity div { min-width: 120px; }
+.booking-identity dt { color: var(--muted); font-size: 12px; font-weight: 600; }
+.booking-identity dd { margin: 2px 0 0; font-weight: 700; }
+.booking-record p { margin: 6px 0; }
+.booking-record summary { cursor: pointer; color: var(--forest); font-weight: 600; }
+.booking-record li { margin: 5px 0; }
+.booking-export-controls { margin: 16px 0; padding: 14px; border: 1px solid var(--line); border-radius: 8px; }
+.booking-export-controls p { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+.booking-export-controls button, .booking-record-downloads button { margin: 4px 8px 4px 0; }
+.booking-record-downloads { margin-top: 12px; }
+@media (max-width: 700px) {
+  .booking-editor select, .booking-view-controls input { font-size: 16px; }
+}
