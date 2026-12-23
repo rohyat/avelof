@@ -23,7 +23,7 @@ test('owner bookings are private, validated, persistent, searchable and concurre
     startDate: '2027-01-05', endDate: '2027-01-07',
     days: [{ date: '2027-01-05', route: 'Srinagar' }, { date: '2027-01-06', route: 'Srinagar to Gulmarg' }, { date: '2027-01-07', route: 'Departure' }],
     stays: [{ hotel: 'Sample Hotel', checkIn: '2027-01-05', checkOut: '2027-01-07', total: 1200050, paid: 200025 }],
-    total: 5000050, paid: 1000025, unionIncluded: true, unionDetails: 'Gulmarg',
+    total: 5000050, paid: 1000025, driverVehicleTotal: 900000, driverVehiclePaid: 300000, unionCabTotal: 30000,
   }
   async function send(method, body, options = {}) {
     return onRequest({ env, request: new Request('http://localhost/api/owner-bookings', {

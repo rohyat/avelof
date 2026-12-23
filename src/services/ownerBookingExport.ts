@@ -5,11 +5,11 @@ const money = (paise: number) => paise / 100
 const headers = (names: string[]): Row => names.map(value => ({ value, fontWeight: 'bold', backgroundColor: '#dcebe5' }))
 
 export function bookingSpreadsheetData(bookings: OwnerBooking[]) {
-  const summary: SheetData = [headers(['Booking ID', 'Guest name', 'Phone', 'Vehicle', 'Start date', 'End date', 'Days', 'Booking total (INR)', 'Guest paid (INR)', 'Guest balance (INR)', 'Union cabs included', 'Union cab details'])]
+  const summary: SheetData = [headers(['Booking ID', 'Guest name', 'Phone', 'Vehicle', 'Start date', 'End date', 'Days', 'Booking total (INR)', 'Guest paid (INR)', 'Guest balance (INR)', 'Driver and vehicle (INR)', 'Union cab price (INR)'])]
   const days: SheetData = [headers(['Booking ID', 'Day', 'Date', 'Route'])]
   const stays: SheetData = [headers(['Booking ID', 'Hotel', 'Hotel place', 'Check-in', 'Check-out', 'Hotel total (INR)', 'Hotel paid (INR)', 'Hotel balance (INR)'])]
   for (const booking of bookings) {
-    summary.push([booking.reference, booking.guestName, booking.phone, booking.vehicle, booking.startDate, booking.endDate, booking.days.length, money(booking.total), money(booking.paid), money(booking.total - booking.paid), booking.unionIncluded ? 'Yes' : 'No', booking.unionDetails])
+    summary.push([booking.reference, booking.guestName, booking.phone, booking.vehicle, booking.startDate, booking.endDate, booking.days.length, money(booking.total), money(booking.paid), money(booking.total - booking.paid), money(booking.driverVehicleTotal), money(booking.unionCabTotal)])
     booking.days.forEach((day, index) => days.push([booking.reference, index + 1, day.date, day.route]))
     booking.stays.forEach(stay => stays.push([booking.reference, stay.hotel, stay.place, stay.checkIn, stay.checkOut, money(stay.total), money(stay.paid), money(stay.total - stay.paid)]))
   }
@@ -55,7 +55,7 @@ export async function buildBookingsPdf(bookings: OwnerBooking[]) {
     line(`Phone: ${booking.phone} | Vehicle: ${booking.vehicle}`)
     line(`Dates: ${booking.startDate} to ${booking.endDate} | ${booking.days.length} days`)
     line(`Guest total: ${amount(booking.total)} | Paid: ${amount(booking.paid)} | Balance: ${amount(booking.total - booking.paid)}`)
-    line(`Union cabs: ${booking.unionIncluded ? 'Included' : 'Not included'}${booking.unionDetails ? ` - ${booking.unionDetails}` : ''}`)
+    line(`Driver and vehicle: ${amount(booking.driverVehicleTotal)} | Union cab price: ${amount(booking.unionCabTotal)} | Extra charges: ${amount(booking.extraCharges)}`)
     line('Daily itinerary', 12)
     booking.days.forEach((day, index) => line(`Day ${index + 1} - ${day.date}: ${day.route || 'Route not entered'}`))
     line('Hotel stays', 12)

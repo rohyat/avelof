@@ -5,6 +5,7 @@ import { CalendarDays, Download, Pencil, Plus, Save } from 'lucide-react'
 import AdminSectionNav from '../components/AdminSectionNav'
 import { rentalCars } from '../data/catalog'
 import { hotelLocationsByRegion, regions } from '../data/regions'
+import { itineraryBuilderDestinations } from '../data/itineraryBuilder'
 import { hotelsInLocation, useRegisteredHotels, HotelError } from '../services/hotelService'
 import { bookingDates, ownerBookingFieldsSchema } from '../services/ownerBookingSchema'
 import type { OwnerBooking } from '../services/ownerBookingSchema'
@@ -16,10 +17,10 @@ import './guestManagement.css'
 import './ownerBookings.css'
 
 type NightEditor = { location: string; hotel: string; total: string; paid: string }
-type Editor = { id: string; previous?: OwnerBooking; reference: string; guestName: string; phone: string; vehicle: string; startDate: string; endDate: string; routes: Record<string, string>; nights: Record<string, NightEditor>; total: string; paid: string; unionIncluded: boolean; unionDetails: string; driverTotal: string; driverPaid: string; vehicleTotal: string; vehiclePaid: string; extraCharges: string; settleOnComplete: boolean }
+type Editor = { id: string; previous?: OwnerBooking; reference: string; guestName: string; phone: string; vehicle: string; startDate: string; endDate: string; routes: Record<string, string>; nights: Record<string, NightEditor>; total: string; paid: string; driverVehicleTotal: string; driverVehiclePaid: string; unionCabTotal: string; extraCharges: string; settleOnComplete: boolean }
 const blankNight: NightEditor = { location: '', hotel: '', total: '', paid: '' }
 const allPlaces: string[] = regions.flatMap(region => [...hotelLocationsByRegion[region]])
-const newEditor = (): Editor => ({ id: crypto.randomUUID(), reference: '', guestName: '', phone: '', vehicle: '', startDate: '', endDate: '', routes: {}, nights: {}, total: '', paid: '', unionIncluded: false, unionDetails: '', driverTotal: '', driverPaid: '', vehicleTotal: '', vehiclePaid: '', extraCharges: '', settleOnComplete: true })
+const newEditor = (): Editor => ({ id: crypto.randomUUID(), reference: '', guestName: '', phone: '', vehicle: '', startDate: '', endDate: '', routes: {}, nights: {}, total: '', paid: '', driverVehicleTotal: '', driverVehiclePaid: '', unionCabTotal: '', extraCharges: '', settleOnComplete: true })
 const toRupees = (paise: number) => (paise / 100).toFixed(2)
 const formatMoney = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const hotelWithPlace = (stay: { hotel: string; place: string }) => `${stay.hotel}${stay.place ? ` (${stay.place})` : ' (place not entered)'}`
@@ -34,6 +35,16 @@ const balanceText = (total: string, paid: string) => {
   const done = optionalPaise(paid)
   return Number.isFinite(due) && Number.isFinite(done) && done <= due ? formatMoney(due - done) : 'Enter valid amounts'
 }
+const dayTypes = ['Travel', 'Leisure'] as const
+const dayPlaces = itineraryBuilderDestinations.map(place => place.name)
+// Stored routes are "Type: Place"; older free-text routes are kept as a place.
+function parseRoute(route: string): { type: string; place: string } {
+  const match = /^(Travel|Leisure): (.+)$/.exec(route)
+  if (match) return { type: match[1], place: match[2] }
+  if (route === 'Travel' || route === 'Leisure') return { type: route, place: '' }
+  return { type: '', place: route }
+}
+const routeText = (type: string, place: string) => type && place ? `${type}: ${place}` : type || place
 const errorText = (error: unknown) => error instanceof HotelError ? error.message : 'The booking request could not be confirmed. Please try again.'
 
 export default function OwnerBookingsPage() {
@@ -76,10 +87,17 @@ export default function OwnerBookingsPage() {
     setError(''); setNotice('')
     const nightRows = nightRowsFromStays(nightDates(booking.startDate, booking.endDate), booking.stays)
     const nights = Object.fromEntries(nightRows.map(night => [night.date, { location: night.location, hotel: night.hotel, total: night.hotel ? toRupees(night.total) : '', paid: night.hotel ? toRupees(night.paid) : '' }]))
-    setEditor({ ...booking, previous: booking, routes: Object.fromEntries(booking.days.map(day => [day.date, day.route])), nights, total: toRupees(booking.total), paid: toRupees(booking.paid), driverTotal: toRupees(booking.driverTotal), driverPaid: toRupees(booking.driverPaid), vehicleTotal: toRupees(booking.vehicleTotal), vehiclePaid: toRupees(booking.vehiclePaid), extraCharges: toRupees(booking.extraCharges), settleOnComplete: booking.settleOnComplete })
+    setEditor({ ...booking, previous: booking, routes: Object.fromEntries(booking.days.map(day => [day.date, day.route])), nights, total: toRupees(booking.total), paid: toRupees(booking.paid), driverVehicleTotal: toRupees(booking.driverVehicleTotal), driverVehiclePaid: toRupees(booking.driverVehiclePaid), unionCabTotal: toRupees(booking.unionCabTotal), extraCharges: toRupees(booking.extraCharges), settleOnComplete: booking.settleOnComplete })
   }
   function markPaidEdited() {
     setEditor(current => current ? { ...current, settleOnComplete: false } : current)
+  }
+  function changeDay(day: string, patch: { type?: string; place?: string }) {
+    setEditor(current => {
+      if (!current) return current
+      const next = { ...parseRoute(current.routes[day] ?? ''), ...patch }
+      return { ...current, routes: { ...current.routes, [day]: routeText(next.type, next.place) } }
+    })
   }
   function changeNight(date: string, patch: Partial<NightEditor>) {
     setEditor(current => current ? { ...current, nights: { ...current.nights, [date]: { ...(current.nights[date] ?? blankNight), ...patch } } } : current)
@@ -110,8 +128,8 @@ export default function OwnerBookingsPage() {
       reference: editor.reference, guestName: editor.guestName, phone: editor.phone, vehicle: editor.vehicle,
       startDate: editor.startDate, endDate: editor.endDate, days: dates.map(day => ({ date: day, route: editor.routes[day] ?? '' })),
       stays: staysFromNights(rows),
-      total: paise(editor.total), paid: paise(editor.paid), unionIncluded: editor.unionIncluded, unionDetails: editor.unionDetails,
-      driverTotal: optionalPaise(editor.driverTotal), driverPaid: optionalPaise(editor.driverPaid), vehicleTotal: optionalPaise(editor.vehicleTotal), vehiclePaid: optionalPaise(editor.vehiclePaid), extraCharges: optionalPaise(editor.extraCharges), settleOnComplete: editor.settleOnComplete,
+      total: paise(editor.total), paid: paise(editor.paid),
+      driverVehicleTotal: optionalPaise(editor.driverVehicleTotal), driverVehiclePaid: optionalPaise(editor.driverVehiclePaid), unionCabTotal: optionalPaise(editor.unionCabTotal), extraCharges: optionalPaise(editor.extraCharges), settleOnComplete: editor.settleOnComplete,
     })
     if (!parsed.success) { setError(parsed.error.issues.map(issue => issue.message).join(' ')); return }
     inFlight.current = true; setBusy(true); setError(''); setNotice('')
@@ -187,15 +205,13 @@ export default function OwnerBookingsPage() {
                 {night.hotel.trim() && <p>Hotel balance: {Number.isFinite(total) && Number.isFinite(advance) && advance <= total ? formatMoney(total - advance) : 'Enter valid amounts'}</p>}
               </div></div>
             })}</>}
-          {dates.length > 0 && <><h3>Daily itinerary · {dates.length} {dates.length === 1 ? 'day' : 'days'}, {dates.length - 1} {dates.length === 2 ? 'night' : 'nights'}</h3><div className="booking-days">{dates.map((day, index) => <label key={day}>Day {index + 1} · {day}<input maxLength={300} value={editor.routes[day] ?? ''} placeholder="e.g. Srinagar to Gulmarg" onChange={event => setEditor({ ...editor, routes: { ...editor.routes, [day]: event.target.value } })} /></label>)}</div></>}
+          {dates.length > 0 && <><h3>Daily itinerary · {dates.length} {dates.length === 1 ? 'day' : 'days'}, {dates.length - 1} {dates.length === 2 ? 'night' : 'nights'}</h3><div className="booking-days">{dates.map((day, index) => { const route = parseRoute(editor.routes[day] ?? ''); return <div className="booking-day" key={day}><p>Day {index + 1} · {day}</p><label>Day type<select value={route.type} onChange={event => changeDay(day, { type: event.target.value })}><option value="">Choose type</option>{dayTypes.map(type => <option key={type}>{type}</option>)}</select></label><label>Destination<select value={route.place} onChange={event => changeDay(day, { place: event.target.value })}><option value="">Choose destination</option>{route.place && !dayPlaces.includes(route.place) && <option>{route.place}</option>}{dayPlaces.map(place => <option key={place}>{place}</option>)}</select></label></div> })}</div></>}
           <h3>Guest payments</h3><div className="guest-editor-fields"><label>Booking total (₹)<input required type="number" min="0" max="10000000" step="0.01" value={editor.total} onChange={event => setEditor({ ...editor, total: event.target.value })} /></label><label>Guest paid (₹)<input required type="number" min="0" max="10000000" step="0.01" value={editor.paid} onChange={event => setEditor({ ...editor, paid: event.target.value, settleOnComplete: false })} /></label><p>Guest balance: {Number.isFinite(paise(editor.total)) && Number.isFinite(paise(editor.paid)) && paise(editor.paid) <= paise(editor.total) ? formatMoney(paise(editor.total) - paise(editor.paid)) : 'Enter valid amounts'}</p></div>
-          <h3>Driver, vehicle and extra charges</h3><div className="guest-editor-fields">
-            <label>Driver amount (₹)<input type="number" min="0" max="10000000" step="0.01" value={editor.driverTotal} onChange={event => setEditor({ ...editor, driverTotal: event.target.value })} /></label>
-            <label>Paid to driver (₹)<input type="number" min="0" max="10000000" step="0.01" value={editor.driverPaid} onChange={event => setEditor({ ...editor, driverPaid: event.target.value, settleOnComplete: false })} /></label>
-            <p>Driver balance: {balanceText(editor.driverTotal, editor.driverPaid)}</p>
-            <label>Vehicle amount (₹)<input type="number" min="0" max="10000000" step="0.01" value={editor.vehicleTotal} onChange={event => setEditor({ ...editor, vehicleTotal: event.target.value })} /></label>
-            <label>Paid to vehicle (₹)<input type="number" min="0" max="10000000" step="0.01" value={editor.vehiclePaid} onChange={event => setEditor({ ...editor, vehiclePaid: event.target.value, settleOnComplete: false })} /></label>
-            <p>Vehicle balance: {balanceText(editor.vehicleTotal, editor.vehiclePaid)}</p>
+          <h3>Driver, vehicle, union cabs and extra charges</h3><div className="guest-editor-fields">
+            <label>Driver and vehicle amount (₹)<input type="number" min="0" max="10000000" step="0.01" value={editor.driverVehicleTotal} onChange={event => setEditor({ ...editor, driverVehicleTotal: event.target.value })} /></label>
+            <label>Paid to driver and vehicle (₹)<input type="number" min="0" max="10000000" step="0.01" value={editor.driverVehiclePaid} onChange={event => setEditor({ ...editor, driverVehiclePaid: event.target.value, settleOnComplete: false })} /></label>
+            <p>Driver and vehicle balance: {balanceText(editor.driverVehicleTotal, editor.driverVehiclePaid)}</p>
+            <label>Union cab price (₹)<input type="number" min="0" max="10000000" step="0.01" value={editor.unionCabTotal} onChange={event => setEditor({ ...editor, unionCabTotal: event.target.value })} /></label>
             <label>Extra charges (₹)<input type="number" min="0" max="10000000" step="0.01" value={editor.extraCharges} onChange={event => setEditor({ ...editor, extraCharges: event.target.value })} /></label>
           </div>
           <label className="booking-checkbox"><input type="checkbox" checked={editor.settleOnComplete} onChange={event => setEditor({ ...editor, settleOnComplete: event.target.checked })} /> When the trip is completed, mark remaining balances as paid</label>
@@ -203,8 +219,6 @@ export default function OwnerBookingsPage() {
             <label>Booking ID<input required maxLength={60} value={editor.reference} onChange={event => setEditor({ ...editor, reference: event.target.value })} /></label>
             <label>Guest phone<input required type="tel" inputMode="tel" maxLength={30} value={editor.phone} onChange={event => setEditor({ ...editor, phone: event.target.value })} /></label>
           </div>
-          <label className="booking-checkbox"><input type="checkbox" checked={editor.unionIncluded} onChange={event => setEditor({ ...editor, unionIncluded: event.target.checked })} /> Union cabs included</label>
-          <label>Union cab details (optional)<textarea maxLength={1000} rows={2} value={editor.unionDetails} onChange={event => setEditor({ ...editor, unionDetails: event.target.value })} /></label>
           <div className="guest-actions"><button className="button button-dark" type="submit"><Save size={16} /> {busy ? 'Saving...' : 'Save booking'}</button><button type="button" className="button button-outline" onClick={() => { if (window.confirm('Discard your unsaved booking changes?')) { setEditor(null); setError('') } }}>Cancel</button></div>
         </fieldset>
       </form>}
@@ -219,8 +233,8 @@ export default function OwnerBookingsPage() {
         return <li className="guest-record booking-record" key={booking.id}><div className="booking-record-heading"><div><dl className="booking-identity"><div><dt>Booking ID</dt><dd>{booking.reference}</dd></div><div><dt>Guest</dt><dd>{booking.guestName}</dd></div></dl><p>{booking.startDate} to {booking.endDate} · {booking.vehicle}</p><p><span className={`booking-status booking-status-${status}`}>{bookingStatusLabels[status]}</span></p></div><button type="button" className="button button-outline" disabled={busy} onClick={() => edit(booking)}><Pencil size={16} /> Edit</button></div>
           {filters.date && <><p><strong>Day {booking.days.findIndex(day => day.date === filters.date) + 1}:</strong> {selectedDay?.route || 'Route not entered'} · {selectedStay ? `Stay: ${hotelWithPlace(selectedStay)}` : 'No overnight stay entered'}{checkingOut ? ` · Checkout: ${hotelWithPlace(checkingOut)}` : ''}</p>
             {financialStay && <p>{hotelWithPlace(financialStay)} · Hotel total: {formatMoney(financialStay.total)} · Paid: {formatMoney(financialPaid)} · Balance: {formatMoney(financialStay.total - financialPaid)}</p>}
-            <p>Guest balance: {formatMoney(booking.total - amounts.guestPaid)} · Union cabs: {booking.unionIncluded ? 'Included' : 'Not included'}</p></>}
-          <details><summary>View booking details</summary><p>Phone: {booking.phone} · Union cabs: {booking.unionIncluded ? 'Included' : 'Not included'}{booking.unionDetails ? ` · ${booking.unionDetails}` : ''}</p><p>Guest total: {formatMoney(booking.total)} · Paid: {formatMoney(amounts.guestPaid)} · Balance: {formatMoney(booking.total - amounts.guestPaid)}</p><p>Driver: {formatMoney(booking.driverTotal)} · Paid: {formatMoney(amounts.driverPaid)} · Balance: {formatMoney(booking.driverTotal - amounts.driverPaid)}</p><p>Vehicle: {formatMoney(booking.vehicleTotal)} · Paid: {formatMoney(amounts.vehiclePaid)} · Balance: {formatMoney(booking.vehicleTotal - amounts.vehiclePaid)}</p><p>Extra charges: {formatMoney(booking.extraCharges)}</p><h3>Daily itinerary</h3><ol>{booking.days.map(day => <li key={day.date}>{day.date}: {day.route || 'Route not entered'}</li>)}</ol><h3>Hotel stays</h3>{booking.stays.length ? <ul>{booking.stays.map((stay, index) => <li key={`${stay.checkIn}-${index}`}>{hotelWithPlace(stay)} · {stay.checkIn} to {stay.checkOut} · Total {formatMoney(stay.total)} · Paid {formatMoney(amounts.hotelPaid[index])} · Balance {formatMoney(stay.total - amounts.hotelPaid[index])}</li>)}</ul> : <p>No hotel stays entered.</p>}<div className="booking-record-downloads"><button type="button" className="button button-outline" disabled={exporting} onClick={() => void download('excel', booking)}><Download size={16} /> Download booking Excel</button><button type="button" className="button button-outline" disabled={exporting} onClick={() => void download('pdf', booking)}><Download size={16} /> Download booking PDF</button></div></details>
+            <p>Guest balance: {formatMoney(booking.total - amounts.guestPaid)} </p></>}
+          <details><summary>View booking details</summary><p>Phone: {booking.phone}</p><p>Guest total: {formatMoney(booking.total)} · Paid: {formatMoney(amounts.guestPaid)} · Balance: {formatMoney(booking.total - amounts.guestPaid)}</p><p>Driver and vehicle: {formatMoney(booking.driverVehicleTotal)} · Paid: {formatMoney(amounts.driverVehiclePaid)} · Balance: {formatMoney(booking.driverVehicleTotal - amounts.driverVehiclePaid)}</p><p>Union cab price: {formatMoney(booking.unionCabTotal)}</p><p>Extra charges: {formatMoney(booking.extraCharges)}</p><h3>Daily itinerary</h3><ol>{booking.days.map(day => <li key={day.date}>{day.date}: {day.route || 'Route not entered'}</li>)}</ol><h3>Hotel stays</h3>{booking.stays.length ? <ul>{booking.stays.map((stay, index) => <li key={`${stay.checkIn}-${index}`}>{hotelWithPlace(stay)} · {stay.checkIn} to {stay.checkOut} · Total {formatMoney(stay.total)} · Paid {formatMoney(amounts.hotelPaid[index])} · Balance {formatMoney(stay.total - amounts.hotelPaid[index])}</li>)}</ul> : <p>No hotel stays entered.</p>}<div className="booking-record-downloads"><button type="button" className="button button-outline" disabled={exporting} onClick={() => void download('excel', booking)}><Download size={16} /> Download booking Excel</button><button type="button" className="button button-outline" disabled={exporting} onClick={() => void download('pdf', booking)}><Download size={16} /> Download booking PDF</button></div></details>
         </li>
       })}</ul><div className="guest-pagination"><button type="button" className="button button-outline" disabled={filters.page <= 1} onClick={() => reload(filters.page - 1)}>Previous</button><span>Page {filters.page}</span><button type="button" className="button button-outline" disabled={filters.page * 25 >= listing.total} onClick={() => reload(filters.page + 1)}>Next</button></div></>}
     </>}
