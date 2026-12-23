@@ -456,7 +456,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       box(14, top + headingHeight, 182, height - headingHeight, pale)
       text(stayLabel, 20, top + headingHeight + 11, { size: 17, serif: true, color: forest, width: 170 })
       text(hasExactName ? 'Exact property requested.' : 'Choose a specific property or enter its exact name.', 20, top + headingHeight + stayLabelHeight + 15, { size: 9, color: muted, width: 170 })
-      link('Click here to check hotels & amenities >', `${business.website}/hotels`, 20, top + headingHeight + stayLabelHeight + 27, 105, forest, 7.5)
+      if (group.propertyType !== 'Houseboat') link('Click here to check hotels & amenities >', `${business.website}/hotels`, 20, top + headingHeight + stayLabelHeight + 27, 105, forest, 7.5)
     }
     group.hotels.forEach((hotel, i) => {
       const x = 14 + i * 62
