@@ -171,8 +171,9 @@ export function AdminDriversPage() {
     } finally { setSaving(false); inFlight.current = false }
   }
   return <section className="enquiry-access-page page-width"><div className="page-back-line"><BackButton /><h1>Driver registrations</h1></div>
+    <AdminSectionNav current="Drivers" />
     {signedOut ? <p><Link to="/admin/panel">Sign in to the owner dashboard</Link> to manage drivers.</p> : <>
-      <AdminSectionNav current="Drivers" /><OwnerPushNotifications />
+      <OwnerPushNotifications />
       <p>Verify driver identity, licence validity, commercial eligibility, vehicle permits, insurance and photos before approval. No driver rate is required. Full phone and driving-licence numbers remain private.</p>
       <div className="admin-enquiry-toolbar"><label>Driver status<select disabled={loading || saving} value={filters.status} onChange={(event) => refresh(1, event.target.value === 'all' ? 'all' : hotelStatusSchema.parse(event.target.value))}><option value="pending">Awaiting approval</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="all">All</option></select></label><button className="button button-outline" disabled={loading || saving} onClick={() => refresh()}>Refresh drivers</button></div>
       {loading && <p role="status">Loading drivers...</p>}{error && <p role="alert" className="enquiry-error">{error}</p>}{notice && <p role="status">{notice}</p>}

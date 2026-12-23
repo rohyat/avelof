@@ -289,8 +289,8 @@ export function AdminBusinessesPage() {
   }
   return <section className="enquiry-access-page page-width">
     <div className="page-back-line"><BackButton /><h1>Business registrations</h1></div>
+    <AdminSectionNav current="Businesses" />
     {signedOut ? <p><Link to="/admin/panel">Sign in to the owner dashboard</Link> to manage business registrations.</p> : <>
-      <AdminSectionNav current="Businesses" />
       <OwnerPushNotifications />
       <p>Review business accuracy, publication consent, identity, operating details and the submitted photo before approval. Owner contact details remain private. These are discovery listings only, without ordering, checkout or guaranteed discounts.</p>
       <div className="admin-enquiry-toolbar"><label>Business status<select disabled={loading || saving} value={filters.status} onChange={(event) => refresh(1, event.target.value === 'all' ? 'all' : businessStatusSchema.parse(event.target.value))}><option value="pending">Awaiting approval</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="all">All</option></select></label><button className="button button-outline" disabled={loading || saving} onClick={() => refresh()}>Refresh businesses</button></div>

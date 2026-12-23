@@ -29,6 +29,17 @@
 .booking-export-controls p { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
 .booking-export-controls button, .booking-record-downloads button { margin: 4px 8px 4px 0; }
 .booking-record-downloads { margin-top: 12px; }
+.booking-summary { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 16px 0; padding: 14px; border: 1px solid var(--line); border-radius: 8px; }
+.booking-summary div { min-width: 120px; }
+.booking-summary dt { color: var(--muted); font-size: 12px; font-weight: 600; }
+.booking-summary dd { margin: 2px 0 0; font-size: 18px; font-weight: 700; }
 @media (max-width: 700px) {
   .booking-editor select, .booking-view-controls input { font-size: 16px; }
+  .booking-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px; }
+  .booking-summary dd { font-size: 16px; }
+  .booking-view-controls > *, .booking-view-controls label, .booking-view-controls input { width: 100%; }
+  .booking-record-heading { flex-direction: column; align-items: stretch; }
+  .booking-record-heading > .button { width: 100%; }
+  .booking-export-controls .button, .booking-record-downloads .button { width: 100%; margin-right: 0; }
+  .booking-stay-heading { flex-direction: column; align-items: stretch; }
 }

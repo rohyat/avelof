@@ -12,9 +12,9 @@ export default function PaymentsPage() {
   const [revision, setRevision] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
-    requestHotel('/api/itineraries', 'GET', undefined, controller.signal).then(response => {
+    requestHotel('/api/admin-session', 'GET', undefined, controller.signal).then(response => {
       if (controller.signal.aborted) return
-      z.object({ authorized: z.literal(true), storage: z.literal(false) }).parse(response)
+      z.object({ authorized: z.literal(true) }).parse(response)
       setAuthorized(true); setError('')
     }).catch((failure: unknown) => {
       if (controller.signal.aborted) return

@@ -221,8 +221,8 @@ export function AdminReviewsPage() {
   return <section className="enquiry-access-page admin-reviews-page page-width">
     <Link className="text-link" to="/admin/panel"><ArrowLeft size={16} /> Owner dashboard</Link>
     <div className="enquiry-access-heading"><BackButton /><Star size={28} /><div><p className="eyebrow">AVELOF owner access</p><h1>Manage reviews</h1><p>New reviews publish immediately without approval. Choose Hotel reviews and select a hotel to see its reviews.</p></div></div>
+    <AdminSectionNav current="Reviews" />
     {signedOut ? <p>Please <Link className="text-link" to="/admin/panel">sign in to the owner dashboard</Link> before managing reviews.</p> : <>
-      <AdminSectionNav current="Reviews" />
       <OwnerPushNotifications />
       <nav className="admin-review-sections" aria-label="Review sections">
         {(['guest', 'driver', 'hotel'] as const).map((category) => <button key={category} className={`button ${filters.category === category ? 'button-dark' : 'button-outline'}`} type="button" aria-current={filters.category === category ? 'page' : undefined} disabled={Boolean(savingId)} onClick={() => changeSubject(category)}>{category === 'guest' ? 'Guest reviews' : category === 'driver' ? 'Driver reviews' : 'Hotel reviews'}</button>)}
