@@ -1,7 +1,7 @@
 import BackButton from '../components/BackButton'
 import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
-import { ArrowLeft, ArrowRight, ArrowUpRight, BedDouble, CalendarDays, CarFront, Check, CircleCheck, CircleMinus, ClipboardList, Compass, Mail, MapPin, MountainSnow, Package, Phone, PlaneLanding, PlaneTakeoff, Plus, Route, Sailboat, Scissors, ShieldCheck, ShoppingBag, Sparkles, Timer, Trees, UserRound, Users } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, BedDouble, CalendarDays, CarFront, Check, CircleCheck, CircleMinus, ClipboardList, Compass, House, Mail, MapPin, MountainSnow, Package, Phone, PlaneLanding, PlaneTakeoff, Plus, Route, Sailboat, Scissors, ShieldCheck, ShoppingBag, Sparkles, Timer, Trees, UserRound, Users } from 'lucide-react'
 import { Link, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
 import { business } from '../config'
 import { rentalCars } from '../data/catalog'
@@ -116,7 +116,7 @@ export function HomePage() {
         <Link className="home-shortcut-link" to="/kashmir-trip-planner"><span className="home-shortcut-icon"><span className="quick-plan-timer" aria-hidden="true"><Timer size={26} /><span>30</span></span></span><span>Plan in 30 Seconds</span></Link>
         <a className={maintenanceMode ? "home-shortcut-link is-disabled" : "home-shortcut-link"} href={maintenanceMode ? "#" : "#custom-trip"} onClick={maintenanceMode ? (e) => e.preventDefault() : undefined}><span className="home-shortcut-icon trip-plan-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M8 2v4M16 2v4M3 10h18" /><PlaneTakeoff className="trip-plan-plane" x={5} y={10} width={14} height={11} /></svg></span><span>Plan a trip</span></a>
         {maintenanceMode ? <span className="home-shortcut-link is-disabled"><span className="home-shortcut-icon"><Package size={20} aria-hidden="true" /></span><span>Packages</span></span> : <Link className="home-shortcut-link" to="/tour-packages"><span className="home-shortcut-icon"><Package size={20} aria-hidden="true" /></span><span>Packages</span></Link>}
-        {maintenanceMode ? <span className="home-shortcut-link is-disabled"><span className="home-shortcut-icon"><BedDouble size={20} aria-hidden="true" /></span><span>Hotels</span></span> : <Link className="home-shortcut-link" to="/hotels"><span className="home-shortcut-icon"><BedDouble size={20} aria-hidden="true" /></span><span>Hotels</span></Link>}
+        {maintenanceMode ? <span className="home-shortcut-link is-disabled"><span className="home-shortcut-icon"><House size={20} aria-hidden="true" /></span><span>Hotels</span></span> : <Link className="home-shortcut-link" to="/hotels"><span className="home-shortcut-icon"><House size={20} aria-hidden="true" /></span><span>Hotels</span></Link>}
         {maintenanceMode ? <span className="home-shortcut-link is-disabled"><span className="home-shortcut-icon"><CarFront size={20} aria-hidden="true" /></span><span>Cabs</span></span> : <Link className="home-shortcut-link" to="/car-rentals"><span className="home-shortcut-icon"><CarFront size={20} aria-hidden="true" /></span><span>Cabs</span></Link>}
         <Link className="home-shortcut-link" to="/destinations"><span className="home-shortcut-icon"><MapPin size={20} aria-hidden="true" /></span><span>Places</span></Link>
         {showAllShortcuts && <>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { ArrowRight, Check, CircleCheck, Copy, MessageCircle, X } from 'lucide-react'
+import { ArrowRight, CalendarDays, Check, CircleCheck, Copy, MessageCircle, UserRound, X } from 'lucide-react'
 import DateInput from './DateInput'
 import HotelDateInput from './HotelDateInput'
 import DateCalendarInput from './DateCalendarInput'
@@ -134,10 +134,11 @@ export function EnquiryForm({ kind = 'package', selectedItem, onPrepared, additi
     }
   }
 
-  return <form onSubmit={submit} className="enquiry-form" aria-busy={submitting}>
+  return <form onSubmit={submit} className={`enquiry-form${kind === 'hotel' ? ' hotel-enquiry-form' : ''}`} aria-busy={submitting}>
     {submitting && <SubmissionProgress title="Saving your enquiry">Please keep this page open while we save your enquiry. This does not confirm a booking.</SubmissionProgress>}
     {children}
     <label className="enquiry-honeypot" aria-hidden="true">Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
+    {kind === 'hotel' && <div className="hotel-enquiry-heading"><UserRound size={18} aria-hidden="true" /><span>Your contact details</span></div>}
     <div className="form-grid">
       <label>Name<input name="fullName" type="text" autoComplete="name" autoCapitalize="words" required maxLength={100} placeholder="Your full name" /></label>
       <label>Phone number<input name="phoneNumber" type="tel" autoComplete="tel" inputMode="tel" required pattern={'[+0-9\\s\\(\\)\\-]{7,25}'} onBlur={(event) => { const phone = indianPhoneNumber(event.currentTarget.value); if (phone) event.currentTarget.value = phone }} title="Enter your 10-digit Indian phone number. The 91 or +91 prefix is optional." placeholder="10-digit phone number" /></label>
@@ -174,6 +175,7 @@ export function EnquiryForm({ kind = 'package', selectedItem, onPrepared, additi
       {(kind === 'package' || kind === 'contact') && <label className="full-field">Travelling as<select name="travelGroup" defaultValue="Couple"><option>Couple</option><option>Family</option><option>Friends</option><option>Solo traveller</option><option>Group</option></select></label>}
     </fieldset>}
     {kind === 'hotel' ? <>
+      <div className="hotel-enquiry-heading"><CalendarDays size={18} aria-hidden="true" /><span>Your stay dates</span></div>
       <div className="form-grid trip-dates enquiry-date-fields hotel-enquiry-dates">
         <HotelDateInput label="Check-in date" name="checkInDate" value={checkInDate} onChange={setCheckInDate} allowUnpriced />
         <HotelDateInput label="Check-out date" name="checkOutDate" value={checkOutDate} min={earliestCheckout} onChange={setCheckOutDate} checkout />

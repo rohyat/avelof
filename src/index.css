@@ -1745,6 +1745,25 @@ dialog.registration-success, dialog.registration-progress { position: fixed; ins
 .enquiry-form .arrival-window-checkbox { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
 .enquiry-form .arrival-window-checkbox input { width: 18px; height: 18px; min-height: 0; padding: 0; flex-shrink: 0; accent-color: var(--forest); }
 .booking-modal .enquiry-date-fields input[type="date"] { box-sizing: border-box; height: 43px; min-height: 43px; padding: 0 11px; border: 1px solid #bacdce; border-radius: 4px; background: #fff; }
+.hotel-enquiry-form .hotel-enquiry-heading, .hotel-enquiry-form .hotel-preferences-heading { display: flex; align-items: center; gap: 9px; color: var(--forest); font-size: 14px; font-weight: 700; }
+.hotel-enquiry-form .hotel-enquiry-heading { margin: 20px 0 12px; }
+.hotel-enquiry-form .hotel-enquiry-heading:first-of-type { margin-top: 0; }
+.hotel-enquiry-form .hotel-enquiry-heading svg, .hotel-enquiry-form .hotel-preferences-heading svg { flex: 0 0 auto; color: var(--copper); }
+.hotel-enquiry-form > .hotel-enquiry-dates { margin-top: 0; }
+.hotel-enquiry-form .selected-hotel-field strong { border-radius: 8px; font-weight: 600; }
+.hotel-enquiry-form .guest-fields { margin-top: 22px; }
+.hotel-enquiry-form .hotel-rates { gap: 12px; margin: 18px 0; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: #f7faf8; }
+.hotel-enquiry-form .hotel-preferences-heading strong { font-size: 14px; }
+.hotel-enquiry-form .hotel-rates > small { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.hotel-enquiry-form .hotel-meal-options legend { margin-bottom: 8px; color: var(--ink); font-size: 13px; font-weight: 600; }
+.hotel-enquiry-form .hotel-meal-options-compact { gap: 8px; }
+.hotel-enquiry-form .hotel-meal-options-compact label, .hotel-enquiry-form .hotel-room-extra { min-height: 48px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font-size: 13px; font-weight: 600; transition: border-color .16s ease, background .16s ease; }
+.hotel-enquiry-form .hotel-meal-options label:has(input:checked) { border-color: var(--forest); background: #e8f4ed; }
+.hotel-enquiry-form .hotel-meal-options label:focus-within { outline: 2px solid var(--forest); outline-offset: 2px; }
+.hotel-enquiry-form .hotel-meal-options label svg { flex: 0 0 auto; color: var(--forest); }
+.hotel-enquiry-form .hotel-room-extra-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr)); }
+.hotel-enquiry-form .hotel-room-extra > span { font-size: 12px; }
+.hotel-enquiry-form .hotel-room-extra > span:last-child { color: var(--ink); font-size: 13px; }
 .trip-dates label, .planner-field { min-width: 0; display: grid; align-content: start; gap: 8px; color: #294b49; font-size: 12px; font-weight: 600; }
 .trip-dates label > span, .planner-field > span { display: inline-flex; align-items: center; gap: 7px; }
 .trip-dates label > span svg, .planner-field > span svg { color: #a64b3d; }

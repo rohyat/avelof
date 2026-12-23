@@ -1,5 +1,5 @@
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
-import { ArrowRight, BedDouble, BookOpen, CalendarDays, CarFront, ChevronDown, Landmark, MapPin, Motorbike, Package, Phone, Route, ShieldCheck } from 'lucide-react'
+import { ArrowRight, BedDouble, BookOpen, CalendarDays, CarFront, ChevronDown, House, Landmark, MapPin, Motorbike, Package, Phone, Route, ShieldCheck } from 'lucide-react'
 import BackButton from '../components/BackButton'
 import HolidayDestinations from '../components/HolidayDestinations'
 import CallAssistance from '../components/CallAssistance'
@@ -19,7 +19,7 @@ import './ladakh.css'
 const shortcuts = [
   { label: 'Plan a trip', path: 'contact', icon: Route },
   { label: 'Packages', path: 'packages', icon: Package },
-  { label: 'Hotels', path: 'hotels', icon: BedDouble },
+  { label: 'Hotels', path: 'hotels', icon: House },
   { label: 'Cabs & Transfers', path: 'car-rentals', icon: CarFront },
   { label: 'Bike Trips', path: 'bike-trips', icon: Motorbike },
   { label: 'Places', path: 'places', icon: MapPin },

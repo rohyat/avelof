@@ -42,6 +42,10 @@ test('hotel bargaining enquiry keeps options and online price without selecting 
     assert.equal(await form.getByLabel('Name', { exact: true }).getAttribute('autocomplete'), 'name')
     assert.equal(await form.getByLabel('Phone number').getAttribute('autocomplete'), 'tel')
     assert.equal(await form.getByLabel("Anything else you'd like? (optional)").count(), 0)
+    assert.equal(await form.locator('.hotel-enquiry-heading').count(), 2)
+    for (const name of ['Breakfast', 'Dinner', 'Extra bed for room 1']) {
+      assert.equal(await form.getByLabel(name, { exact: true }).locator('xpath=ancestor::label').locator('svg[aria-hidden="true"]').count(), 1)
+    }
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 })
       assert.equal(await form.evaluate((element) => element.scrollWidth > element.clientWidth), false)
@@ -73,6 +77,14 @@ test('hotel bargaining enquiry keeps options and online price without selecting 
     await form.getByLabel('Breakfast', { exact: true }).check()
     await form.getByLabel('Dinner', { exact: true }).check()
     await form.getByLabel('Extra bed for room 1').check()
+    assert.equal(await form.locator('.hotel-meal-options label:has(input:checked)').count(), 3)
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((value) => { document.documentElement.dataset.theme = value }, theme)
+      const selected = await form.getByLabel('Breakfast', { exact: true }).locator('xpath=ancestor::label').evaluate((label) => getComputedStyle(label).backgroundColor)
+      const unselected = await form.getByLabel('Extra bed for room 2').locator('xpath=ancestor::label').evaluate((label) => getComputedStyle(label).backgroundColor)
+      assert.notEqual(selected, unselected, `${theme} theme distinguishes selected options`)
+      assert.equal(await form.evaluate((element) => element.scrollWidth > element.clientWidth), false)
+    }
     await form.getByLabel('Extra bed for room 2').check()
     await form.getByRole('button', { name: 'Decrease Number of rooms' }).click()
     assert.equal(await form.getByLabel('Extra bed for room 1').isChecked(), true)

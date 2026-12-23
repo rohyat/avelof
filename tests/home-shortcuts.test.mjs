@@ -14,6 +14,9 @@ test('Kashmir and Ladakh shortcuts sit one text-sized gap below the hero promise
   try {
     for (const path of ['/', '/ladakh']) {
       await page.goto(`${origin}${path}`)
+      const hotelShortcut = page.locator('.home-shortcut-link').filter({ hasText: 'Hotels' })
+      await hotelShortcut.waitFor()
+      assert.equal(await hotelShortcut.locator('svg.lucide-house').count(), 1)
       for (const reducedMotion of ['no-preference', 'reduce']) {
         await page.emulateMedia({ reducedMotion })
         for (const width of [320, 390, 768, 1024, 1440]) {

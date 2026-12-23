@@ -97,6 +97,9 @@
 :root[data-theme="dark"] .theme-toggle:hover { background: #294640; }
 :root[data-theme="dark"] .property-type-choice > label { border-color: #39544f; }
 :root[data-theme="dark"] .property-type-choice > label:has(input:checked) { border-color: #a4d9c9; background: #234a42; color: #f2fbf8; }
+:root[data-theme="dark"] .hotel-enquiry-form .hotel-rates { background: #182b28; border-color: #39544f; }
+:root[data-theme="dark"] .hotel-enquiry-form :is(.hotel-meal-options-compact label, .hotel-room-extra) { background: #1c302c; border-color: #48665f; }
+:root[data-theme="dark"] .hotel-enquiry-form .hotel-meal-options label:has(input:checked) { background: #25493d; border-color: #a4d9c9; }
 :root[data-theme="dark"] .stay-type-filter button { border-color: #39544f; color: #d7e9e3; background: #182b28; }
 :root[data-theme="dark"] .stay-type-filter button.is-active { border-color: #a4d9c9; color: #123e39; background: #a4d9c9; }
 
