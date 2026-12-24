@@ -20,6 +20,6 @@ export default defineConfig({
       return [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: contentSecurityPolicy }, injectTo: 'head-prepend' }]
     },
   }],
-  server: { headers: securityHeaders },
+  server: { headers: securityHeaders, proxy: { '/api': 'http://127.0.0.1:8791' } },
   preview: { headers: { ...securityHeaders, 'Content-Security-Policy': `${contentSecurityPolicy}; frame-ancestors 'none'` } },
 })

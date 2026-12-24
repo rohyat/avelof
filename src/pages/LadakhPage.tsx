@@ -3,7 +3,6 @@ import { ArrowRight, BedDouble, BookOpen, CalendarDays, CarFront, ChevronDown, H
 import BackButton from '../components/BackButton'
 import HolidayDestinations from '../components/HolidayDestinations'
 import CallAssistance from '../components/CallAssistance'
-import HeroTrustPoints from '../components/HeroTrustPoints'
 import WhyChooseAvelof from '../components/WhyChooseAvelof'
 import RegionalEnquiryForm from '../components/RegionalEnquiryForm'
 import LadakhPlaces from '../components/LadakhPlaces'
@@ -50,7 +49,6 @@ export default function LadakhPage({ section = 'home' }: { section?: LadakhSecti
           <span className="ladakh-season"><CalendarDays size={15} aria-hidden="true" /> Summer 2027 planning preview</span>
           <h1>Experience Ladakh.<br /><em>A different kind of journey.</em></h1>
           <p>High passes. Quiet monasteries. Open roads. Explore a holiday shaped around Ladakh, your pace and the journey ahead.</p>
-          <HeroTrustPoints />
       </div></section>
       <WhyChooseAvelof />
       <section className="home-shortcuts"><nav className="home-shortcut-grid page-width" aria-label="Explore Ladakh">{shortcuts.map(({ label, path, icon: Icon }) => <Link className="home-shortcut-link" to={`/ladakh/${path}`} key={label}><span className="home-shortcut-icon"><Icon size={22} aria-hidden="true" /></span><span>{label}</span></Link>)}</nav><div className="page-width"><CallAssistance /></div></section>

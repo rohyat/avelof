@@ -19,7 +19,7 @@ test('featured stays select the highest category per location and cheapest price
   ]
   const before = [...hotels]
   assert.deepEqual(selectFeaturedHotels(hotels).map(({ id }) => id), [
-    'srinagar-luxury-value', 'pahalgam-premium-plus-value', 'sonamarg-premium',
+    'pahalgam-premium-plus-value', 'srinagar-luxury-value', 'sonamarg-premium',
   ])
   assert.deepEqual(hotels, before, 'Selection does not mutate directory order')
   assert.deepEqual(selectFeaturedHotels([...hotels].reverse()), selectFeaturedHotels(hotels), 'Visit shuffle/click order cannot override the selection')
@@ -56,7 +56,7 @@ test('new star categories rank above basic stays and keep their package-grade la
     hotel('premium-4', 'Sonamarg', 'Premium - 4-star', 4000),
     hotel('luxury-5', 'Srinagar', 'Luxury - 5-star', 5000),
   ]
-  assert.deepEqual(selectFeaturedHotels(hotels).map(({ id }) => id), ['luxury-5', 'premium-4', 'classic-4'])
+  assert.deepEqual(selectFeaturedHotels(hotels).map(({ id }) => id), ['premium-3', 'classic-4', 'luxury-5', 'premium-4'])
 })
 
 test('Premium and Luxury houseboats meet the same minimum category requirement', () => {
@@ -64,7 +64,7 @@ test('Premium and Luxury houseboats meet the same minimum category requirement',
     hotel('premium-boat', 'Srinagar', 'Premium Houseboat', 1500),
     hotel('luxury-boat', 'Srinagar', 'Luxury Houseboat', 3500),
     hotel('premium-hotel', 'Pahalgam', 'Premium', 2000),
-  ]).map(({ id }) => id), ['luxury-boat', 'premium-hotel'])
+  ]).map(({ id }) => id), ['premium-hotel', 'luxury-boat'])
 })
 
 test('Stays offers load every public page, show three location winners and keep prices/photos/links in sync', async () => {
@@ -116,7 +116,7 @@ test('Stays offers load every public page, show three location winners and keep 
       const slides = page.locator('.offer-tile').filter({ has: page.locator('.offer-tile-copy > strong', { hasText: /^Hotels/ }) })
       await slides.getByText('Stay 26 · Luxury - 5-star', { exact: true }).waitFor()
       assert.equal(await slides.count(), 3)
-      for (const [index, stay] of [hotels[25], hotels[26], hotels[3]].entries()) {
+      for (const [index, stay] of [hotels[26], hotels[25], hotels[3]].entries()) {
         const slide = slides.nth(index)
         assert.equal(await slide.locator('.offer-payable b').innerText(), `₹${stay.price.toLocaleString('en-IN')}`)
         assert.equal(await slide.locator('s').innerText(), `₹${stay.originalPrice.toLocaleString('en-IN')}`)

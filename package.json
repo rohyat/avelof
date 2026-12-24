@@ -24,6 +24,8 @@
     "sync:images": "node scripts/sync-catalog-images.mjs",
     "import:reviews": "node scripts/import-owner-reviews.mjs",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:seed:local": "node scripts/seed-local-hotel.mjs",
+    "dev:api": "npm run build && npm run db:migrate:local && npm run db:seed:local && wrangler pages dev dist --port 8791",
     "db:migrate": "wrangler d1 migrations apply DB --remote",
     "lint": "oxlint",
     "preview": "vite preview"

@@ -42,6 +42,11 @@ export default function OfferBanner() {
     referenceLabel: 'Original price',
     href: `/tour-packages/${item.id}`,
   })),
+  {
+    id: 'cabs', title: 'Cabs', description: 'Transfers & sightseeing · Vehicle only',
+    image: startingCab.image, price: startingCab.price, originalPrice: diwaliReferencePrice(startingCab.price),
+    priceLabel: 'from / day', referenceLabel: 'Before offer', href: '/car-rentals',
+  },
   ...hotels.map((hotel) => ({
     id: `hotels-${hotel.id}`, title: `Hotels · ${hotel.location}`,
     description: `${hotel.name} · ${hotelCategoryLabel(hotel.category)}`,
@@ -53,20 +58,12 @@ export default function OfferBanner() {
     id: 'hotels', title: 'Hotels', description: 'Premium & higher stays across Kashmir',
     priceLabel: '', referenceLabel: 'Original price', href: '/hotels',
   }] : []),
-  {
-    id: 'cabs', title: 'Cabs', description: 'Transfers & sightseeing · Vehicle only',
-    image: startingCab.image, price: startingCab.price, originalPrice: diwaliReferencePrice(startingCab.price),
-    priceLabel: 'from / day', referenceLabel: 'Before offer', href: '/car-rentals',
-  },
 ]
 
   const railRef = useRef<HTMLDivElement>(null)
   const [activeIndex, setActiveIndex] = useState(0)
   const activeOfferIndex = Math.min(activeIndex, offers.length - 1)
-  const [hovered, setHovered] = useState(false)
-  const [focused, setFocused] = useState(false)
   const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const stopped = hovered || focused || reducedMotion
 
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -74,17 +71,6 @@ export default function OfferBanner() {
     preference.addEventListener('change', update)
     return () => preference.removeEventListener('change', update)
   }, [])
-
-  useEffect(() => {
-    if (stopped) return
-    const timer = window.setInterval(() => {
-      const rail = railRef.current
-      if (!rail || document.hidden) return
-      const index = (Math.round(rail.scrollLeft / rail.clientWidth) + 1) % offers.length
-      rail.scrollTo({ left: index * rail.clientWidth, behavior: 'smooth' })
-    }, 2500)
-    return () => window.clearInterval(timer)
-  }, [stopped, offers.length])
 
   function showOffer(index: number) {
     const rail = railRef.current
@@ -106,14 +92,11 @@ export default function OfferBanner() {
       '--snow-turn': `${index % 2 ? -90 : 90}deg`,
       '--snow-delay': `${-index * 2.7}s`,
     } as CSSProperties}><Snowflake size={12} strokeWidth={1.5} /></span>)}</div>
-    <div className="offer-carousel" role="region" aria-roledescription="carousel" aria-label="Packages, hotels and cabs offers"
-      onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
-      onPointerDownCapture={() => setFocused(false)}
-      onFocusCapture={(event) => setFocused(event.target.matches(':focus-visible'))} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false) }}>
+    <div className="offer-carousel" role="region" aria-roledescription="carousel" aria-label="Packages, cabs and hotels offers">
       <div className="offer-rail" ref={railRef}
         onScroll={(event) => setActiveIndex(Math.round(event.currentTarget.scrollLeft / event.currentTarget.clientWidth))}
         onKeyDown={(event) => { if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); showOffer(activeOfferIndex + (event.key === 'ArrowRight' ? 1 : -1)) } }}>
-        {offers.map((offer, index) => <article key={offer.id} className={`offer-tile${offer.id === 'cabs' ? ' offer-tile-cabs' : ''}`} role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${offers.length}: ${offer.title}`}>
+        {offers.map((offer, index) => <article key={offer.id} className={`offer-tile${offer.id === 'cabs' ? ' offer-tile-cabs' : offer.id.startsWith('hotels-') ? ' offer-tile-hotel' : ''}`} role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${offers.length}: ${offer.title}`}>
           <div className="offer-image-frame">{offer.image ? <img src={offer.image} alt="" /> : <BedDouble className="offer-hotel-icon" size={40} aria-hidden="true" />}</div>
           <div className="offer-tile-copy"><strong>{offer.title}</strong><span>{offer.description}</span>
             {offer.id === 'hotels' && <span role={registered.error ? 'alert' : 'status'}>{registered.loading ? 'Loading current hotel offers...' : registered.error || 'No approved Premium-or-higher stays are currently listed.'}{registered.error && <> <button className="text-link" type="button" onClick={registered.reload}>Retry hotel offer</button></>}</span>}
