@@ -478,7 +478,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       image(data.hotelPhotos[hotel.id] ?? hotel.image, x, photoY, 58, 30)
       text(hotel.name, x + 3, photoY + 36, { size: 12, serif: true, width: 52, color: forest })
       text(hotel.category ?? '', x + 3, photoY + 36 + nameHeight, { size: 8, color: muted })
-      button('Check hotel & amenities >', `${business.website}/hotels/${hotel.id}`, x + 3, photoY + 41 + nameHeight, 52, 7, 7.5)
+      button('Click here to check hotel amenities', `${business.website}/hotels/${hotel.id}`, x + 3, photoY + 41 + nameHeight, 52, 7, 7)
       pdf.link(x, photoY, 58, height - headingHeight, { url: `${business.website}/hotels/${hotel.id}` })
     })
     y += height + 6
