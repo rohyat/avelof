@@ -361,17 +361,20 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   text(`${nights} overnight ${nights === 1 ? 'stay' : 'stays'} / ${stays.length} overnight destinations`, 20, 264, { size: 8.5, color: pale })
 
   page('AVELOF PROMISES', 'Why choose AVELOF?', 'Travel with clarity.')
-  const promises = [
-    ['No hidden charges', 'Clear inclusions and exclusions, explained before you decide.', 'payment'],
-    ['24/7 support', 'A reachable local team before and during your journey.', 'support'],
-    ['Your safety first', 'Routes, weather and activities are checked with care.', 'safety'],
-    [`${data.advancePercent}% advance`, `${100 - data.advancePercent}% after the trip; payment terms stay visible.`, 'payment'],
-    ['Exact hotel names before you book', 'Check the property and amenities before confirming your stay.', 'hotel'],
+  const promises: [string, string, string, boolean][] = [
+    ['Born and rooted in Kashmir', 'Local knowledge, built by people who call the valley home.', 'package', true],
+    ['No hidden charges', 'Clear inclusions and exclusions, explained before you decide.', 'payment', false],
+    ['24/7 support', 'A reachable local team before and during your journey.', 'support', false],
+    ['Your safety first', 'Routes, weather and activities are checked with care.', 'safety', false],
+    [`${data.advancePercent}% advance`, `${100 - data.advancePercent}% after the trip; payment terms stay visible.`, 'payment', false],
+    ['Exact hotel names before you book', 'Check the property and amenities before confirming your stay.', 'hotel', true],
   ]
-  promises.forEach(([heading, detail, icon], index) => {
-    const full = index === promises.length - 1
-    const x = full ? 14 : 14 + (index % 2) * 94
-    const y = 70 + Math.floor(index / 2) * 46
+  let row = 0
+  let col = 0
+  promises.forEach(([heading, detail, icon, full]) => {
+    if (full && col !== 0) { row++; col = 0 }
+    const x = full ? 14 : 14 + col * 94
+    const y = 70 + row * 46
     const width = full ? 182 : 88
     box(x, y, width, 38, white, 2)
     box(x, y, width, 1.2, gold)
@@ -379,8 +382,10 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     serviceIcon(icon, x + 14 - 4.5, y + 19 - 4.5, gold, 9)
     text(heading, x + 30, y + 14, { size: 11, bold: true, color: forest, width: width - 38 })
     text(detail, x + 30, y + 20.5, { size: 8.5, color: ink, width: width - 38 })
+    if (full) row++
+    else if (++col === 2) { col = 0; row++ }
   })
-  text('Your itinerary, your choices. We confirm availability and final details with you before booking.', 14, 212, { size: 9, width: 182, color: forest })
+  text('Your itinerary, your choices. We confirm availability and final details with you before booking.', 14, 256, { size: 9, width: 182, color: forest })
 
   let y = 0
   let cardOnPage = 0
