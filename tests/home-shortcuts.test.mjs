@@ -6,7 +6,23 @@ import { brandPromises } from '../src/data/brandPromises.ts'
 
 const origin = process.env.AVELOF_HOTEL_TEST_URL || 'http://127.0.0.1:8792'
 
-test('Kashmir and Ladakh shortcuts sit one text-sized gap below the hero promises', async () => {
+// The "30" timer badge is aria-hidden text inside the Plan link; strip it so labels compare by visible name.
+const shortcutLabels = async (nav) => (await nav.getByRole('link').allTextContents()).map((text) => text.replace(/^30(?=Plan in 30 Seconds$)/, ''))
+
+// Offer rails and snowfall are intentionally clipped scroll containers, so they are excluded from the offender list.
+const assertNoPageOverflow = async (page) => {
+  const report = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth,
+    offenders: [...document.querySelectorAll('body *')]
+      .filter((el) => el.getBoundingClientRect().right > innerWidth + 1 && !el.closest('.offer-rail, .offer-snow'))
+      .slice(0, 5)
+      .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)}`),
+  }))
+  assert.ok(report.scrollWidth <= report.innerWidth, JSON.stringify(report))
+}
+
+test('Kashmir and Ladakh shortcuts stay inside the viewport at every width', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   const page = await browser.newPage()
   await page.route('**/api/pricing', (route) => route.fulfill({ json: { discountPercent: 23, version: 1 } }))
@@ -21,14 +37,7 @@ test('Kashmir and Ladakh shortcuts sit one text-sized gap below the hero promise
         await page.emulateMedia({ reducedMotion })
         for (const width of [320, 390, 768, 1024, 1440]) {
           await page.setViewportSize({ width, height: 900 })
-          await page.locator('.home-hero').evaluate((hero) => Promise.all(hero.getAnimations({ subtree: true }).filter((animation) => animation.effect.getTiming().iterations !== Infinity).map((animation) => animation.finished)))
-          const gap = await page.locator('.home-hero').evaluate((hero) => {
-            const promises = hero.querySelector('.hero-trust').getBoundingClientRect()
-            const shortcuts = document.querySelector('.home-shortcut-grid').getBoundingClientRect()
-            return { actual: shortcuts.top - promises.bottom, expected: parseFloat(getComputedStyle(hero.querySelector('h1')).marginBottom) }
-          })
-          assert.ok(Math.abs(gap.actual - gap.expected) < 1, `${path} at ${width}px (${reducedMotion}): ${gap.actual}px gap should match ${gap.expected}px text spacing`)
-          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+          await assertNoPageOverflow(page)
         }
       }
     }
@@ -43,17 +52,17 @@ test('homepage shortcuts follow the requested order and offer a full-width direc
   try {
     await page.goto(origin)
     const nav = page.getByRole('navigation', { name: 'Explore AVELOF' })
-    assert.deepEqual(await nav.getByRole('link').allTextContents(), ['Plan in 30 Seconds', 'Plan a trip', 'Packages', 'Hotels', 'Cabs', 'Places'])
+    assert.deepEqual(await shortcutLabels(nav), ['Plan in 30 Seconds', 'Plan a trip', 'Packages', 'Hotels', 'Cabs', 'Places'])
     assert.equal(await nav.getByRole('link', { name: 'Plan in 30 Seconds', exact: true }).getAttribute('href'), '/kashmir-trip-planner')
     const more = page.getByRole('button', { name: 'View more', exact: true })
     assert.equal(await more.getAttribute('aria-expanded'), 'false')
     assert.equal(await nav.getByRole('link', { name: 'Drivers', exact: true }).count(), 0)
     await more.click()
-    assert.deepEqual(await nav.getByRole('link').allTextContents(), ['Plan in 30 Seconds', 'Plan a trip', 'Packages', 'Hotels', 'Cabs', 'Places', 'Local Trips', 'Drivers', 'Activities', 'Food & Shopping', 'Bookings', 'Handicrafts'])
+    assert.deepEqual(await shortcutLabels(nav), ['Plan in 30 Seconds', 'Plan a trip', 'Packages', 'Hotels', 'Cabs', 'Places', 'Local Trips', 'Drivers', 'Activities', 'Food & Shopping', 'Bookings', 'Handicrafts'])
     assert.equal(await nav.locator('.home-shortcut-link .home-shortcut-icon').count(), 12)
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 })
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+      await assertNoPageOverflow(page)
       const tiles = await nav.locator('.home-shortcut-link').evaluateAll((items) => items.map((item) => item.getBoundingClientRect().width))
       assert.ok(Math.max(...tiles) - Math.min(...tiles) < 1)
     }
@@ -64,18 +73,14 @@ test('homepage shortcuts follow the requested order and offer a full-width direc
     assert.equal(await nav.getByRole('link', { name: 'Partner', exact: true }).count(), 0)
     assert.equal(await page.locator('footer').getByRole('link', { name: 'Partner with AVELOF', exact: true }).getAttribute('href'), '/partners')
     assert.equal(await nav.getByRole('link', { name: 'Reviews', exact: true }).count(), 0)
-    const call = page.locator('.home-shortcuts .home-call-tile')
+    const call = page.locator('.home-call-band .home-call-tile')
     assert.equal(await call.getAttribute('href'), `tel:${business.phone.replace(/[^\d+]/g, '')}`)
     assert.ok((await call.textContent()).includes(business.phone))
     assert.equal(await call.getByText(/Your Kashmir memories/).count(), 0)
     assert.equal(await call.locator('.home-call-copy > span:last-child').textContent(), 'We’ll help you plan your trip based on your requirements.')
     assert.equal(await call.locator('.home-call-action > span').textContent(), 'Call AVELOF directly ')
-    const reassurance = call.locator('.hero-trust')
-    assert.equal(await call.locator('.hero-trust').count(), 1)
-    assert.equal(await page.locator('.home-call-panel > .hero-trust').count(), 0)
+    assert.equal(await call.locator('.hero-trust').count(), 0)
     assert.equal(await call.getByText('From Kashmir, with care').count(), 0)
-    assert.deepEqual(await reassurance.locator('li span').allTextContents(), [...brandPromises])
-    assert.equal(await reassurance.locator('li').first().evaluate((el) => getComputedStyle(el).animationName), 'hero-trust-cycle')
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 })
       await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
@@ -83,22 +88,14 @@ test('homepage shortcuts follow the requested order and offer a full-width direc
       const callBox = await call.boundingBox()
       assert.ok(callBox.y >= navBox.y + navBox.height)
       assert.ok(Math.abs(navBox.width - callBox.width) < 1)
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+      await assertNoPageOverflow(page)
       assert.equal(await call.evaluate((el) => el.scrollWidth > el.clientWidth), false)
-      const trustBox = await reassurance.boundingBox()
-      const headlineBox = await call.locator('.home-call-copy > span:last-child').boundingBox()
-      assert.ok(trustBox.y >= callBox.y && trustBox.y + trustBox.height <= headlineBox.y)
       if (width <= 600) {
         const icon = await call.locator('.home-call-icon').boundingBox()
         const headline = await call.locator('.home-call-copy > span:last-child').boundingBox()
         assert.ok(Math.abs(icon.y + icon.height / 2 - headline.y - headline.height / 2) < 1, 'Mobile phone icon is centred on the headline')
         assert.ok(callBox.height <= 200, `Mobile call tile stays under 200px at ${width}px: ${callBox.height}`)
       }
-    }
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    for (const item of await reassurance.locator('li').all()) {
-      assert.equal(await item.evaluate((el) => getComputedStyle(el).animationName), 'none')
-      assert.equal(await item.isVisible(), true)
     }
     await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' })
     assert.equal(await call.evaluate((el) => getComputedStyle(el).color), 'rgb(255, 255, 255)')
@@ -161,7 +158,8 @@ test('listing and planner call assistance shares the compact design while partne
         for (const tile of await tiles.all()) {
           assert.equal(await tile.getAttribute('href'), `tel:${business.phone.replace(/[^\d+]/g, '')}`)
           assert.equal(await tile.evaluate((el) => el.scrollWidth > el.clientWidth), false)
-          assert.equal(await tile.locator('.hero-trust').count(), route === '/partners' ? 0 : 1)
+          const compact = await tile.evaluate((el) => Boolean(el.closest('.is-compact')))
+          assert.equal(await tile.locator('.hero-trust').count(), route === '/partners' || compact ? 0 : 1)
         }
         if (route === '/partners') assert.ok((await tiles.textContent()).includes('Need help with registration?'))
         if (route === '/' || route === '/tour-packages') {

@@ -1,6 +1,7 @@
 import BackButton from '../components/BackButton'
 import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
+import type { LucideIcon } from 'lucide-react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, BedDouble, CalendarDays, CarFront, Check, CircleCheck, CircleMinus, ClipboardList, Compass, CreditCard, House, Mail, MapPin, MountainSnow, Package, Phone, PlaneLanding, PlaneTakeoff, Plus, Route, Sailboat, Scissors, ShieldCheck, ShoppingBag, Sparkles, Timer, Trees, UserRound, Users } from 'lucide-react'
 import { Link, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
 import { business } from '../config'
@@ -30,7 +31,6 @@ import type { CatalogItem, CatalogKind, Hotel, RentalCar, TourPackage } from '..
 import type { SiteContext } from '../components/SiteLayout'
 import MapLocationLink from '../components/MapLocationLink'
 import WhatsAppIcon from '../components/WhatsAppIcon'
-import HeroTrustPoints from '../components/HeroTrustPoints'
 import { createWhatsAppUrl } from '../services/bookingService'
 import DownloadItineraryPdfButton from '../components/DownloadItineraryPdfButton'
 import { tourPackagePdfData } from '../services/itineraryPdf'
@@ -99,17 +99,45 @@ export function CatalogCard({ item: initialItem, kind, disabled }: { item: Catal
   )
 }
 
+const reasons: { icon: LucideIcon; title: string; text: string }[] = [
+  { icon: Compass, title: 'Born and rooted in Kashmir', text: 'Local knowledge, built by people who call the valley home.' },
+  { icon: CircleCheck, title: 'No hidden charges', text: 'Clear inclusions and exclusions, explained upfront.' },
+  { icon: Phone, title: '24/7 support', text: 'A reachable local team before and during your trip.' },
+  { icon: ShieldCheck, title: 'Your safety first', text: 'Routes, weather and activities checked with care.' },
+  { icon: CreditCard, title: '20% advance', text: '80% after the trip, with payment terms visible.' },
+  { icon: BedDouble, title: 'Exact hotel names before you book', text: 'Check the property and amenities before you confirm.' },
+]
+
 export function HomePage() {
   const { openBooking, maintenanceMode } = useOutletContext<SiteContext>()
   const tourPackages = useTourPackages()
   const [showAllShortcuts, setShowAllShortcuts] = useState(false)
+  const [activeReason, setActiveReason] = useState(0)
+
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const timer = window.setInterval(() => setActiveReason((current) => (current + 1) % reasons.length), 2000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   return <>
     <HolidayDestinations destination="kashmir" />
     <section className="home-hero">
       <div className="hero-content page-width"><Eyebrow>Your Kashmir, thoughtfully planned</Eyebrow><h1>Experience Kashmir<br /><em>Beyond Expectations.</em></h1><p>Where Kashmir&apos;s natural beauty meets warm hospitality, memorable stays and genuine local care.</p>
-        <Link className="hero-why-link" to="/#why-choose">Why choose AVELOF <ArrowRight size={16} /></Link>
-        <HeroTrustPoints />
+      </div>
+    </section>
+    <section className="reasons-band" id="why-choose">
+      <div className="page-width reasons-strip">
+        <p className="reasons-label">Why choose AVELOF</p>
+        <div className="reason-grid">
+          {reasons.map((reason, index) => {
+            const Icon = reason.icon
+            return <article key={reason.title} className={index === activeReason ? 'is-active' : undefined}><span><Icon size={20} aria-hidden="true" /></span><div><h3>{reason.title}</h3><p>{reason.text}</p></div></article>
+          })}
+        </div>
+        <div className="reason-dots" role="group" aria-label="Choose a reason to view">
+          {reasons.map((reason, index) => <button key={reason.title} type="button" aria-label={`Show ${reason.title}`} aria-current={index === activeReason} onClick={() => setActiveReason(index)} />)}
+        </div>
       </div>
     </section>
     <section className="home-shortcuts">
@@ -132,19 +160,6 @@ export function HomePage() {
       <div className="page-width home-shortcut-toggle"><button type="button" className="text-link" aria-expanded={showAllShortcuts} aria-controls="home-shortcut-options" onClick={() => setShowAllShortcuts((current) => !current)}>{showAllShortcuts ? 'View less' : 'View more'}</button></div>
     </section>
     <div className="page-width home-call-band"><CallAssistance compact /></div>
-    <section className="reasons-band" id="why-choose">
-    <div className="section page-width reasons-section">
-      <SectionHeading eyebrow="Why choose AVELOF?" title={'Your Kashmir holiday,\nthoughtfully brought together.'} copy="Local knowledge, stays, transportation and personal assistance—all in one place as you plan your journey." />
-      <div className="reason-grid">
-        <article><span><Compass size={26} /></span><h3>Born and rooted in Kashmir</h3><p>Local knowledge helps you explore the valley with a better sense of place, built by people who call the valley home.</p></article>
-        <article><span><CircleCheck size={26} /></span><h3>No hidden charges</h3><p>Clear inclusions and exclusions, explained before you decide.</p></article>
-        <article><span><Phone size={26} /></span><h3>24/7 support</h3><p>A reachable local team before and during your journey.</p></article>
-        <article><span><ShieldCheck size={26} /></span><h3>Your safety first</h3><p>Routes, weather and activities are checked with care.</p></article>
-        <article><span><CreditCard size={26} /></span><h3>20% advance</h3><p>80% after the trip; payment terms stay visible.</p></article>
-        <article><span><BedDouble size={26} /></span><h3>Exact hotel names before you book</h3><p>Check the property and amenities before confirming your stay.</p></article>
-      </div>
-    </div>
-    </section>
     <TripPlanner />
     <section className="section page-width feature-section"><SectionHeading eyebrow="Everything for your Kashmir holiday" title={'Your stay. Your journey.\nYour Kashmir experience.'} copy="From handpicked stays and comfortable transportation to thoughtfully arranged tours, bring your Kashmir holiday together in one place." link="See all packages" to="/tour-packages" /><div className="catalog-grid home-package-grid">{tourPackages.map((item) => <CatalogCard key={item.id} item={item} kind="package" disabled={maintenanceMode} />)}</div></section>
     <section className="section page-width split-promo"><div className="promo-photo"><img src={rentalCars[1].image} alt="Comfortable vehicle for Kashmir mountain travel" loading="lazy" /><span>THE VALLEY, YOUR WAY</span></div><div className="promo-copy"><Eyebrow>Go at your own pace</Eyebrow><h2>Good roads.<br /><em>Better company.</em></h2><p>From a quick Srinagar pickup to a week on the mountain roads, travel with a local driver who knows the turns and the stories.</p><div className="service-points"><span><Check size={15} /> Comfortable vehicles</span><span><Check size={15} /> Local, experienced drivers</span><span><Check size={15} /> Routes made around you</span></div>{maintenanceMode ? <button className="button button-dark" disabled title="Temporarily disabled during maintenance">Explore car rentals <ArrowRight size={16} /></button> : <Link className="button button-dark" to="/car-rentals">Explore car rentals <ArrowRight size={16} /></Link>}</div></section>

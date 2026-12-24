@@ -7,75 +7,42 @@ import { tourPackages } from '../src/data/catalog.ts'
 const origin = process.env.AVELOF_HOTEL_TEST_URL || 'http://localhost:8792'
 const id = 'f85d09ef-0222-4bc5-8842-f59c647791c7'
 
-test('homepage trust messages keep rotating during hover and touch, with reduced-motion support', async () => {
+test('homepage why-choose strip shows six reasons with centred dots and no overflow', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
-  const page = await browser.newPage({ hasTouch: true })
+  const page = await browser.newPage()
   await page.route('**/api/pricing', (route) => route.fulfill({ json: { discountPercent: 23, version: 1 } }))
   await page.route('**/api/hotels*', (route) => route.fulfill({ json: { hotels: [], total: 0, page: 1, pageSize: 25 } }))
   try {
     await page.goto(origin)
-    const points = page.locator('.home-hero').getByRole('list', { name: 'Our commitment to you' })
-    const copy = await points.locator('li').allTextContents()
-    assert.deepEqual(copy, ['All-inclusive prices, with no hidden charges', '24/7 customer support, always with you', 'Your safety and care, our priority', 'Tour packages: 20% advance, 80% after the trip.'])
-    assert.ok(copy.slice(0, 3).every((text) => text.split(/\s+/).length === 6))
-    assert.equal(await points.locator('li').evaluateAll((items) => items.every((item) => {
-      const style = getComputedStyle(item)
-      return style.backgroundColor === 'rgba(0, 0, 0, 0)' && style.borderTopWidth === '0px' && style.padding === '0px'
-    })), true)
-    assert.equal(await points.locator('li > svg').count(), 4)
-    assert.equal(await points.locator('li').nth(3).locator('svg.lucide-credit-card').count(), 1)
-    assert.equal(await points.evaluate((element) => getComputedStyle(element).backgroundColor), 'rgba(14, 35, 27, 0.85)')
+    const band = page.locator('.reasons-band')
+    await band.getByText('Why choose AVELOF', { exact: true }).waitFor()
+    const titles = await band.locator('.reason-grid h3').allTextContents()
+    assert.deepEqual(titles, ['Born and rooted in Kashmir', 'No hidden charges', '24/7 support', 'Your safety first', '20% advance', 'Exact hotel names before you book'])
+    assert.equal(await band.locator('.reason-dots button').count(), 6)
+    assert.equal(await band.locator('.reason-grid article.is-active').count(), 1)
+    await band.getByRole('button', { name: 'Show No hidden charges', exact: true }).click()
+    assert.equal(await band.locator('.reason-grid article').nth(1).getAttribute('class'), 'is-active')
+    assert.equal(await band.getByRole('button', { name: 'Show No hidden charges', exact: true }).getAttribute('aria-current'), 'true')
     for (const width of [320, 390, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 })
-      const layout = await points.evaluate(async (element) => {
-        await Promise.all([...element.children].map(async (item, index) => {
-          const animation = item.getAnimations()[0]
-          await animation.ready
-          animation.pause()
-          animation.currentTime = index * 2000 + 1000
-        }))
-        const hero = element.closest('.home-hero').getBoundingClientRect()
-        const boxes = [...element.children].map((child) => child.getBoundingClientRect())
-        return { rows: new Set(boxes.map((box) => Math.round(box.top))).size, contained: boxes.every((box) => box.left >= hero.left && box.right <= hero.right && box.top >= hero.top && box.bottom <= hero.bottom), overflow: document.documentElement.scrollWidth > innerWidth, equalWidths: boxes.every((box) => Math.abs(box.width - boxes[0].width) <= 1) }
-      })
-      assert.equal(layout.rows, 1)
-      assert.equal(layout.contained, true)
-      assert.equal(layout.overflow, false)
-      assert.equal(layout.equalWidths, true, 'Messages share the original fixed-width box')
-      if (width <= 600) assert.equal(await page.locator('.home-hero .hero-trust').evaluate((element) => getComputedStyle(element).marginTop), '32px')
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `overflow at ${width}px`)
     }
-    const sequence = await points.evaluate(async (element) => {
-      const items = [...element.children]
-      const animations = items.map((item) => item.getAnimations()[0])
-      await Promise.all(animations.map((animation) => animation.ready))
-      animations.forEach((animation) => animation.pause())
-      return [100, 2100, 4100, 6100, 8100].map((time) => {
-        animations.forEach((animation) => { animation.currentTime = time })
-        return items.map((item, index) => getComputedStyle(item).visibility === 'visible' ? index : -1).filter((index) => index >= 0)
-      })
-    })
-    assert.deepEqual(sequence, [[0], [1], [2], [3], [0]])
-    const directions = await points.evaluate((element) => [0, 3].map((index) => {
-      const item = element.children[index]
-      item.getAnimations()[0].currentTime = index * 2000 + 100
-      return new DOMMatrixReadOnly(getComputedStyle(item).transform).m41
-    }))
-    assert.ok(directions[0] > 0 && directions[1] < 0, 'Payment message slides from the opposite direction')
-    assert.equal(await page.locator('.home-hero .hero-trust button').count(), 0)
-    assert.equal(await points.getAttribute('tabindex'), null)
-    await points.evaluate((element) => [...element.children].forEach((item) => { const animation = item.getAnimations()[0]; animation.currentTime = 500; animation.play() }))
-    await points.hover()
-    await page.waitForTimeout(2100)
-    assert.equal(await points.locator('li').nth(1).evaluate((element) => getComputedStyle(element).visibility), 'visible', 'Hover does not stop rotation')
-    const box = await points.boundingBox()
-    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
-    await page.waitForTimeout(2000)
-    assert.equal(await points.locator('li').nth(2).evaluate((element) => getComputedStyle(element).visibility), 'visible', 'Touch does not stop rotation')
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    assert.equal(await points.locator('li:visible').count(), 4)
-    assert.equal(await page.getByRole('button', { name: 'Pause rotating messages', exact: true }).count(), 0)
   } finally { await browser.close() }
 })
+
+test('removed homepage trust rotator stays out of the hero', async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  const page = await browser.newPage()
+  await page.route('**/api/pricing', (route) => route.fulfill({ json: { discountPercent: 23, version: 1 } }))
+  await page.route('**/api/hotels*', (route) => route.fulfill({ json: { hotels: [], total: 0, page: 1, pageSize: 25 } }))
+  try {
+    await page.goto(origin)
+    await page.locator('.reasons-band').waitFor()
+    assert.equal(await page.locator('.home-hero [aria-label="Our commitment to you"]').count(), 0)
+    assert.equal(await page.locator('.home-hero .hero-trust button').count(), 0)
+  } finally { await browser.close() }
+})
+
 
 test('Compare buttons align at the far right on every package across desktop, tablet and mobile', async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true })

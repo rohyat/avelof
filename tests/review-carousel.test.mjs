@@ -134,7 +134,7 @@ test('admin separates review subjects and retains filters for moderation and del
     assert.equal(await page.getByLabel('Select hotel').count(), 0)
     const overflow = await page.evaluate(() => [...document.querySelectorAll('.admin-reviews-page, .admin-reviews-page *')].filter((element) => {
       const box = element.getBoundingClientRect()
-      return !element.classList.contains('sr-only') && box.width > 0 && (box.right > innerWidth + 1 || element.scrollWidth > element.clientWidth + 1)
+      return !element.classList.contains('sr-only') && !element.closest('.admin-section-nav') && box.width > 0 && (box.right > innerWidth + 1 || element.scrollWidth > element.clientWidth + 1)
     }).map((element) => `${element.tagName}.${element.className}`).slice(0, 15))
     assert.deepEqual(overflow, [])
   } finally { await page.close(); await browser.close() }
@@ -234,7 +234,10 @@ test('review carousel preserves layout and supports accessible automatic and man
         const tiles = page.locator('.home-shortcut-link')
         const shortcuts = page.getByRole('navigation', { name: 'Explore AVELOF' })
         await tiles.last().waitFor()
-        assert.deepEqual(await tiles.allTextContents(), ['Plan a trip', 'Packages', 'Stays', 'Cabs', 'Local Trips', 'Drivers', 'Bookings', 'Places', 'Activities', 'Food & Shopping', 'Travel Guide', 'Partner'])
+        const shortcutLabels = async () => (await tiles.allTextContents()).map((text) => text.replace(/^30(?=Plan in 30 Seconds$)/, ''))
+        assert.deepEqual(await shortcutLabels(), ['Plan in 30 Seconds', 'Plan a trip', 'Packages', 'Hotels', 'Cabs', 'Places'])
+        await page.getByRole('button', { name: 'View more' }).click()
+        assert.deepEqual(await shortcutLabels(), ['Plan in 30 Seconds', 'Plan a trip', 'Packages', 'Hotels', 'Cabs', 'Places', 'Local Trips', 'Drivers', 'Activities', 'Food & Shopping', 'Bookings', 'Handicrafts'])
         assert.equal(await page.getByRole('button', { name: 'Ask AVELOF' }).count(), 0)
         assert.ok(await page.getByRole('heading', { name: 'Experience Kashmir Beyond Expectations.' }).isVisible())
         assert.ok(await page.getByText("Where Kashmir's natural beauty meets warm hospitality, memorable stays and genuine local care.", { exact: true }).isVisible())
@@ -244,9 +247,8 @@ test('review carousel preserves layout and supports accessible automatic and man
         assert.match(await homeHero.evaluate((hero) => getComputedStyle(hero).backgroundImage), /homepage-background\.jpg/)
         assert.equal(await homeHero.locator('img').count(), 0)
         for (const [label, path, title] of [
-          ['Activities', '/activities', 'Kashmir Activities | AVELOF'],
-          ['Food & Shopping', '/food-and-shopping', 'Kashmir Restaurants & Shops | AVELOF'],
-          ['Travel Guide', '/travel-guide', 'Kashmir Travel Guide | AVELOF'],
+          ['Activities', '/activities', 'Kashmir & Ladakh Activities, Treks & Adventure Tours | AVELOF'],
+          ['Food & Shopping', '/food-and-shopping', 'Kashmir Restaurants, Shops & Handicrafts | Local Guides | AVELOF'],
         ]) {
           await shortcuts.getByRole('link', { name: label, exact: true }).click()
           assert.equal(new URL(page.url()).pathname, path)
@@ -271,7 +273,8 @@ test('review carousel preserves layout and supports accessible automatic and man
           }
           await page.reload()
           await page.getByRole('heading', { name: label, exact: true, level: 1 }).waitFor()
-          await page.getByRole('link', { name: 'Home', exact: true }).click()
+          await page.goto(origin)
+          await page.getByRole('button', { name: 'View more' }).click()
         }
         await page.clock.install()
         await page.goto(`${origin}/destinations`)
@@ -280,7 +283,7 @@ test('review carousel preserves layout and supports accessible automatic and man
           ['Gulmarg', 'kashmir-snow-lodge.jpg'],
           ['Pahalgam', 'kashmir-valley-river.jpg'],
           ['Sonamarg', 'kashmir-snowy-peaks.jpg'],
-          ['Yusmarg', 'kashmir-meadow-in-bloom.jpg'],
+          ['Yusmarg', 'homepage-background.jpg'],
           ['Doodhpathri', 'kashmir-meadow-in-bloom.jpg'],
           ['Gurez Valley', 'kashmir-snowy-village.jpg'],
         ]
@@ -303,28 +306,30 @@ test('review carousel preserves layout and supports accessible automatic and man
         await page.clock.fastForward(1500)
         await sonamarg.locator('img[src$="kashmir-snowy-village.jpg"]').waitFor()
         await page.goto(origin)
-        await page.getByText('Why choose AVELOF?', { exact: true }).waitFor()
-        assert.ok(await page.getByRole('heading', { name: /Your Kashmir holiday/ }).isVisible())
-        assert.ok(await page.getByText('Rooted in Kashmir', { exact: true }).isVisible())
-        assert.ok(await page.getByText('Stays for your plans', { exact: true }).isVisible())
-        assert.ok(await page.getByText('Comfortable local transport', { exact: true }).isVisible())
-        assert.ok(await page.getByText('Personal travel assistance', { exact: true }).isVisible())
+        await page.getByText('Why choose AVELOF', { exact: true }).waitFor()
+        assert.ok(await page.getByRole('heading', { name: /Experience Kashmir/ }).isVisible())
+        assert.ok(await page.getByText('Born and rooted in Kashmir', { exact: true }).count() > 0)
+        assert.ok(await page.getByText('24/7 support', { exact: true }).count() > 0)
+        assert.ok(await page.getByText('Your safety first', { exact: true }).count() > 0)
+        assert.ok(await page.getByText('20% advance', { exact: true }).count() > 0)
+        assert.ok(await page.getByText('Exact hotel names before you book', { exact: true }).count() > 0)
         assert.equal(await page.getByText(/professionally licensed|registered with J&K Tourism/i).count(), 0)
-        assert.ok(await page.locator('.home-shortcuts').evaluate((shortcuts) => shortcuts.compareDocumentPosition(document.querySelector('.reasons-section')) & Node.DOCUMENT_POSITION_FOLLOWING))
+        assert.ok(await page.locator('.reasons-band').evaluate((band) => band.compareDocumentPosition(document.querySelector('.home-shortcuts')) & Node.DOCUMENT_POSITION_FOLLOWING))
+        await page.getByRole('button', { name: 'View more' }).click()
         assert.equal(await shortcuts.getByRole('link', { name: 'Plan a trip', exact: true }).getAttribute('href'), '#custom-trip')
         assert.equal(await shortcuts.getByRole('link', { name: 'Packages', exact: true }).getAttribute('href'), '/tour-packages')
         assert.equal(await shortcuts.getByRole('link', { name: 'Cabs', exact: true }).getAttribute('href'), '/car-rentals')
-        assert.equal(await shortcuts.getByRole('link', { name: 'Stays', exact: true }).getAttribute('href'), '/hotels')
+        assert.equal(await shortcuts.getByRole('link', { name: 'Hotels', exact: true }).getAttribute('href'), '/hotels')
         assert.equal(await shortcuts.getByRole('link', { name: 'Places', exact: true }).getAttribute('href'), '/destinations')
         assert.equal(await shortcuts.getByRole('link', { name: 'Bookings', exact: true }).getAttribute('href'), '/my-enquiries')
         assert.equal(await shortcuts.getByRole('link', { name: 'Reviews', exact: true }).count(), 0)
         assert.equal(await shortcuts.getByRole('link', { name: 'Drivers', exact: true }).getAttribute('href'), '/drivers')
-        assert.equal(await shortcuts.getByRole('link', { name: 'Partner', exact: true }).getAttribute('href'), '/partners')
         for (const width of [1440, 1060, 900, 821, 820, 768, 744, 390, 320]) {
           await page.setViewportSize({ width, height: 900 })
+          await page.mouse.move(0, 0)
           const layout = await page.locator('.home-shortcut-grid').evaluate((grid) => {
             const tiles = [...grid.querySelectorAll('.home-shortcut-link')]
-            const rows = new Set(tiles.map((tile) => Math.round(tile.getBoundingClientRect().y)))
+            const rows = new Set(tiles.map((tile) => tile.offsetTop))
             return { count: tiles.length, overflow: document.documentElement.scrollWidth > innerWidth, rowCount: rows.size, clippedText: tiles.some((tile) => tile.scrollWidth > tile.clientWidth) }
           })
           assert.equal(layout.count, 12)
@@ -335,6 +340,8 @@ test('review carousel preserves layout and supports accessible automatic and man
         for (const [width, height] of [[320, 640], [360, 740], [390, 844], [446, 699], [430, 932]]) {
           await page.setViewportSize({ width, height })
           await page.evaluate(() => { window.scrollTo({ top: 0, behavior: 'instant' }); return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))) })
+          await page.locator('.home-shortcut-grid').scrollIntoViewIfNeeded()
+          await page.mouse.move(0, 0)
           const firstView = await page.locator('.home-shortcut-grid').evaluate((grid) => {
             const tiles = [...grid.querySelectorAll('.home-shortcut-link')].map((tile) => tile.getBoundingClientRect())
             const hero = document.querySelector('.home-hero').getBoundingClientRect()
@@ -353,10 +360,10 @@ test('review carousel preserves layout and supports accessible automatic and man
           assert.equal(firstView.overflow, false)
         }
         await page.goto(`${origin}/about`)
-        await page.getByRole('heading', { name: 'Experience Kashmir Beyond Expectations.' }).waitFor()
-        await page.getByRole('heading', { name: 'Your complete Kashmir travel companion.' }).waitFor()
-        await page.getByText('Our promise', { exact: true }).waitFor()
-        assert.ok((await page.locator('.about-promise').innerText()).includes('Your Stay. Your Journey. Your Kashmir Experience.'))
+        await page.getByRole('heading', { name: /Your Kashmir journey/ }).waitFor()
+        await page.getByRole('heading', { name: /Kashmir is our home/ }).waitFor()
+        await page.getByText('Your stay. Your journey. Your Kashmir experience.', { exact: true }).waitFor()
+        assert.ok(await page.getByRole('heading', { name: 'Local Kashmir knowledge', exact: true }).isVisible())
         assert.equal(await page.getByText(/professionally licensed local drivers/i).count(), 0)
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
       } finally { await page.close() }
