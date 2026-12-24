@@ -43,6 +43,13 @@ export async function signInAdmin(username: string, code: string, authenticatorC
   ]).parse(await requestAccess('', { action: 'admin-login', username, code, ...(authenticatorCode ? { authenticatorCode } : {}) }))
 }
 
+export async function unlockBookings(code: string, authenticatorCode?: string) {
+  return z.union([
+    z.object({ unlocked: z.literal(true) }),
+    z.object({ requiresAuthenticator: z.literal(true) }),
+  ]).parse(await requestAccess('', { action: 'bookings-unlock', code, ...(authenticatorCode ? { authenticatorCode } : {}) }))
+}
+
 export async function signOutAdmin() {
   z.object({ signedOut: z.literal(true) }).parse(await requestAccess('', { action: 'logout' }))
 }

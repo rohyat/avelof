@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { accessConfigured, adminCookie, allowAccessAttempt, correctAdminUsername, createAdminSession, equalHashes, hashText, isAdmin, phoneCandidates, privateReply, sameOrigin, validAdminHash, verifyAdminPassword } from '../_lib/enquiryAccess.ts'
+import { accessConfigured, adminCookie, allowAccessAttempt, bookingUnlockCookie, createBookingUnlock, correctAdminUsername, createAdminSession, equalHashes, hashText, isAdmin, phoneCandidates, privateReply, sameOrigin, validAdminHash, verifyAdminPassword } from '../_lib/enquiryAccess.ts'
 import type { AccessEnv } from '../_lib/enquiryAccess.ts'
 import { indianPhoneNumber } from '../../src/services/phoneNumbers.ts'
 import { localTripPreferences } from '../../src/data/localTrips.ts'
@@ -21,6 +21,7 @@ const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('admin-login'), username: z.string().trim().min(7).max(25), code: z.string().min(1).max(256), authenticatorCode: z.string().regex(/^\d{6}$/).optional() }).strict(),
   z.object({ action: z.literal('admin-status'), reference: z.string().regex(referencePattern), status: bookingStatus, version: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER) }).strict(),
   z.object({ action: z.literal('admin-delete'), reference: z.string().regex(referencePattern), version: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER) }).strict(),
+  z.object({ action: z.literal('bookings-unlock'), code: z.string().min(1).max(256), authenticatorCode: z.string().regex(/^\d{6}$/).optional() }).strict(),
   z.object({ action: z.literal('logout') }).strict(),
 ])
 const listSchema = z.object({
@@ -132,6 +133,15 @@ async function readBody(request: Request) {
   }
 }
 
+async function consumeAuthenticatorCode(database: D1Database, secret: string, code: string) {
+  const counter = await matchingTotpCounter(secret, code)
+  if (counter === null) return 'Invalid or expired authenticator code. Use the current code from your app.'
+  const credentialHash = await hashText(`admin-totp:${secret}`)
+  const consumed = await database.prepare('INSERT INTO admin_totp_counters (credential_hash, last_counter) VALUES (?, ?) ON CONFLICT (credential_hash) DO UPDATE SET last_counter = excluded.last_counter WHERE admin_totp_counters.last_counter < excluded.last_counter RETURNING last_counter')
+    .bind(credentialHash, counter).first<{ last_counter: number }>()
+  return consumed ? null : 'This authenticator code was already used. Wait for the next code in your app.'
+}
+
 export const onRequest: PagesFunction<AccessEnv> = async ({ request, env }) => {
   const url = new URL(request.url)
   if (url.protocol !== 'https:' && url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') return privateReply({ error: 'HTTPS required.' }, 403)
@@ -185,14 +195,21 @@ export const onRequest: PagesFunction<AccessEnv> = async ({ request, env }) => {
       if (!correctAdminUsername(action.username) || !passwordMatches) return privateReply({ error: 'Invalid admin credentials.' }, 401)
       if (env.ENQUIRY_ADMIN_TOTP_SECRET !== undefined) {
         if (!action.authenticatorCode) return privateReply({ requiresAuthenticator: true })
-        const counter = await matchingTotpCounter(env.ENQUIRY_ADMIN_TOTP_SECRET, action.authenticatorCode)
-        if (counter === null) return privateReply({ error: 'Invalid or expired authenticator code. Use the current code from your app.' }, 401)
-        const credentialHash = await hashText(`admin-totp:${env.ENQUIRY_ADMIN_TOTP_SECRET}`)
-        const consumed = await env.DB.prepare('INSERT INTO admin_totp_counters (credential_hash, last_counter) VALUES (?, ?) ON CONFLICT (credential_hash) DO UPDATE SET last_counter = excluded.last_counter WHERE admin_totp_counters.last_counter < excluded.last_counter RETURNING last_counter')
-          .bind(credentialHash, counter).first<{ last_counter: number }>()
-        if (!consumed) return privateReply({ error: 'This authenticator code was already used. Wait for the next code in your app.' }, 401)
+        const failure = await consumeAuthenticatorCode(env.DB, env.ENQUIRY_ADMIN_TOTP_SECRET, action.authenticatorCode)
+        if (failure) return privateReply({ error: failure }, 401)
       }
       return privateReply({ signedIn: true }, 200, { 'Set-Cookie': adminCookie(request, await createAdminSession(env)) })
+    }
+    if (action.action === 'bookings-unlock') {
+      if (!await isAdmin(request, env)) return privateReply({ error: 'Please sign in.' }, 401)
+      if (!validAdminHash(env.ENQUIRY_BOOKINGS_CODE_HASH ?? '')) return privateReply({ error: 'Bookings access is not set up yet.' }, 503)
+      if (!await verifyAdminPassword(action.code, env.ENQUIRY_BOOKINGS_CODE_HASH!)) return privateReply({ error: 'Incorrect bookings code.' }, 401)
+      if (env.ENQUIRY_ADMIN_TOTP_SECRET !== undefined) {
+        if (!action.authenticatorCode) return privateReply({ requiresAuthenticator: true })
+        const failure = await consumeAuthenticatorCode(env.DB, env.ENQUIRY_ADMIN_TOTP_SECRET, action.authenticatorCode)
+        if (failure) return privateReply({ error: failure }, 401)
+      }
+      return privateReply({ unlocked: true }, 200, { 'Set-Cookie': bookingUnlockCookie(request, await createBookingUnlock(env)) })
     }
     if (action.action === 'booking-search') {
       const reference = action.identifier.toUpperCase()

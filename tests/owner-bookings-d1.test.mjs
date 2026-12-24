@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromium } from 'playwright'
-import { createAdminSession } from '../functions/_lib/enquiryAccess.ts'
+import { createAdminSession, createBookingUnlock } from '../functions/_lib/enquiryAccess.ts'
 
 const origin = process.env.AVELOF_BOOKINGS_D1_TEST_URL
 
@@ -9,7 +9,10 @@ test('booking survives reload using the isolated Pages and D1 service', { skip: 
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   const context = await browser.newContext()
   const env = { ENQUIRY_ACCESS_SECRET: 's'.repeat(40), ENQUIRY_ADMIN_CODE_HASH: 'a'.repeat(64) }
-  await context.addCookies([{ name: 'avelof_admin_local', value: await createAdminSession(env), url: origin }])
+  await context.addCookies([
+    { name: 'avelof_admin_local', value: await createAdminSession(env), url: origin },
+    { name: 'avelof_bookings_local', value: await createBookingUnlock(env), url: origin },
+  ])
   const page = await context.newPage()
   const reference = `TEST-${crypto.randomUUID()}`
   try {

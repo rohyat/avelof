@@ -13,6 +13,7 @@ import { bookingStatus, bookingStatusLabels, localToday, nightDates, nightRowsFr
 import { isSettled, settledAmounts } from '../services/ownerBookingMoney'
 import type { NightRow } from '../services/ownerBookingNights'
 import { exportOwnerBookings, listOwnerBookings, saveOwnerBooking } from '../services/ownerBookingService'
+import { unlockBookings } from '../services/enquiryAccessService'
 import './guestManagement.css'
 import './ownerBookings.css'
 
@@ -46,6 +47,7 @@ function parseRoute(route: string): { type: string; place: string } {
 }
 const routeText = (type: string, place: string) => type && place ? `${type}: ${place}` : type || place
 const errorText = (error: unknown) => error instanceof HotelError ? error.message : 'The booking request could not be confirmed. Please try again.'
+const isLocked = (failure: unknown) => failure instanceof HotelError && failure.status === 403
 const uniqueNames = (names: string[]) => [...new Map(names.map(name => [name.trim().toLowerCase(), name.trim()] as const)).values()].sort((a, b) => a.localeCompare(b))
 const totalFor = (list: { name: string; total: number; paid: number }[], name: string) => list.find(item => item.name.toLowerCase() === name.toLowerCase()) ?? { name, total: 0, paid: 0 }
 
@@ -55,6 +57,12 @@ export default function OwnerBookingsPage() {
   const [date, setDate] = useState(localToday)
   const [listing, setListing] = useState<Awaited<ReturnType<typeof listOwnerBookings>> | null>(null)
   const [signedOut, setSignedOut] = useState<boolean | null>(null)
+  const [locked, setLocked] = useState(false)
+  const [unlockCode, setUnlockCode] = useState('')
+  const [authenticatorCode, setAuthenticatorCode] = useState('')
+  const [needsAuthenticator, setNeedsAuthenticator] = useState(false)
+  const [unlocking, setUnlocking] = useState(false)
+  const [unlockError, setUnlockError] = useState('')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [exporting, setExporting] = useState(false)
@@ -72,11 +80,12 @@ export default function OwnerBookingsPage() {
   useEffect(() => {
     const controller = new AbortController()
     listOwnerBookings(filters.page, filters.search, filters.date, controller.signal).then(result => {
-      setListing(result); setSignedOut(false); setError('')
+      setListing(result); setSignedOut(false); setLocked(false); setError('')
     }).catch((failure: unknown) => {
       if (controller.signal.aborted) return
       setListing(null)
       if (failure instanceof HotelError && failure.status === 401) { setSignedOut(true); setEditor(null) }
+      else if (isLocked(failure)) { setSignedOut(false); setLocked(true); setListing(null) }
       else setError(errorText(failure))
     }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
@@ -85,6 +94,19 @@ export default function OwnerBookingsPage() {
   function reload(page = filters.page, nextSearch = filters.search, nextDate = filters.date) {
     setLoading(true)
     setFilters(current => ({ page, search: nextSearch, date: nextDate, revision: current.revision + 1 }))
+  }
+  async function unlock(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (unlocking) return
+    setUnlocking(true); setUnlockError('')
+    try {
+      const result = await unlockBookings(unlockCode, needsAuthenticator ? authenticatorCode : undefined)
+      if ('requiresAuthenticator' in result) { setNeedsAuthenticator(true); setUnlockError('Enter the 6-digit code from your authenticator app.'); return }
+      setLocked(false); setUnlockCode(''); setAuthenticatorCode(''); setNeedsAuthenticator(false)
+      reload(1)
+    } catch (failure) {
+      setUnlockError(failure instanceof Error ? failure.message : 'Bookings could not be unlocked. Please try again.')
+    } finally { setUnlocking(false) }
   }
   function edit(booking: OwnerBooking) {
     if (editor && !window.confirm('Discard your unsaved booking changes?')) return
@@ -144,6 +166,7 @@ export default function OwnerBookingsPage() {
       setEditor(null); setNotice('Booking saved.'); reload(1)
     } catch (failure) {
       if (failure instanceof HotelError && failure.status === 401) { setSignedOut(true); setListing(null); setEditor(null) }
+      else if (isLocked(failure)) setLocked(true)
       else setError(errorText(failure))
     } finally { inFlight.current = false; setBusy(false) }
   }
@@ -159,6 +182,7 @@ export default function OwnerBookingsPage() {
       setNotice(`Download started for ${records.length} ${records.length === 1 ? 'booking' : 'bookings'}. Keep the file private.`)
     } catch (failure) {
       if (failure instanceof HotelError && failure.status === 401) { setSignedOut(true); setListing(null); setEditor(null) }
+      else if (isLocked(failure)) setLocked(true)
       else setError(failure instanceof Error ? failure.message : 'The download could not be created. Please try again.')
     } finally { exportInFlight.current = false; setExporting(false) }
   }
@@ -175,7 +199,16 @@ export default function OwnerBookingsPage() {
   return <section className="enquiry-access-page page-width guest-management owner-bookings">
     <p className="eyebrow">AVELOF owner access</p><h1>Bookings</h1>
     <AdminSectionNav current="Bookings" />
-    {signedOut === null ? error ? <p role="alert" className="enquiry-error">{error} <button type="button" onClick={() => reload()}>Retry</button></p> : <p role="status">Checking owner access...</p> : signedOut ? <p>Sign in through <Link to="/admin/panel">Owner sign-in</Link> to manage bookings.</p> : <>
+    {signedOut === null ? error ? <p role="alert" className="enquiry-error">{error} <button type="button" onClick={() => reload()}>Retry</button></p> : <p role="status">Checking owner access...</p> : signedOut ? <p>Sign in through <Link to="/admin/panel">Owner sign-in</Link> to manage bookings.</p> : locked ? <form className="guest-editor booking-unlock" onSubmit={unlock}>
+      <h2>Confirm to open bookings</h2>
+      <p>Bookings hold private guest and payment details. Enter your bookings code again to continue.</p>
+      <div className="guest-editor-fields">
+        <label>Bookings code<input type="password" required autoComplete="current-password" value={unlockCode} onChange={event => setUnlockCode(event.target.value)} /></label>
+        {needsAuthenticator && <label>Authenticator code<input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" value={authenticatorCode} onChange={event => setAuthenticatorCode(event.target.value)} /></label>}
+      </div>
+      {unlockError && <p role="alert" className="enquiry-error">{unlockError}</p>}
+      <button type="submit" className="button button-dark" disabled={unlocking}>{unlocking ? 'Checking...' : 'Unlock bookings'}</button>
+    </form> : <>
       <p>Private working records for your trips. Amounts are entered totals, not a payment history.</p>
       <div className="guest-toolbar">
         <form className="admin-enquiry-search" onSubmit={event => { event.preventDefault(); reload(1, search.trim(), filters.date) }}><label><span className="sr-only">Search booking ID, guest or phone</span><input value={search} onChange={event => setSearch(event.target.value)} maxLength={100} placeholder="Search booking ID, guest or phone" /></label><button className="button button-outline" disabled={loading}>Search</button></form>

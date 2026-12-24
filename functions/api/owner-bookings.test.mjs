@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
-import { createAdminSession } from '../_lib/enquiryAccess.ts'
+import { createAdminSession, createBookingUnlock } from '../_lib/enquiryAccess.ts'
 import { onRequest } from './owner-bookings.ts'
 
 test('owner bookings are private, validated, persistent, searchable and concurrency-safe', async () => {
@@ -17,7 +17,8 @@ test('owner bookings are private, validated, persistent, searchable and concurre
     }
   } }
   const env = { DB, ENQUIRY_ACCESS_SECRET: 's'.repeat(40), ENQUIRY_ADMIN_CODE_HASH: 'a'.repeat(64) }
-  const cookie = `avelof_admin_local=${await createAdminSession(env)}`
+  const adminCookieHeader = `avelof_admin_local=${await createAdminSession(env)}`
+  const cookie = `${adminCookieHeader}; avelof_bookings_local=${await createBookingUnlock(env)}`
   const base = {
     id: crypto.randomUUID(), reference: 'BK-42', guestName: 'Test Guest', phone: '9876543210', vehicle: 'Toyota Innova',
     startDate: '2027-01-05', endDate: '2027-01-07',
@@ -27,13 +28,16 @@ test('owner bookings are private, validated, persistent, searchable and concurre
   }
   async function send(method, body, options = {}) {
     return onRequest({ env, request: new Request('http://localhost/api/owner-bookings', {
-      method, headers: { 'Content-Type': 'application/json', Origin: options.origin ?? 'http://localhost', ...(options.anonymous ? {} : { Cookie: cookie }) }, body: JSON.stringify(body),
+      method, headers: { 'Content-Type': 'application/json', Origin: options.origin ?? 'http://localhost', ...(options.anonymous ? {} : { Cookie: options.locked ? adminCookieHeader : cookie }) }, body: JSON.stringify(body),
     }) })
   }
   try {
     let response = await send('POST', { action: 'list', page: 1, search: '', date: '', today: '2027-01-06' }, { anonymous: true })
     assert.equal(response.status, 401)
     assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
+    response = await send('POST', { action: 'list', page: 1, search: '', date: '', today: '2027-01-06' }, { locked: true })
+    assert.equal(response.status, 403, 'Admin sign-in alone does not open bookings')
+    assert.equal((await response.json()).unlockRequired, true)
     assert.equal((await send('POST', base, { origin: 'https://other.example' })).status, 403)
     assert.equal((await send('POST', { ...base, paid: base.total + 1 })).status, 400)
     assert.equal((await send('POST', { ...base, days: base.days.slice(0, 2) })).status, 400)

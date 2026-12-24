@@ -6,6 +6,7 @@ export interface AccessEnv {
   DB?: D1Database
   ENQUIRY_ACCESS_SECRET?: string
   ENQUIRY_ADMIN_CODE_HASH?: string
+  ENQUIRY_BOOKINGS_CODE_HASH?: string
   ENQUIRY_ADMIN_TOTP_SECRET?: string
   ENQUIRY_VAPID_PUBLIC_KEY?: string
   ENQUIRY_VAPID_PRIVATE_KEY?: string
@@ -110,6 +111,44 @@ export async function isAdmin(request: Request, env: AccessEnv) {
   try {
     const bytes = Uint8Array.from(atob(signature.replaceAll('-', '+').replaceAll('_', '/') + '='), (character) => character.charCodeAt(0))
     return await crypto.subtle.verify('HMAC', await signingKey(adminSigningSecret(env)), bytes, encoder.encode(`${version}.${expiry}.${nonce}`))
+  } catch {
+    return false
+  }
+}
+
+const bookingUnlockLifetime = 600
+
+function bookingCookieName(request: Request) {
+  return new URL(request.url).protocol === 'https:' ? '__Host-avelof_bookings' : 'avelof_bookings_local'
+}
+
+export function bookingUnlockCookie(request: Request, token: string, clear = false) {
+  const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : ''
+  return `${bookingCookieName(request)}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${clear ? 0 : bookingUnlockLifetime}${secure}`
+}
+
+function bookingSigningKey(env: AccessEnv) {
+  return signingKey(`${adminSigningSecret(env)}:bookings:${env.ENQUIRY_BOOKINGS_CODE_HASH ?? ''}`)
+}
+
+export async function createBookingUnlock(env: AccessEnv) {
+  const expires = Math.floor(Date.now() / 1000) + bookingUnlockLifetime
+  const payload = `v1b.${expires}.${crypto.randomUUID()}`
+  const signature = await crypto.subtle.sign('HMAC', await bookingSigningKey(env), encoder.encode(payload))
+  const encoded = btoa(String.fromCharCode(...new Uint8Array(signature))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
+  return `${payload}.${encoded}`
+}
+
+export async function hasBookingUnlock(request: Request, env: AccessEnv) {
+  const token = request.headers.get('Cookie')?.split(';').map((cookie) => cookie.trim()).find((cookie) => cookie.startsWith(`${bookingCookieName(request)}=`))?.split('=').slice(1).join('=')
+  if (!token || token.length > 256) return false
+  const [version, expiry, nonce, signature, extra] = token.split('.')
+  const expires = Number(expiry)
+  const now = Math.floor(Date.now() / 1000)
+  if (extra || version !== 'v1b' || !Number.isInteger(expires) || expires <= now || expires > now + bookingUnlockLifetime || !/^[a-f0-9-]{36}$/.test(nonce ?? '') || !/^[A-Za-z0-9_-]{43}$/.test(signature ?? '')) return false
+  try {
+    const bytes = Uint8Array.from(atob(signature.replaceAll('-', '+').replaceAll('_', '/') + '='), (character) => character.charCodeAt(0))
+    return await crypto.subtle.verify('HMAC', await bookingSigningKey(env), bytes, encoder.encode(`${version}.${expiry}.${nonce}`))
   } catch {
     return false
   }

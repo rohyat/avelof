@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { ownerBookingCreateSchema, ownerBookingFieldsSchema, ownerBookingRecordSchema, ownerBookingUpdateSchema } from '../../src/services/ownerBookingSchema.ts'
 import { bookingSummary, partnerTotals } from '../../src/services/ownerBookingMoney.ts'
-import { isAdmin, privateReply, sameOrigin } from '../_lib/enquiryAccess.ts'
+import { hasBookingUnlock, isAdmin, privateReply, sameOrigin } from '../_lib/enquiryAccess.ts'
 import type { AccessEnv } from '../_lib/enquiryAccess.ts'
 import { limitedBody } from '../_lib/hotelRegistration.ts'
 
@@ -18,6 +18,7 @@ export const onRequest: PagesFunction<AccessEnv> = async ({ request, env }) => {
   const url = new URL(request.url)
   if (url.protocol !== 'https:' && url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') return privateReply({ error: 'HTTPS required.' }, 403)
   if (!await isAdmin(request, env)) return privateReply({ error: 'Please sign in.' }, 401)
+  if (!await hasBookingUnlock(request, env)) return privateReply({ error: 'Confirm your owner access code to open bookings.', unlockRequired: true }, 403)
   if (!['POST', 'PATCH'].includes(request.method)) return privateReply({ error: 'Method not allowed.' }, 405, { Allow: 'POST, PATCH' })
   if (!sameOrigin(request)) return privateReply({ error: 'Origin not allowed.' }, 403)
   if (!env.DB) return privateReply({ error: 'Booking storage is unavailable.' }, 503)
