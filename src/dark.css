@@ -49,6 +49,13 @@
   color: #e3efec;
 }
 :root[data-theme="dark"] .reason-grid article > span { background: #4a3b1c; color: #ffd166; }
+:root[data-theme="dark"] .reasons-band { background: #152723; }
+:root[data-theme="dark"] .reasons-band .section-heading h2 { color: #e3efec; }
+:root[data-theme="dark"] .reasons-band .section-heading p { color: #b7cac4; }
+:root[data-theme="dark"] .reasons-band .eyebrow { color: #e0b04a; }
+:root[data-theme="dark"] .reasons-band .reason-grid article { background: #1d3530; border-color: #2f4d45; border-top-color: #d4a334; box-shadow: none; }
+:root[data-theme="dark"] .reasons-band .reason-grid h3 { color: #e3efec; }
+:root[data-theme="dark"] .reasons-band .reason-grid p { color: #b7cac4; }
 :root[data-theme="dark"] :is(main, .booking-modal, .install-dialog) :is(p, small, label, legend, dt, dd, figcaption, .breadcrumb, .privacy-note, .hotel-season-note) {
   color: #c5d8d1;
 }

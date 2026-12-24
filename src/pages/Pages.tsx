@@ -1,7 +1,7 @@
 import BackButton from '../components/BackButton'
 import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
-import { ArrowLeft, ArrowRight, ArrowUpRight, BedDouble, CalendarDays, CarFront, Check, CircleCheck, CircleMinus, ClipboardList, Compass, House, Mail, MapPin, MountainSnow, Package, Phone, PlaneLanding, PlaneTakeoff, Plus, Route, Sailboat, Scissors, ShieldCheck, ShoppingBag, Sparkles, Timer, Trees, UserRound, Users } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, BedDouble, CalendarDays, CarFront, Check, CircleCheck, CircleMinus, ClipboardList, Compass, CreditCard, House, Mail, MapPin, MountainSnow, Package, Phone, PlaneLanding, PlaneTakeoff, Plus, Route, Sailboat, Scissors, ShieldCheck, ShoppingBag, Sparkles, Timer, Trees, UserRound, Users } from 'lucide-react'
 import { Link, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
 import { business } from '../config'
 import { rentalCars } from '../data/catalog'
@@ -108,6 +108,7 @@ export function HomePage() {
     <HolidayDestinations destination="kashmir" />
     <section className="home-hero">
       <div className="hero-content page-width"><Eyebrow>Your Kashmir, thoughtfully planned</Eyebrow><h1>Experience Kashmir<br /><em>Beyond Expectations.</em></h1><p>Where Kashmir&apos;s natural beauty meets warm hospitality, memorable stays and genuine local care.</p>
+        <Link className="hero-why-link" to="/#why-choose">Why choose AVELOF <ArrowRight size={16} /></Link>
         <HeroTrustPoints />
       </div>
     </section>
@@ -129,16 +130,20 @@ export function HomePage() {
         </>}
       </nav>
       <div className="page-width home-shortcut-toggle"><button type="button" className="text-link" aria-expanded={showAllShortcuts} aria-controls="home-shortcut-options" onClick={() => setShowAllShortcuts((current) => !current)}>{showAllShortcuts ? 'View less' : 'View more'}</button></div>
-      <div className="page-width"><CallAssistance /></div>
     </section>
-    <section className="section page-width reasons-section">
+    <div className="page-width home-call-band"><CallAssistance compact /></div>
+    <section className="reasons-band" id="why-choose">
+    <div className="section page-width reasons-section">
       <SectionHeading eyebrow="Why choose AVELOF?" title={'Your Kashmir holiday,\nthoughtfully brought together.'} copy="Local knowledge, stays, transportation and personal assistance—all in one place as you plan your journey." />
       <div className="reason-grid">
-        <article><span><Compass size={19} /></span><h3>Rooted in Kashmir</h3><p>Local knowledge helps you explore the valley with a better sense of place.</p></article>
-        <article><span><BedDouble size={19} /></span><h3>Stays for your plans</h3><p>Explore accommodation options for different travel styles and budgets.</p></article>
-        <article><span><CarFront size={19} /></span><h3>Comfortable local transport</h3><p>Find vehicles and plan journeys around your route and group.</p></article>
-        <article><span><Route size={19} /></span><h3>Personal travel assistance</h3><p>Get help coordinating stays, sightseeing and transportation for your trip.</p></article>
+        <article><span><Compass size={26} /></span><h3>Born and rooted in Kashmir</h3><p>Local knowledge helps you explore the valley with a better sense of place, built by people who call the valley home.</p></article>
+        <article><span><CircleCheck size={26} /></span><h3>No hidden charges</h3><p>Clear inclusions and exclusions, explained before you decide.</p></article>
+        <article><span><Phone size={26} /></span><h3>24/7 support</h3><p>A reachable local team before and during your journey.</p></article>
+        <article><span><ShieldCheck size={26} /></span><h3>Your safety first</h3><p>Routes, weather and activities are checked with care.</p></article>
+        <article><span><CreditCard size={26} /></span><h3>20% advance</h3><p>80% after the trip; payment terms stay visible.</p></article>
+        <article><span><BedDouble size={26} /></span><h3>Exact hotel names before you book</h3><p>Check the property and amenities before confirming your stay.</p></article>
       </div>
+    </div>
     </section>
     <TripPlanner />
     <section className="section page-width feature-section"><SectionHeading eyebrow="Everything for your Kashmir holiday" title={'Your stay. Your journey.\nYour Kashmir experience.'} copy="From handpicked stays and comfortable transportation to thoughtfully arranged tours, bring your Kashmir holiday together in one place." link="See all packages" to="/tour-packages" /><div className="catalog-grid home-package-grid">{tourPackages.map((item) => <CatalogCard key={item.id} item={item} kind="package" disabled={maintenanceMode} />)}</div></section>
