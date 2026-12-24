@@ -12,6 +12,22 @@ import { useRegisteredHotels } from '../services/hotelService'
 import { selectFeaturedHotels } from '../services/featuredHotels'
 const startingCab = rentalCars.reduce((lowest, car) => car.price < lowest.price ? car : lowest)
 
+function tileCentre(rail: HTMLDivElement, tile: Element) {
+  const tileRect = tile.getBoundingClientRect()
+  return tileRect.left - rail.getBoundingClientRect().left + rail.scrollLeft + tileRect.width / 2
+}
+
+function nearestTileIndex(rail: HTMLDivElement) {
+  const middle = rail.scrollLeft + rail.clientWidth / 2
+  let nearest = 0
+  let distance = Infinity
+  Array.from(rail.children).forEach((tile, index) => {
+    const gap = Math.abs(tileCentre(rail, tile) - middle)
+    if (gap < distance) { distance = gap; nearest = index }
+  })
+  return nearest
+}
+
 interface BannerOffer {
   id: string
   title: string
@@ -76,7 +92,9 @@ export default function OfferBanner() {
     const rail = railRef.current
     if (!rail) return
     const next = (index + offers.length) % offers.length
-    rail.scrollTo({ left: next * rail.clientWidth, behavior: reducedMotion ? 'instant' : 'smooth' })
+    const tile = rail.children[next]
+    if (!tile) return
+    rail.scrollTo({ left: tileCentre(rail, tile) - rail.clientWidth / 2, behavior: reducedMotion ? 'instant' : 'smooth' })
   }
 
   if (pricing.loading || pricing.error || !pricing.settings) return <section className="offer-banner" aria-label="Travel offers"><PricingNotice /></section>
@@ -94,7 +112,7 @@ export default function OfferBanner() {
     } as CSSProperties}><Snowflake size={12} strokeWidth={1.5} /></span>)}</div>
     <div className="offer-carousel" role="region" aria-roledescription="carousel" aria-label="Packages, cabs and hotels offers">
       <div className="offer-rail" ref={railRef}
-        onScroll={(event) => setActiveIndex(Math.round(event.currentTarget.scrollLeft / event.currentTarget.clientWidth))}
+        onScroll={(event) => setActiveIndex(nearestTileIndex(event.currentTarget))}
         onKeyDown={(event) => { if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); showOffer(activeOfferIndex + (event.key === 'ArrowRight' ? 1 : -1)) } }}>
         {offers.map((offer, index) => <article key={offer.id} className={`offer-tile${offer.id === 'cabs' ? ' offer-tile-cabs' : offer.id.startsWith('hotels-') ? ' offer-tile-hotel' : ''}`} role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${offers.length}: ${offer.title}`}>
           <div className="offer-image-frame">{offer.image ? <img src={offer.image} alt="" /> : <BedDouble className="offer-hotel-icon" size={40} aria-hidden="true" />}</div>
@@ -106,7 +124,6 @@ export default function OfferBanner() {
           <Link className="offer-explore" to={offer.href} tabIndex={activeOfferIndex === index ? 0 : -1} aria-label={`Explore ${offer.title}`}>Explore Now <ArrowRight size={14} /></Link>
         </article>)}
       </div>
-      {offers.length > 1 && <button type="button" className="offer-edge-next" aria-label="Next offer" onClick={() => showOffer(activeOfferIndex + 1)}><ChevronRight size={20} aria-hidden="true" /></button>}
       <div className="offer-controls">
         {offers.length > 1 && <button type="button" aria-label="Previous offer" onClick={() => showOffer(activeOfferIndex - 1)}><ChevronLeft size={18} aria-hidden="true" /></button>}
         {offers.map((offer, index) => <button key={offer.id} className={`offer-dot${index === activeOfferIndex ? ' is-active' : ''}`} type="button" title={offer.title} aria-label={`Show ${offer.title} offer`} aria-current={index === activeOfferIndex ? 'true' : undefined} onClick={() => showOffer(index)} />)}
