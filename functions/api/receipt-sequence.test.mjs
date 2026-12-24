@@ -135,7 +135,7 @@ test('a lost manual reservation response cannot cause the chosen number to be re
 
 test('missing storage, missing migration, exhausted counters and invalid results fail without a local fallback', async () => {
   assert.equal((await reserve(await ownerEnv(undefined))).status, 503)
-  assert.equal((await reserve(await ownerEnv({ prepare: () => ({ first: async () => ({ sequence: 1050 }) }) }))).status, 503)
+  assert.equal((await reserve(await ownerEnv({ prepare: (sql) => sql.includes('owner_credentials') ? { bind: () => ({ first: async () => null }) } : { first: async () => ({ sequence: 1050 }) } }))).status, 503)
   const DB = new ReceiptDatabase()
   try {
     const owner = await ownerEnv(DB)

@@ -9,7 +9,7 @@ test('itinerary access checks are private and all storage methods are permanentl
   const env = {
     ENQUIRY_ACCESS_SECRET: 'test-secret-with-more-than-thirty-two-characters',
     ENQUIRY_ADMIN_CODE_HASH: await hashText('123456789012345678901234567890123456789012345678'),
-    DB: { prepare() { throw new Error('Itinerary endpoint must never access the database') } },
+    DB: { prepare(sql) { if (sql.includes('owner_credentials')) return { bind: () => ({ first: async () => null }) }; throw new Error('Itinerary endpoint must never access stored itinerary or enquiry data') } },
   }
   const token = await createAdminSession(env)
   async function request(method, anonymous = false) {

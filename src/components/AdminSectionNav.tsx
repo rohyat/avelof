@@ -10,6 +10,7 @@ const sections = [
   { label: 'Hotels', path: '/admin/panel/hotels' },
   { label: 'Drivers', path: '/admin/panel/drivers' },
   { label: 'Businesses', path: '/admin/panel/businesses' },
+  { label: 'Setup', path: '/admin/panel/setup' },
 ] as const
 
 export default function AdminSectionNav({ current }: { current: typeof sections[number]['label'] }) {

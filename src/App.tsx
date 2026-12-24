@@ -33,6 +33,7 @@ const HotelComparisonPage = lazy(() => import('./pages/HotelComparisonPage'))
 const ItineraryBuilderPage = lazy(() => import('./pages/ItineraryBuilderPage'))
 const GuestManagementPage = lazy(() => import('./pages/GuestManagementPage'))
 const OwnerBookingsPage = lazy(() => import('./pages/OwnerBookingsPage'))
+const AdminSetupPage = lazy(() => import('./pages/AdminSetupPage'))
 const PaymentsPage = lazy(() => import('./pages/PaymentsPage'))
 const WhatsAppTripPage = lazy(() => import('./pages/WhatsAppTripPage'))
 
@@ -96,6 +97,7 @@ export default function App() {
             <Route path="admin/panel/itineraries" element={<ItineraryBuilderPage />} />
             <Route path="admin/panel/guests" element={<GuestManagementPage />} />
             <Route path="admin/panel/bookings" element={<OwnerBookingsPage />} />
+            <Route path="admin/panel/setup" element={<AdminSetupPage />} />
             <Route path="admin/panel/payments" element={<PaymentsPage />} />
             <Route path="admin/panel/reviews" element={<AdminReviewsPage />} />
             <Route path="admin/panel/hotels" element={<AdminHotelsPage />} />

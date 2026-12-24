@@ -94,7 +94,7 @@ export async function createAdminSession(env: AccessEnv) {
   if (env.ENQUIRY_ADMIN_TOTP_SECRET !== undefined && !validTotpSecret(env.ENQUIRY_ADMIN_TOTP_SECRET)) throw new Error('Invalid authenticator configuration.')
   const expires = Math.floor(Date.now() / 1000) + sessionLifetime
   const payload = `v1.${expires}.${crypto.randomUUID()}`
-  const signature = await crypto.subtle.sign('HMAC', await signingKey(adminSigningSecret(env)), encoder.encode(payload))
+  const signature = await crypto.subtle.sign('HMAC', await signingKey(await adminSigningSecret(env)), encoder.encode(payload))
   const encoded = btoa(String.fromCharCode(...new Uint8Array(signature))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
   return `${payload}.${encoded}`
 }
@@ -110,53 +110,86 @@ export async function isAdmin(request: Request, env: AccessEnv) {
   if (extra || version !== 'v1' || !Number.isInteger(expires) || expires <= now || expires > now + sessionLifetime || !/^[a-f0-9-]{36}$/.test(nonce ?? '') || !/^[A-Za-z0-9_-]{43}$/.test(signature ?? '')) return false
   try {
     const bytes = Uint8Array.from(atob(signature.replaceAll('-', '+').replaceAll('_', '/') + '='), (character) => character.charCodeAt(0))
-    return await crypto.subtle.verify('HMAC', await signingKey(adminSigningSecret(env)), bytes, encoder.encode(`${version}.${expiry}.${nonce}`))
+    return await crypto.subtle.verify('HMAC', await signingKey(await adminSigningSecret(env)), bytes, encoder.encode(`${version}.${expiry}.${nonce}`))
   } catch {
     return false
   }
 }
 
-const bookingUnlockLifetime = 600
+const unlockLifetime = 600
+export type UnlockScope = 'bookings' | 'pdf'
+const unlockVersion: Record<UnlockScope, string> = { bookings: 'v1b', pdf: 'v1p' }
 
-function bookingCookieName(request: Request) {
-  return new URL(request.url).protocol === 'https:' ? '__Host-avelof_bookings' : 'avelof_bookings_local'
+function unlockCookieName(request: Request, scope: UnlockScope) {
+  return new URL(request.url).protocol === 'https:' ? `__Host-avelof_${scope}` : `avelof_${scope}_local`
+}
+
+export function unlockCookie(request: Request, scope: UnlockScope, token: string, clear = false) {
+  const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : ''
+  return `${unlockCookieName(request, scope)}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${clear ? 0 : unlockLifetime}${secure}`
 }
 
 export function bookingUnlockCookie(request: Request, token: string, clear = false) {
-  const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : ''
-  return `${bookingCookieName(request)}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${clear ? 0 : bookingUnlockLifetime}${secure}`
+  return unlockCookie(request, 'bookings', token, clear)
 }
 
-function bookingSigningKey(env: AccessEnv) {
-  return signingKey(`${adminSigningSecret(env)}:bookings:${env.ENQUIRY_BOOKINGS_CODE_HASH ?? ''}`)
+async function unlockSigningKey(env: AccessEnv, scope: UnlockScope) {
+  const material = scope === 'bookings'
+    ? (await storedOwnerCredential(env.DB, 'bookings')) ?? env.ENQUIRY_BOOKINGS_CODE_HASH ?? ''
+    : (await storedOwnerCredential(env.DB, 'pdf')) ?? ''
+  return signingKey(`${await adminSigningSecret(env)}:${scope}:${material}`)
 }
 
-export async function createBookingUnlock(env: AccessEnv) {
-  const expires = Math.floor(Date.now() / 1000) + bookingUnlockLifetime
-  const payload = `v1b.${expires}.${crypto.randomUUID()}`
-  const signature = await crypto.subtle.sign('HMAC', await bookingSigningKey(env), encoder.encode(payload))
+export async function createUnlock(env: AccessEnv, scope: UnlockScope) {
+  const expires = Math.floor(Date.now() / 1000) + unlockLifetime
+  const payload = `${unlockVersion[scope]}.${expires}.${crypto.randomUUID()}`
+  const signature = await crypto.subtle.sign('HMAC', await unlockSigningKey(env, scope), encoder.encode(payload))
   const encoded = btoa(String.fromCharCode(...new Uint8Array(signature))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
   return `${payload}.${encoded}`
 }
 
-export async function hasBookingUnlock(request: Request, env: AccessEnv) {
-  const token = request.headers.get('Cookie')?.split(';').map((cookie) => cookie.trim()).find((cookie) => cookie.startsWith(`${bookingCookieName(request)}=`))?.split('=').slice(1).join('=')
+export function createBookingUnlock(env: AccessEnv) {
+  return createUnlock(env, 'bookings')
+}
+
+export async function hasUnlock(request: Request, env: AccessEnv, scope: UnlockScope) {
+  const token = request.headers.get('Cookie')?.split(';').map((cookie) => cookie.trim()).find((cookie) => cookie.startsWith(`${unlockCookieName(request, scope)}=`))?.split('=').slice(1).join('=')
   if (!token || token.length > 256) return false
   const [version, expiry, nonce, signature, extra] = token.split('.')
   const expires = Number(expiry)
   const now = Math.floor(Date.now() / 1000)
-  if (extra || version !== 'v1b' || !Number.isInteger(expires) || expires <= now || expires > now + bookingUnlockLifetime || !/^[a-f0-9-]{36}$/.test(nonce ?? '') || !/^[A-Za-z0-9_-]{43}$/.test(signature ?? '')) return false
+  if (extra || version !== unlockVersion[scope] || !Number.isInteger(expires) || expires <= now || expires > now + unlockLifetime || !/^[a-f0-9-]{36}$/.test(nonce ?? '') || !/^[A-Za-z0-9_-]{43}$/.test(signature ?? '')) return false
   try {
     const bytes = Uint8Array.from(atob(signature.replaceAll('-', '+').replaceAll('_', '/') + '='), (character) => character.charCodeAt(0))
-    return await crypto.subtle.verify('HMAC', await bookingSigningKey(env), bytes, encoder.encode(`${version}.${expiry}.${nonce}`))
+    return await crypto.subtle.verify('HMAC', await unlockSigningKey(env, scope), bytes, encoder.encode(`${version}.${expiry}.${nonce}`))
   } catch {
     return false
   }
 }
 
-function adminSigningSecret(env: AccessEnv) {
-  const passwordKey = `${env.ENQUIRY_ACCESS_SECRET}:${env.ENQUIRY_ADMIN_CODE_HASH}`
+export function hasBookingUnlock(request: Request, env: AccessEnv) {
+  return hasUnlock(request, env, 'bookings')
+}
+
+export function hasPdfUnlock(request: Request, env: AccessEnv) {
+  return hasUnlock(request, env, 'pdf')
+}
+
+async function adminSigningSecret(env: AccessEnv) {
+  const passwordKey = `${env.ENQUIRY_ACCESS_SECRET}:${env.ENQUIRY_ADMIN_CODE_HASH}:epoch:${(await storedOwnerCredential(env.DB, 'session_epoch')) ?? '0'}`
   return env.ENQUIRY_ADMIN_TOTP_SECRET === undefined ? passwordKey : `${passwordKey}:totp:${env.ENQUIRY_ADMIN_TOTP_SECRET}`
+}
+
+// Before migration 0037 is applied the stored value is absent, so the environment fallback applies.
+export async function storedOwnerCredential(database: D1Database | undefined, key: string) {
+  if (!database) return null
+  try {
+    const row = await database.prepare('SELECT credential_value FROM owner_credentials WHERE credential_key = ?').bind(key).first<{ credential_value: string }>()
+    return row?.credential_value ?? null
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('no such table: owner_credentials')) return null
+    throw error
+  }
 }
 
 export async function allowAccessAttempt(request: Request, database: D1Database, scope: string, maximumAttempts = 10) {
