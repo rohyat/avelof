@@ -10,7 +10,6 @@ const forms: { target: OwnerCredentialTarget; title: string; currentLabel: strin
   { target: 'username', title: 'Admin username', currentLabel: 'Current admin password', nextLabel: 'New username', help: 'Username: 7 to 25 characters. Changing it signs out all sessions.', min: 7, max: 25 },
   { target: 'password', title: 'Admin password', currentLabel: 'Current admin password', nextLabel: 'New admin password', help: 'Password: 14 to 128 characters. Changing it signs out all sessions.', min: 14, max: 128 },
   { target: 'bookings', title: 'Bookings code', currentLabel: 'Current bookings code', nextLabel: 'New bookings code', help: 'Bookings code: 6 to 128 characters. Locks the bookings page again.', min: 6, max: 128 },
-  { target: 'pdf', title: 'PDF code', currentLabel: 'Current PDF code', nextLabel: 'New PDF code', help: 'PDF code: 6 to 128 characters. Required before any PDF download.', min: 6, max: 128 },
 ]
 
 export default function AdminSetupPage() {

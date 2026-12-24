@@ -50,17 +50,10 @@ export async function unlockBookings(code: string, authenticatorCode?: string) {
   ]).parse(await requestAccess('', { action: 'bookings-unlock', code, ...(authenticatorCode ? { authenticatorCode } : {}) }))
 }
 
-export async function unlockPdf(code: string, authenticatorCode?: string) {
-  return z.union([
-    z.object({ unlocked: z.literal(true) }),
-    z.object({ requiresAuthenticator: z.literal(true) }),
-  ]).parse(await requestAccess('', { action: 'pdf-unlock', code, ...(authenticatorCode ? { authenticatorCode } : {}) }))
-}
-
-export type OwnerCredentialTarget = 'username' | 'password' | 'bookings' | 'pdf'
+export type OwnerCredentialTarget = 'username' | 'password' | 'bookings'
 
 export async function changeOwnerCredential(target: OwnerCredentialTarget, current: string, next: string) {
-  return z.object({ changed: z.enum(['username', 'password', 'bookings', 'pdf']), signedOut: z.boolean() })
+  return z.object({ changed: z.enum(['username', 'password', 'bookings']), signedOut: z.boolean() })
     .parse(await requestAccess('', { action: 'credential-change', target, current, next }))
 }
 

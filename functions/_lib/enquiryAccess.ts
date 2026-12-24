@@ -7,7 +7,6 @@ export interface AccessEnv {
   ENQUIRY_ACCESS_SECRET?: string
   ENQUIRY_ADMIN_CODE_HASH?: string
   ENQUIRY_BOOKINGS_CODE_HASH?: string
-  ENQUIRY_PDF_CODE_HASH?: string
   ENQUIRY_ADMIN_TOTP_SECRET?: string
   ENQUIRY_VAPID_PUBLIC_KEY?: string
   ENQUIRY_VAPID_PRIVATE_KEY?: string
@@ -118,8 +117,8 @@ export async function isAdmin(request: Request, env: AccessEnv) {
 }
 
 const unlockLifetime = 600
-export type UnlockScope = 'bookings' | 'pdf'
-const unlockVersion: Record<UnlockScope, string> = { bookings: 'v1b', pdf: 'v1p' }
+export type UnlockScope = 'bookings'
+const unlockVersion: Record<UnlockScope, string> = { bookings: 'v1b' }
 
 function unlockCookieName(request: Request, scope: UnlockScope) {
   return new URL(request.url).protocol === 'https:' ? `__Host-avelof_${scope}` : `avelof_${scope}_local`
@@ -135,9 +134,7 @@ export function bookingUnlockCookie(request: Request, token: string, clear = fal
 }
 
 async function unlockSigningKey(env: AccessEnv, scope: UnlockScope) {
-  const material = scope === 'bookings'
-    ? (await storedOwnerCredential(env.DB, 'bookings')) ?? env.ENQUIRY_BOOKINGS_CODE_HASH ?? ''
-    : (await storedOwnerCredential(env.DB, 'pdf')) ?? ''
+  const material = (await storedOwnerCredential(env.DB, 'bookings')) ?? env.ENQUIRY_BOOKINGS_CODE_HASH ?? ''
   return signingKey(`${await adminSigningSecret(env)}:${scope}:${material}`)
 }
 
@@ -170,10 +167,6 @@ export async function hasUnlock(request: Request, env: AccessEnv, scope: UnlockS
 
 export function hasBookingUnlock(request: Request, env: AccessEnv) {
   return hasUnlock(request, env, 'bookings')
-}
-
-export function hasPdfUnlock(request: Request, env: AccessEnv) {
-  return hasUnlock(request, env, 'pdf')
 }
 
 async function adminSigningSecret(env: AccessEnv) {

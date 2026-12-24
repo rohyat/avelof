@@ -13,7 +13,7 @@ import { bookingStatus, bookingStatusLabels, localToday, nightDates, nightRowsFr
 import { isSettled, settledAmounts } from '../services/ownerBookingMoney'
 import type { NightRow } from '../services/ownerBookingNights'
 import { exportOwnerBookings, listOwnerBookings, saveOwnerBooking } from '../services/ownerBookingService'
-import { unlockBookings, unlockPdf } from '../services/enquiryAccessService'
+import { unlockBookings } from '../services/enquiryAccessService'
 import './guestManagement.css'
 import './ownerBookings.css'
 
@@ -48,7 +48,6 @@ function parseRoute(route: string): { type: string; place: string } {
 const routeText = (type: string, place: string) => type && place ? `${type}: ${place}` : type || place
 const errorText = (error: unknown) => error instanceof HotelError ? error.message : 'The booking request could not be confirmed. Please try again.'
 const isLocked = (failure: unknown) => failure instanceof HotelError && failure.status === 403
-const isPdfLocked = (failure: unknown) => failure instanceof HotelError && failure.status === 423
 const uniqueNames = (names: string[]) => [...new Map(names.map(name => [name.trim().toLowerCase(), name.trim()] as const)).values()].sort((a, b) => a.localeCompare(b))
 const totalFor = (list: { name: string; total: number; paid: number }[], name: string) => list.find(item => item.name.toLowerCase() === name.toLowerCase()) ?? { name, total: 0, paid: 0 }
 
@@ -64,13 +63,6 @@ export default function OwnerBookingsPage() {
   const [needsAuthenticator, setNeedsAuthenticator] = useState(false)
   const [unlocking, setUnlocking] = useState(false)
   const [unlockError, setUnlockError] = useState('')
-  const [pdfLocked, setPdfLocked] = useState(false)
-  const [pendingPdf, setPendingPdf] = useState<{ booking?: OwnerBooking } | null>(null)
-  const [pdfCode, setPdfCode] = useState('')
-  const [pdfAuthenticatorCode, setPdfAuthenticatorCode] = useState('')
-  const [pdfNeedsAuthenticator, setPdfNeedsAuthenticator] = useState(false)
-  const [pdfUnlocking, setPdfUnlocking] = useState(false)
-  const [pdfUnlockError, setPdfUnlockError] = useState('')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [exporting, setExporting] = useState(false)
@@ -115,22 +107,6 @@ export default function OwnerBookingsPage() {
     } catch (failure) {
       setUnlockError(failure instanceof Error ? failure.message : 'Bookings could not be unlocked. Please try again.')
     } finally { setUnlocking(false) }
-  }
-  async function unlockPdfDownloads(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (pdfUnlocking) return
-    setPdfUnlocking(true); setPdfUnlockError('')
-    try {
-      const result = await unlockPdf(pdfCode, pdfNeedsAuthenticator ? pdfAuthenticatorCode : undefined)
-      if ('requiresAuthenticator' in result) { setPdfNeedsAuthenticator(true); setPdfUnlockError('Enter the 6-digit code from your authenticator app.'); return }
-      const pending = pendingPdf
-      setPdfLocked(false); setPendingPdf(null); setPdfCode(''); setPdfAuthenticatorCode(''); setPdfNeedsAuthenticator(false)
-      if (pending) await download('pdf', pending.booking)
-      else setNotice('PDF downloads unlocked.')
-    } catch (failure) {
-      if (failure instanceof HotelError && failure.status === 401) { setSignedOut(true); setListing(null); setEditor(null) }
-      else setPdfUnlockError(failure instanceof Error ? failure.message : 'PDF downloads could not be unlocked. Please try again.')
-    } finally { setPdfUnlocking(false) }
   }
   function edit(booking: OwnerBooking) {
     if (editor && !window.confirm('Discard your unsaved booking changes?')) return
@@ -198,7 +174,7 @@ export default function OwnerBookingsPage() {
     if (exportInFlight.current) return
     exportInFlight.current = true; setExporting(true); setError(''); setNotice('')
     try {
-      const records = await exportOwnerBookings(booking ? '' : filters.search, booking ? '' : filters.date, booking?.id, format)
+      const records = await exportOwnerBookings(booking ? '' : filters.search, booking ? '' : filters.date, booking?.id)
       const { downloadBookingsExcel, downloadBookingsPdf } = await import('../services/ownerBookingExport')
       const filename = booking ? booking.reference.replace(/[\\/:*?"<>|]/g, '-') : `avelof-bookings-${localToday()}`
       if (format === 'excel') await downloadBookingsExcel(records, filename)
@@ -207,7 +183,6 @@ export default function OwnerBookingsPage() {
     } catch (failure) {
       if (failure instanceof HotelError && failure.status === 401) { setSignedOut(true); setListing(null); setEditor(null) }
       else if (isLocked(failure)) setLocked(true)
-      else if (isPdfLocked(failure)) { setPendingPdf({ booking }); setPdfLocked(true); setPdfUnlockError('') }
       else setError(failure instanceof Error ? failure.message : 'The download could not be created. Please try again.')
     } finally { exportInFlight.current = false; setExporting(false) }
   }
@@ -245,16 +220,6 @@ export default function OwnerBookingsPage() {
         <button type="button" className="button button-outline" disabled={exporting || loading || !listing?.total} onClick={() => void download('excel')}><Download size={16} /> {exporting ? 'Preparing download...' : 'Download matching Excel'}</button>
         <button type="button" className="button button-outline" disabled={exporting || loading || !listing?.total} onClick={() => void download('pdf')}><Download size={16} /> Download matching PDF</button>
       </div>
-      {pdfLocked && <form className="guest-editor booking-unlock" onSubmit={unlockPdfDownloads}>
-        <h2>Confirm to download PDFs</h2>
-        <p>PDF files are protected separately. Enter your PDF code to continue.</p>
-        <div className="guest-editor-fields">
-          <label>PDF code<input type="password" required autoComplete="off" value={pdfCode} onChange={event => setPdfCode(event.target.value)} /></label>
-          {pdfNeedsAuthenticator && <label>Authenticator code<input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" value={pdfAuthenticatorCode} onChange={event => setPdfAuthenticatorCode(event.target.value)} /></label>}
-        </div>
-        {pdfUnlockError && <p role="alert" className="enquiry-error">{pdfUnlockError}</p>}
-        <button type="submit" className="button button-dark" disabled={pdfUnlocking}>{pdfUnlocking ? 'Checking...' : 'Unlock PDF downloads'}</button>
-      </form>}
       {notice && <p role="status">{notice}</p>}
       {error && <p className="enquiry-error" role="alert">{error}</p>}
       {editor && <form className="guest-editor booking-editor" onSubmit={save}>

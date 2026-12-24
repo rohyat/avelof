@@ -1,7 +1,7 @@
 import { storedOwnerCredential, verifyAdminPassword } from './enquiryAccess.ts'
 import type { AccessEnv } from './enquiryAccess.ts'
 
-export type CredentialKey = 'username' | 'password' | 'bookings' | 'pdf' | 'session_epoch'
+export type CredentialKey = 'username' | 'password' | 'bookings' | 'session_epoch'
 
 const encoder = new TextEncoder()
 const iterations = 100000
@@ -38,10 +38,6 @@ export async function effectivePasswordHash(env: AccessEnv) {
 
 export async function effectiveBookingsHash(env: AccessEnv) {
   return (await storedCredential(env.DB, 'bookings')) ?? env.ENQUIRY_BOOKINGS_CODE_HASH ?? ''
-}
-
-export async function effectivePdfHash(env: AccessEnv) {
-  return (await storedCredential(env.DB, 'pdf')) ?? env.ENQUIRY_PDF_CODE_HASH ?? ''
 }
 
 export async function usernameMatches(env: AccessEnv, username: string, fallback: (value: string) => boolean) {

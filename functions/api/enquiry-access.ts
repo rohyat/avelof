@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { accessConfigured, adminCookie, allowAccessAttempt, bookingUnlockCookie, createBookingUnlock, createUnlock, unlockCookie, correctAdminUsername, createAdminSession, equalHashes, hashText, isAdmin, phoneCandidates, privateReply, sameOrigin, validAdminHash, verifyAdminPassword } from '../_lib/enquiryAccess.ts'
+import { accessConfigured, adminCookie, allowAccessAttempt, bookingUnlockCookie, createBookingUnlock, correctAdminUsername, createAdminSession, equalHashes, hashText, isAdmin, phoneCandidates, privateReply, sameOrigin, validAdminHash, verifyAdminPassword } from '../_lib/enquiryAccess.ts'
 import type { AccessEnv } from '../_lib/enquiryAccess.ts'
 import { indianPhoneNumber } from '../../src/services/phoneNumbers.ts'
 import { localTripPreferences } from '../../src/data/localTrips.ts'
@@ -11,7 +11,7 @@ import { driverVehicleOptions } from '../../src/data/driverRegistration.ts'
 import { rentalCars, tourPackages } from '../../src/data/catalog.ts'
 import type { BookingKind } from '../../src/types.ts'
 import { matchingTotpCounter, validTotpSecret } from '../_lib/adminTotp.ts'
-import { changeCredential, effectiveBookingsHash, effectivePasswordHash, normalizeUsername, storedCredential, usernameMatches } from '../_lib/ownerCredentials.ts'
+import { changeCredential, effectiveBookingsHash, effectivePasswordHash, normalizeUsername, usernameMatches } from '../_lib/ownerCredentials.ts'
 
 const referencePattern = /^AVELOF_(DLX|CLS|PRM|CSTM|HTL|CAB|INQ)_[1-9]\d{4,}$/
 const bookingStatus = z.enum(['received', 'booked', 'running', 'completed'])
@@ -23,8 +23,7 @@ const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('admin-status'), reference: z.string().regex(referencePattern), status: bookingStatus, version: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER) }).strict(),
   z.object({ action: z.literal('admin-delete'), reference: z.string().regex(referencePattern), version: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER) }).strict(),
   z.object({ action: z.literal('bookings-unlock'), code: z.string().min(1).max(256), authenticatorCode: z.string().regex(/^\d{6}$/).optional() }).strict(),
-  z.object({ action: z.literal('pdf-unlock'), code: z.string().min(1).max(256), authenticatorCode: z.string().regex(/^\d{6}$/).optional() }).strict(),
-  z.object({ action: z.literal('credential-change'), target: z.enum(['username', 'password', 'bookings', 'pdf']), current: z.string().max(256), next: z.string().min(1).max(256) }).strict(),
+  z.object({ action: z.literal('credential-change'), target: z.enum(['username', 'password', 'bookings']), current: z.string().max(256), next: z.string().min(1).max(256) }).strict(),
   z.object({ action: z.literal('logout') }).strict(),
 ])
 const listSchema = z.object({
@@ -189,7 +188,7 @@ export const onRequest: PagesFunction<AccessEnv> = async ({ request, env }) => {
     if (action.action === 'credential-change') {
       if (!await isAdmin(request, env)) return privateReply({ error: 'Please sign in.' }, 401)
       if (!await allowAccessAttempt(request, env.DB, 'credential-change', 10)) return privateReply({ error: 'Too many attempts. Please try again in ten minutes.' }, 429, { 'Retry-After': '600' })
-      const currentHash = action.target === 'bookings' ? await effectiveBookingsHash(env) : action.target === 'pdf' ? (await storedCredential(env.DB, 'pdf')) ?? '' : await effectivePasswordHash(env)
+      const currentHash = action.target === 'bookings' ? await effectiveBookingsHash(env) : await effectivePasswordHash(env)
       if (currentHash && !await verifyAdminPassword(action.current, currentHash)) return privateReply({ error: 'The existing code is incorrect.' }, 401)
       const value = action.target === 'username' ? normalizeUsername(action.next) : action.next
       const minimum = action.target === 'username' ? 7 : action.target === 'password' ? 14 : 6
@@ -228,18 +227,6 @@ export const onRequest: PagesFunction<AccessEnv> = async ({ request, env }) => {
         if (failure) return privateReply({ error: failure }, 401)
       }
       return privateReply({ unlocked: true }, 200, { 'Set-Cookie': bookingUnlockCookie(request, await createBookingUnlock(env)) })
-    }
-    if (action.action === 'pdf-unlock') {
-      if (!await isAdmin(request, env)) return privateReply({ error: 'Please sign in.' }, 401)
-      const pdfHash = (await storedCredential(env.DB, 'pdf')) ?? ''
-      if (!validAdminHash(pdfHash)) return privateReply({ error: 'PDF access is not set up yet.' }, 503)
-      if (!await verifyAdminPassword(action.code, pdfHash)) return privateReply({ error: 'Incorrect PDF code.' }, 401)
-      if (env.ENQUIRY_ADMIN_TOTP_SECRET !== undefined) {
-        if (!action.authenticatorCode) return privateReply({ requiresAuthenticator: true })
-        const failure = await consumeAuthenticatorCode(env.DB, env.ENQUIRY_ADMIN_TOTP_SECRET, action.authenticatorCode)
-        if (failure) return privateReply({ error: failure }, 401)
-      }
-      return privateReply({ unlocked: true }, 200, { 'Set-Cookie': unlockCookie(request, 'pdf', await createUnlock(env, 'pdf')) })
     }
     if (action.action === 'booking-search') {
       const reference = action.identifier.toUpperCase()

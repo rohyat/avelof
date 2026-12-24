@@ -12,8 +12,8 @@ const exportSchema = z.object({ bookings: z.array(ownerBookingRecordSchema) })
 export async function listOwnerBookings(page: number, search: string, date: string, signal?: AbortSignal) {
   return listSchema.parse(await requestHotel('/api/owner-bookings', 'POST', { action: 'list', page, search, date, today: localToday() }, signal))
 }
-export async function exportOwnerBookings(search: string, date: string, id?: string, format: 'excel' | 'pdf' = 'excel') {
-  const result = exportSchema.parse(await requestHotel('/api/owner-bookings', 'POST', { action: 'export', search, date, format, ...(id ? { id } : {}) }))
+export async function exportOwnerBookings(search: string, date: string, id?: string) {
+  const result = exportSchema.parse(await requestHotel('/api/owner-bookings', 'POST', { action: 'export', search, date, ...(id ? { id } : {}) }))
   if (!result.bookings.length) throw new HotelError('No bookings match the selected filters.', 404)
   return result.bookings
 }

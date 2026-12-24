@@ -1,12 +1,12 @@
 import { z } from 'zod'
 import { ownerBookingCreateSchema, ownerBookingFieldsSchema, ownerBookingRecordSchema, ownerBookingUpdateSchema } from '../../src/services/ownerBookingSchema.ts'
 import { bookingSummary, partnerTotals } from '../../src/services/ownerBookingMoney.ts'
-import { hasBookingUnlock, hasPdfUnlock, isAdmin, privateReply, sameOrigin } from '../_lib/enquiryAccess.ts'
+import { hasBookingUnlock, isAdmin, privateReply, sameOrigin } from '../_lib/enquiryAccess.ts'
 import type { AccessEnv } from '../_lib/enquiryAccess.ts'
 import { limitedBody } from '../_lib/hotelRegistration.ts'
 
 const listSchema = z.object({ action: z.literal('list'), page: z.number().int().min(1).max(10000), search: z.string().trim().max(100), date: z.union([z.literal(''), z.iso.date()]), today: z.iso.date() }).strict()
-const exportSchema = z.object({ action: z.literal('export'), search: z.string().trim().max(100), date: z.union([z.literal(''), z.iso.date()]), id: z.uuidv4().optional(), format: z.enum(['excel', 'pdf']).optional() }).strict()
+const exportSchema = z.object({ action: z.literal('export'), search: z.string().trim().max(100), date: z.union([z.literal(''), z.iso.date()]), id: z.uuidv4().optional() }).strict()
 const columns = 'id, details, version, created_at AS createdAt, updated_at AS updatedAt'
 type Row = { id: string; details: string; version: number; createdAt: string; updatedAt: string }
 
@@ -32,8 +32,7 @@ export const onRequest: PagesFunction<AccessEnv> = async ({ request, env }) => {
     if (request.method === 'POST') {
       const exporting = exportSchema.safeParse(input)
       if (exporting.success) {
-        const { search, date, id, format } = exporting.data
-        if (format === 'pdf' && !await hasPdfUnlock(request, env)) return privateReply({ error: 'Enter your PDF code to download PDFs.', pdfUnlockRequired: true }, 423)
+        const { search, date, id } = exporting.data
         const where = `WHERE (? = '' OR (start_date <= ? AND end_date >= ?)) AND (? = '' OR instr(lower(booking_reference), lower(?)) > 0 OR instr(lower(json_extract(details, '$.guestName')), lower(?)) > 0 OR instr(json_extract(details, '$.phone'), ?) > 0) AND (? = '' OR id = ?)`
         const rows = await DB.prepare(`SELECT ${columns} FROM owner_bookings ${where} ORDER BY start_date DESC, id DESC`).bind(date, date, date, search, search, search, search, id ?? '', id ?? '').all<Row>()
         if (id && !rows.results.length) return privateReply({ error: 'This booking is no longer available. Refresh before exporting.' }, 404)
