@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { ArrowRight, BedDouble, ChevronLeft, ChevronRight, Snowflake } from 'lucide-react'
+import { ArrowRight, BedDouble, ChevronLeft, ChevronRight, Snowflake, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { rentalCars } from '../data/catalog'
 import { diwaliReferencePrice } from '../data/offers'
@@ -11,6 +11,8 @@ import { PricingNotice } from './PricingProvider'
 import { useRegisteredHotels } from '../services/hotelService'
 import { selectFeaturedHotels } from '../services/featuredHotels'
 const startingCab = rentalCars.reduce((lowest, car) => car.price < lowest.price ? car : lowest)
+const autoplayWindowMs = 21000
+const swipePromptMs = 23000
 
 interface BannerOffer {
   id: string
@@ -65,6 +67,15 @@ export default function OfferBanner() {
   const activeOfferIndex = Math.min(activeIndex, offers.length - 1)
   const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [paused, setPaused] = useState(false)
+  const [autoplayOn, setAutoplayOn] = useState(true)
+  const [swipePrompt, setSwipePrompt] = useState(false)
+  const userSwipedRef = useRef(false)
+
+  useEffect(() => {
+    const stopTimer = window.setTimeout(() => { if (!userSwipedRef.current) setAutoplayOn(false) }, autoplayWindowMs)
+    const promptTimer = window.setTimeout(() => { if (!userSwipedRef.current) setSwipePrompt(true) }, swipePromptMs)
+    return () => { window.clearTimeout(stopTimer); window.clearTimeout(promptTimer) }
+  }, [])
 
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -75,14 +86,21 @@ export default function OfferBanner() {
 
   useEffect(() => {
     const rail = railRef.current
-    if (reducedMotion || paused || !rail || offers.length < 2) return
+    if (reducedMotion || paused || !autoplayOn || !rail || offers.length < 2) return
     const timer = window.setInterval(() => {
       rail.scrollTo({ left: ((activeOfferIndex + 1) % offers.length) * rail.clientWidth, behavior: 'smooth' })
     }, 3000)
     return () => window.clearInterval(timer)
-  }, [activeOfferIndex, offers.length, paused, reducedMotion])
+  }, [activeOfferIndex, autoplayOn, offers.length, paused, reducedMotion])
+
+  function markUserSwipe() {
+    userSwipedRef.current = true
+    setSwipePrompt(false)
+    setAutoplayOn(true)
+  }
 
   function showOffer(index: number) {
+    markUserSwipe()
     const rail = railRef.current
     if (!rail) return
     const next = (index + offers.length) % offers.length
@@ -102,8 +120,8 @@ export default function OfferBanner() {
       '--snow-turn': `${index % 2 ? -90 : 90}deg`,
       '--snow-delay': `${-index * 2.7}s`,
     } as CSSProperties}><Snowflake size={12} strokeWidth={1.5} /></span>)}</div>
-    <div className="offer-carousel" role="region" aria-roledescription="carousel" aria-label="Packages, cabs and hotels offers" onPointerEnter={() => setPaused(true)} onPointerLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
-      <div className="offer-rail" ref={railRef}
+    <div className="offer-carousel" role="region" aria-roledescription="carousel" aria-label="Packages, cabs and hotels offers" onPointerEnter={() => setPaused(true)} onPointerLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)} onPointerDown={markUserSwipe}>
+      <div className="offer-rail" ref={railRef} onWheel={markUserSwipe}
         onScroll={(event) => setActiveIndex(Math.round(event.currentTarget.scrollLeft / event.currentTarget.clientWidth))}
         onKeyDown={(event) => { if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); showOffer(activeOfferIndex + (event.key === 'ArrowRight' ? 1 : -1)) } }}>
         {offers.map((offer, index) => <article key={offer.id} className={`offer-tile${offer.id === 'cabs' ? ' offer-tile-cabs' : offer.id.startsWith('hotels-') ? ' offer-tile-hotel' : ''}`} role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${offers.length}: ${offer.title}`}>
@@ -121,6 +139,7 @@ export default function OfferBanner() {
         {offers.map((offer, index) => <button key={offer.id} className={`offer-dot${index === activeOfferIndex ? ' is-active' : ''}`} type="button" title={offer.title} aria-label={`Show ${offer.title} offer`} aria-current={index === activeOfferIndex ? 'true' : undefined} onClick={() => showOffer(index)} />)}
         {offers.length > 1 && <button type="button" aria-label="Next offer" onClick={() => showOffer(activeOfferIndex + 1)}><ChevronRight size={18} aria-hidden="true" /></button>}
       </div>
+      {swipePrompt && <div className="offer-swipe-prompt" role="status"><span>Swipe for more options</span><button type="button" aria-label="Dismiss swipe prompt" onClick={() => setSwipePrompt(false)}><X size={14} aria-hidden="true" /></button></div>}
     </div>
   </section>
 }
