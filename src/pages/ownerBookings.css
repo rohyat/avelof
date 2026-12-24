@@ -31,14 +31,24 @@
 .booking-export-controls p { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
 .booking-export-controls button, .booking-record-downloads button { margin: 4px 8px 4px 0; }
 .booking-record-downloads { margin-top: 12px; }
-.booking-summary { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 16px 0; padding: 14px; border: 1px solid var(--line); border-radius: 8px; }
-.booking-summary div { min-width: 120px; }
-.booking-summary dt { color: var(--muted); font-size: 12px; font-weight: 600; }
-.booking-summary dd { margin: 2px 0 0; font-size: 18px; font-weight: 700; }
+.booking-dashboard { margin: 16px 0; }
+.booking-circles { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin: 12px 0; }
+.booking-circle { display: grid; place-content: center; gap: 4px; width: 150px; height: 150px; padding: 12px; border-radius: 50%; color: #fff; text-align: center; }
+.booking-circle span { font-size: 13px; font-weight: 600; }
+.booking-circle strong { font-size: 17px; }
+.circle-sales { background: #2563eb; }
+.circle-charges { background: #ea580c; }
+.circle-profit { background: #16a34a; }
+.booking-breakdown { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 28px; margin: 12px 0; }
+.booking-breakdown dt, .booking-lookup dt { color: var(--muted); font-size: 12px; font-weight: 600; }
+.booking-breakdown dd, .booking-lookup dd { margin: 2px 0 0; font-size: 16px; font-weight: 700; }
+.booking-lookups { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 16px 0; }
+.booking-lookup { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 8px; }
+.booking-lookup dl { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
 @media (max-width: 700px) {
   .booking-editor select, .booking-view-controls input { font-size: 16px; }
-  .booking-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px; }
-  .booking-summary dd { font-size: 16px; }
+  .booking-circle { width: 124px; height: 124px; }
+  .booking-circle strong { font-size: 15px; }
   .booking-view-controls > *, .booking-view-controls label, .booking-view-controls input { width: 100%; }
   .booking-record-heading { flex-direction: column; align-items: stretch; }
   .booking-record-heading > .button { width: 100%; }

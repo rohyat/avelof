@@ -1,5 +1,7 @@
 import type { Row, SheetData } from 'write-excel-file/browser'
 import type { OwnerBooking } from './ownerBookingSchema'
+import { settledAmounts } from './ownerBookingMoney'
+import { bookingStatus, bookingStatusLabels, localToday } from './ownerBookingNights'
 
 const money = (paise: number) => paise / 100
 const headers = (names: string[]): Row => names.map(value => ({ value, fontWeight: 'bold', backgroundColor: '#dcebe5' }))
@@ -47,22 +49,31 @@ export async function buildBookingsPdf(bookings: OwnerBooking[]) {
     y += 1
   }
   const amount = (value: number) => `INR ${money(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  const today = localToday()
   line('AVELOF - PRIVATE BOOKING RECORDS', 16)
   line('Contains guest contact and payment information. Keep this file private.', 10)
   for (const booking of bookings) {
+    const amounts = settledAmounts(booking, today)
     y += 4
-    line(`${booking.reference} - ${booking.guestName}`, 14)
-    line(`Phone: ${booking.phone} | Vehicle: ${booking.vehicle}`)
-    line(`Dates: ${booking.startDate} to ${booking.endDate} | ${booking.days.length} days`)
-    line(`Guest total: ${amount(booking.total)} | Paid: ${amount(booking.paid)} | Balance: ${amount(booking.total - booking.paid)}`)
-    line(`Driver and vehicle: ${amount(booking.driverVehicleTotal)} | Union cab price: ${amount(booking.unionCabTotal)} | Extra charges: ${amount(booking.extraCharges)}`)
+    line(`Booking ID: ${booking.reference}`, 14)
+    line(`Guest: ${booking.guestName} | Phone: ${booking.phone}`)
+    line(`Vehicle: ${booking.vehicle}`)
+    line(`Dates: ${booking.startDate} to ${booking.endDate} | ${booking.days.length} days | Status: ${bookingStatusLabels[bookingStatus(booking.startDate, booking.endDate, today)]}`)
+    line(`Created: ${booking.createdAt} | Last updated: ${booking.updatedAt}`)
+    line('Guest payment', 12)
+    line(`Total: ${amount(booking.total)} | Paid: ${amount(amounts.guestPaid)} | Balance: ${amount(booking.total - amounts.guestPaid)}`)
+    line('Driver, vehicle and other charges', 12)
+    line(`Driver and vehicle: ${amount(booking.driverVehicleTotal)} | Paid: ${amount(amounts.driverVehiclePaid)} | Balance: ${amount(booking.driverVehicleTotal - amounts.driverVehiclePaid)}`)
+    line(`Union cab price: ${amount(booking.unionCabTotal)} | Extra charges: ${amount(booking.extraCharges)}`)
+    line(`Full payment settles on completion: ${booking.settleOnComplete ? 'Yes' : 'No'}`)
     line('Daily itinerary', 12)
     booking.days.forEach((day, index) => line(`Day ${index + 1} - ${day.date}: ${day.route || 'Route not entered'}`))
     line('Hotel stays', 12)
     if (!booking.stays.length) line('No hotel stays entered.')
-    booking.stays.forEach(stay => {
+    booking.stays.forEach((stay, index) => {
+      const paid = amounts.hotelPaid[index]
       line(`${stay.hotel} | Place: ${stay.place || 'Not entered'} | ${stay.checkIn} to ${stay.checkOut}`)
-      line(`Hotel total: ${amount(stay.total)} | Paid: ${amount(stay.paid)} | Balance: ${amount(stay.total - stay.paid)}`)
+      line(`Hotel total: ${amount(stay.total)} | Paid: ${amount(paid)} | Balance: ${amount(stay.total - paid)}`)
     })
   }
   return pdf

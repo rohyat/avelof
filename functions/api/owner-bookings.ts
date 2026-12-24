@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { ownerBookingCreateSchema, ownerBookingFieldsSchema, ownerBookingRecordSchema, ownerBookingUpdateSchema } from '../../src/services/ownerBookingSchema.ts'
-import { bookingSummary } from '../../src/services/ownerBookingMoney.ts'
+import { bookingSummary, partnerTotals } from '../../src/services/ownerBookingMoney.ts'
 import { isAdmin, privateReply, sameOrigin } from '../_lib/enquiryAccess.ts'
 import type { AccessEnv } from '../_lib/enquiryAccess.ts'
 import { limitedBody } from '../_lib/hotelRegistration.ts'
@@ -47,8 +47,8 @@ export const onRequest: PagesFunction<AccessEnv> = async ({ request, env }) => {
         const count = await DB.prepare(`SELECT count(*) AS total FROM owner_bookings ${where}`).bind(...params).first<{ total: number }>()
         const rows = await DB.prepare(`SELECT ${columns} FROM owner_bookings ${where} ${order} LIMIT 25 OFFSET ?`).bind(...params, today, today, today, (page - 1) * 25).all<Row>()
         const everything = await DB.prepare('SELECT details FROM owner_bookings').all<{ details: string }>()
-        const summary = bookingSummary(everything.results.map(row => ownerBookingFieldsSchema.parse(JSON.parse(row.details))))
-        return privateReply({ bookings: rows.results.map(record), total: count?.total ?? 0, page, pageSize: 25, summary })
+        const allBookings = everything.results.map(row => ownerBookingFieldsSchema.parse(JSON.parse(row.details)))
+        return privateReply({ bookings: rows.results.map(record), total: count?.total ?? 0, page, pageSize: 25, summary: bookingSummary(allBookings), partners: partnerTotals(allBookings, today) })
       }
       const parsed = ownerBookingCreateSchema.safeParse(input)
       if (!parsed.success) return privateReply({ error: parsed.error.issues.map(issue => issue.message).join(' ') }, 400)

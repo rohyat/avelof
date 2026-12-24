@@ -46,6 +46,8 @@ function parseRoute(route: string): { type: string; place: string } {
 }
 const routeText = (type: string, place: string) => type && place ? `${type}: ${place}` : type || place
 const errorText = (error: unknown) => error instanceof HotelError ? error.message : 'The booking request could not be confirmed. Please try again.'
+const uniqueNames = (names: string[]) => [...new Map(names.map(name => [name.trim().toLowerCase(), name.trim()] as const)).values()].sort((a, b) => a.localeCompare(b))
+const totalFor = (list: { name: string; total: number; paid: number }[], name: string) => list.find(item => item.name.toLowerCase() === name.toLowerCase()) ?? { name, total: 0, paid: 0 }
 
 export default function OwnerBookingsPage() {
   const [filters, setFilters] = useState({ page: 1, search: '', date: '', revision: 0 })
@@ -61,9 +63,11 @@ export default function OwnerBookingsPage() {
   const [editor, setEditor] = useState<Editor | null>(null)
   const inFlight = useRef(false)
   const exportInFlight = useRef(false)
-  const kashmir = useRegisteredHotels(Boolean(editor), undefined, 'Kashmir')
-  const ladakh = useRegisteredHotels(Boolean(editor), undefined, 'Ladakh')
-  const jammu = useRegisteredHotels(Boolean(editor), undefined, 'Jammu')
+  const [hotelPick, setHotelPick] = useState('')
+  const [vehiclePick, setVehiclePick] = useState('')
+  const kashmir = useRegisteredHotels(true, undefined, 'Kashmir')
+  const ladakh = useRegisteredHotels(true, undefined, 'Ladakh')
+  const jammu = useRegisteredHotels(true, undefined, 'Jammu')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -149,7 +153,7 @@ export default function OwnerBookingsPage() {
     try {
       const records = await exportOwnerBookings(booking ? '' : filters.search, booking ? '' : filters.date, booking?.id)
       const { downloadBookingsExcel, downloadBookingsPdf } = await import('../services/ownerBookingExport')
-      const filename = `${booking ? 'avelof-booking' : 'avelof-bookings'}-${localToday()}`
+      const filename = booking ? booking.reference.replace(/[\\/:*?"<>|]/g, '-') : `avelof-bookings-${localToday()}`
       if (format === 'excel') await downloadBookingsExcel(records, filename)
       else await downloadBookingsPdf(records, filename)
       setNotice(`Download started for ${records.length} ${records.length === 1 ? 'booking' : 'bookings'}. Keep the file private.`)
@@ -164,6 +168,10 @@ export default function OwnerBookingsPage() {
   const today = localToday()
   const hotels = [...kashmir.hotels, ...ladakh.hotels, ...jammu.hotels]
   const hotelSources = [{ region: 'Kashmir', result: kashmir }, { region: 'Ladakh', result: ladakh }, { region: 'Jammu', result: jammu }]
+  const hotelNames = uniqueNames([...hotels.map(hotel => hotel.name), ...(listing?.partners.hotels.map(hotel => hotel.name) ?? [])])
+  const vehicleNames = uniqueNames([...rentalCars.map(car => car.name), ...(listing?.partners.vehicles.map(vehicle => vehicle.name) ?? [])])
+  const hotelTotal = totalFor(listing?.partners.hotels ?? [], hotelPick)
+  const vehicleTotal = totalFor(listing?.partners.vehicles ?? [], vehiclePick)
   return <section className="enquiry-access-page page-width guest-management owner-bookings">
     <p className="eyebrow">AVELOF owner access</p><h1>Bookings</h1>
     <AdminSectionNav current="Bookings" />
@@ -225,7 +233,7 @@ export default function OwnerBookingsPage() {
           <div className="guest-actions"><button className="button button-dark" type="submit"><Save size={16} /> {busy ? 'Saving...' : 'Save booking'}</button><button type="button" className="button button-outline" onClick={() => { if (window.confirm('Discard your unsaved booking changes?')) { setEditor(null); setError('') } }}>Cancel</button></div>
         </fieldset>
       </form>}
-      {loading ? <p role="status">Loading bookings...</p> : listing && <><section className="booking-summary" aria-label="Sales and profit"><h2>Sales and profit</h2><dl><div><dt>Sales</dt><dd>{formatMoney(listing.summary.sales)}</dd></div><div><dt>Hotel cost</dt><dd>{formatMoney(listing.summary.hotelCost)}</dd></div><div><dt>Driver and vehicle cost</dt><dd>{formatMoney(listing.summary.driverVehicleCost)}</dd></div><div><dt>Extra charges</dt><dd>{formatMoney(listing.summary.extraCharges)}</dd></div><div><dt>Profit</dt><dd>{formatMoney(listing.summary.profit)}</dd></div></dl></section><h2>{filters.date ? `Bookings on ${filters.date}` : 'All bookings'}</h2><p>{listing.total} {listing.total === 1 ? 'booking' : 'bookings'}</p><ul className="guest-list">{listing.bookings.map(booking => {
+      {loading ? <p role="status">Loading bookings...</p> : listing && <><section className="booking-dashboard" aria-label="Sales, charges and profit"><h2>Sales, charges and profit</h2><div className="booking-circles"><div className="booking-circle circle-sales"><span>Total sales</span><strong>{formatMoney(listing.summary.sales)}</strong></div><div className="booking-circle circle-charges"><span>Charges</span><strong>{formatMoney(listing.summary.charges)}</strong></div><div className="booking-circle circle-profit"><span>Profit</span><strong>{formatMoney(listing.summary.profit)}</strong></div></div><dl className="booking-breakdown"><div><dt>Hotels</dt><dd>{formatMoney(listing.summary.hotelCost)}</dd></div><div><dt>Cabs (driver, vehicle and union cabs)</dt><dd>{formatMoney(listing.summary.cabCost)}</dd></div><div><dt>Extra charges</dt><dd>{formatMoney(listing.summary.extraCharges)}</dd></div></dl></section><section className="booking-lookups" aria-label="Hotel and transport totals"><div className="booking-lookup"><label>Hotel<select value={hotelPick} onChange={event => setHotelPick(event.target.value)}><option value="">Choose a hotel</option>{hotelNames.map(name => <option key={name} value={name}>{name}</option>)}</select></label>{hotelPick && <dl><div><dt>Total given since you started</dt><dd>{formatMoney(hotelTotal.total)}</dd></div><div><dt>Paid</dt><dd>{formatMoney(hotelTotal.paid)}</dd></div><div><dt>Balance</dt><dd>{formatMoney(hotelTotal.total - hotelTotal.paid)}</dd></div></dl>}</div><div className="booking-lookup"><label>Transport (vehicle and driver, without union cabs)<select value={vehiclePick} onChange={event => setVehiclePick(event.target.value)}><option value="">Choose a vehicle</option>{vehicleNames.map(name => <option key={name} value={name}>{name}</option>)}</select></label>{vehiclePick && <dl><div><dt>Total paid to vehicle and driver</dt><dd>{formatMoney(vehicleTotal.total)}</dd></div><div><dt>Paid</dt><dd>{formatMoney(vehicleTotal.paid)}</dd></div><div><dt>Balance</dt><dd>{formatMoney(vehicleTotal.total - vehicleTotal.paid)}</dd></div></dl>}</div></section><h2>{filters.date ? `Bookings on ${filters.date}` : 'All bookings'}</h2><p>{listing.total} {listing.total === 1 ? 'booking' : 'bookings'}</p><ul className="guest-list">{listing.bookings.map(booking => {
         const amounts = settledAmounts(booking, today)
         const status = bookingStatus(booking.startDate, booking.endDate, today)
         const selectedDay = booking.days.find(day => day.date === filters.date)
@@ -237,7 +245,7 @@ export default function OwnerBookingsPage() {
           {filters.date && <><p><strong>Day {booking.days.findIndex(day => day.date === filters.date) + 1}:</strong> {selectedDay?.route || 'Route not entered'} · {selectedStay ? `Stay: ${hotelWithPlace(selectedStay)}` : 'No overnight stay entered'}{checkingOut ? ` · Checkout: ${hotelWithPlace(checkingOut)}` : ''}</p>
             {financialStay && <p>{hotelWithPlace(financialStay)} · Hotel total: {formatMoney(financialStay.total)} · Paid: {formatMoney(financialPaid)} · Balance: {formatMoney(financialStay.total - financialPaid)}</p>}
             <p>Guest balance: {formatMoney(booking.total - amounts.guestPaid)} </p></>}
-          <details><summary>View booking details</summary><p>Phone: {booking.phone}</p><p>Guest total: {formatMoney(booking.total)} · Paid: {formatMoney(amounts.guestPaid)} · Balance: {formatMoney(booking.total - amounts.guestPaid)}</p><p>Driver and vehicle: {formatMoney(booking.driverVehicleTotal)} · Paid: {formatMoney(amounts.driverVehiclePaid)} · Balance: {formatMoney(booking.driverVehicleTotal - amounts.driverVehiclePaid)}</p><p>Union cab price: {formatMoney(booking.unionCabTotal)}</p><p>Extra charges: {formatMoney(booking.extraCharges)}</p><h3>Daily itinerary</h3><ol>{booking.days.map(day => <li key={day.date}>{day.date}: {day.route || 'Route not entered'}</li>)}</ol><h3>Hotel stays</h3>{booking.stays.length ? <ul>{booking.stays.map((stay, index) => <li key={`${stay.checkIn}-${index}`}>{hotelWithPlace(stay)} · {stay.checkIn} to {stay.checkOut} · Total {formatMoney(stay.total)} · Paid {formatMoney(amounts.hotelPaid[index])} · Balance {formatMoney(stay.total - amounts.hotelPaid[index])}</li>)}</ul> : <p>No hotel stays entered.</p>}<div className="booking-record-downloads"><button type="button" className="button button-outline" disabled={exporting} onClick={() => void download('excel', booking)}><Download size={16} /> Download booking Excel</button><button type="button" className="button button-outline" disabled={exporting} onClick={() => void download('pdf', booking)}><Download size={16} /> Download booking PDF</button></div></details>
+          <details><summary>View booking details</summary><p>Phone: {booking.phone}</p><p>Guest total: {formatMoney(booking.total)} · Paid: {formatMoney(amounts.guestPaid)} · Balance: {formatMoney(booking.total - amounts.guestPaid)}</p><p>Driver and vehicle: {formatMoney(booking.driverVehicleTotal)} · Paid: {formatMoney(amounts.driverVehiclePaid)} · Balance: {formatMoney(booking.driverVehicleTotal - amounts.driverVehiclePaid)}</p><p>Union cab price: {formatMoney(booking.unionCabTotal)}</p><p>Extra charges: {formatMoney(booking.extraCharges)}</p><h3>Daily itinerary</h3><ol>{booking.days.map(day => <li key={day.date}>{day.date}: {day.route || 'Route not entered'}</li>)}</ol><h3>Hotel stays</h3>{booking.stays.length ? <ul>{booking.stays.map((stay, index) => <li key={`${stay.checkIn}-${index}`}>{hotelWithPlace(stay)} · {stay.checkIn} to {stay.checkOut} · Total {formatMoney(stay.total)} · Paid {formatMoney(amounts.hotelPaid[index])} · Balance {formatMoney(stay.total - amounts.hotelPaid[index])}</li>)}</ul> : <p>No hotel stays entered.</p>}<div className="booking-record-downloads"><button type="button" className="button button-outline" disabled={exporting} onClick={() => void download('pdf', booking)}><Download size={16} /> Download booking PDF</button></div></details>
         </li>
       })}</ul><div className="guest-pagination"><button type="button" className="button button-outline" disabled={filters.page <= 1} onClick={() => reload(filters.page - 1)}>Previous</button><span>Page {filters.page}</span><button type="button" className="button button-outline" disabled={filters.page * 25 >= listing.total} onClick={() => reload(filters.page + 1)}>Next</button></div></>}
     </>}

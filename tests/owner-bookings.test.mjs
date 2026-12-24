@@ -24,7 +24,7 @@ test('owner can create, view by date and edit a booking with calculated balances
   await page.route('**/api/pricing*', route => route.fulfill({ json: { discountPercent: 23, version: 1 } }))
   await page.route('**/api/owner-bookings', route => {
     const body = route.request().postDataJSON()
-    if (body.action === 'list') return route.fulfill({ json: { bookings: saved && (!body.date || body.date >= saved.startDate && body.date <= saved.endDate) ? [saved] : [], total: saved && (!body.date || body.date >= saved.startDate && body.date <= saved.endDate) ? 1 : 0, page: body.page, pageSize: 25, summary: { sales: 0, hotelCost: 0, driverVehicleCost: 0, extraCharges: 0, profit: 0 } } })
+    if (body.action === 'list') return route.fulfill({ json: { bookings: saved && (!body.date || body.date >= saved.startDate && body.date <= saved.endDate) ? [saved] : [], total: saved && (!body.date || body.date >= saved.startDate && body.date <= saved.endDate) ? 1 : 0, page: body.page, pageSize: 25, summary: { sales: 0, hotelCost: 0, cabCost: 0, extraCharges: 0, charges: 0, profit: 0 }, partners: { hotels: [], vehicles: [] } } })
     if (body.action === 'export') {
       exports.push(body)
       return exportFailure ? route.fulfill({ status: 503, json: { error: 'Export database unavailable' } }) : route.fulfill({ json: { bookings: [saved] } })
