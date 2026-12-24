@@ -77,6 +77,7 @@ export default function OfferBanner() {
 ]
 
   const railRef = useRef<HTMLDivElement>(null)
+  const startedRef = useRef(false)
   const [activeIndex, setActiveIndex] = useState(0)
   const activeOfferIndex = Math.min(activeIndex, offers.length - 1)
   const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -87,6 +88,16 @@ export default function OfferBanner() {
     preference.addEventListener('change', update)
     return () => preference.removeEventListener('change', update)
   }, [])
+
+  useEffect(() => {
+    const rail = railRef.current
+    const start = offers.findIndex((offer) => offer.id === 'classic')
+    const tile = rail?.children[start]
+    if (!rail || !tile || start < 1 || startedRef.current) return
+    startedRef.current = true
+    rail.scrollLeft = tileCentre(rail, tile) - rail.clientWidth / 2
+    setActiveIndex(start)
+  })
 
   function showOffer(index: number) {
     const rail = railRef.current
