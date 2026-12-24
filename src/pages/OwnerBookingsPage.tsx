@@ -17,10 +17,10 @@ import './guestManagement.css'
 import './ownerBookings.css'
 
 type NightEditor = { location: string; hotel: string; total: string; paid: string }
-type Editor = { id: string; previous?: OwnerBooking; reference: string; guestName: string; phone: string; vehicle: string; startDate: string; endDate: string; routes: Record<string, string>; nights: Record<string, NightEditor>; total: string; paid: string; driverVehicleTotal: string; driverVehiclePaid: string; unionCabTotal: string; extraCharges: string; settleOnComplete: boolean }
+type Editor = { id: string; previous?: OwnerBooking; reference: string; guestName: string; phone: string; vehicle: string; startDate: string; endDate: string; routes: Record<string, string>; nights: Record<string, NightEditor>; total: string; paid: string; driverVehicleTotal: string; driverVehiclePaid: string; unionCabIncluded: boolean; unionCabTotal: string; extraCharges: string; settleOnComplete: boolean }
 const blankNight: NightEditor = { location: '', hotel: '', total: '', paid: '' }
 const allPlaces: string[] = regions.flatMap(region => [...hotelLocationsByRegion[region]])
-const newEditor = (): Editor => ({ id: crypto.randomUUID(), reference: '', guestName: '', phone: '', vehicle: '', startDate: '', endDate: '', routes: {}, nights: {}, total: '', paid: '', driverVehicleTotal: '', driverVehiclePaid: '', unionCabTotal: '', extraCharges: '', settleOnComplete: true })
+const newEditor = (): Editor => ({ id: crypto.randomUUID(), reference: '', guestName: '', phone: '', vehicle: '', startDate: '', endDate: '', routes: {}, nights: {}, total: '', paid: '', driverVehicleTotal: '', driverVehiclePaid: '', unionCabIncluded: false, unionCabTotal: '', extraCharges: '', settleOnComplete: true })
 const toRupees = (paise: number) => (paise / 100).toFixed(2)
 const formatMoney = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const hotelWithPlace = (stay: { hotel: string; place: string }) => `${stay.hotel}${stay.place ? ` (${stay.place})` : ' (place not entered)'}`
@@ -89,7 +89,7 @@ export default function OwnerBookingsPage() {
     const settled = isSettled(booking, localToday())
     const nightRows = nightRowsFromStays(nightDates(booking.startDate, booking.endDate), booking.stays)
     const nights = Object.fromEntries(nightRows.map(night => [night.date, { location: night.location, hotel: night.hotel, total: night.hotel ? toRupees(night.total) : '', paid: night.hotel ? toRupees(settled ? night.total : night.paid) : '' }]))
-    setEditor({ ...booking, previous: booking, routes: Object.fromEntries(booking.days.map(day => [day.date, day.route])), nights, total: toRupees(booking.total), paid: toRupees(settled ? booking.total : booking.paid), driverVehicleTotal: toRupees(booking.driverVehicleTotal), driverVehiclePaid: toRupees(settled ? booking.driverVehicleTotal : booking.driverVehiclePaid), unionCabTotal: toRupees(booking.unionCabTotal), extraCharges: toRupees(booking.extraCharges), settleOnComplete: booking.settleOnComplete })
+    setEditor({ ...booking, previous: booking, routes: Object.fromEntries(booking.days.map(day => [day.date, day.route])), nights, total: toRupees(booking.total), paid: toRupees(settled ? booking.total : booking.paid), driverVehicleTotal: toRupees(booking.driverVehicleTotal), driverVehiclePaid: toRupees(settled ? booking.driverVehicleTotal : booking.driverVehiclePaid), unionCabIncluded: booking.unionCabTotal > 0, unionCabTotal: toRupees(booking.unionCabTotal), extraCharges: toRupees(booking.extraCharges), settleOnComplete: booking.settleOnComplete })
   }
   function markPaidEdited() {
     setEditor(current => current ? { ...current, settleOnComplete: false } : current)
@@ -131,7 +131,7 @@ export default function OwnerBookingsPage() {
       startDate: editor.startDate, endDate: editor.endDate, days: dates.map(day => ({ date: day, route: editor.routes[day] ?? '' })),
       stays: staysFromNights(rows),
       total: paise(editor.total), paid: paise(editor.paid),
-      driverVehicleTotal: optionalPaise(editor.driverVehicleTotal), driverVehiclePaid: optionalPaise(editor.driverVehiclePaid), unionCabTotal: optionalPaise(editor.unionCabTotal), extraCharges: optionalPaise(editor.extraCharges), settleOnComplete: editor.settleOnComplete,
+      driverVehicleTotal: optionalPaise(editor.driverVehicleTotal), driverVehiclePaid: optionalPaise(editor.driverVehiclePaid), unionCabTotal: editor.unionCabIncluded ? optionalPaise(editor.unionCabTotal) : 0, extraCharges: optionalPaise(editor.extraCharges), settleOnComplete: editor.settleOnComplete,
     })
     if (!parsed.success) { setError(parsed.error.issues.map(issue => issue.message).join(' ')); return }
     inFlight.current = true; setBusy(true); setError(''); setNotice('')
@@ -213,7 +213,8 @@ export default function OwnerBookingsPage() {
             <label>Driver and vehicle amount (₹)<input type="number" min="0" max="10000000" step="0.01" value={editor.driverVehicleTotal} onChange={event => setEditor({ ...editor, driverVehicleTotal: event.target.value })} /></label>
             <label>Paid to driver and vehicle (₹)<input type="number" min="0" max="10000000" step="0.01" value={editor.driverVehiclePaid} onChange={event => setEditor({ ...editor, driverVehiclePaid: event.target.value, settleOnComplete: false })} /></label>
             <p>Driver and vehicle balance: {balanceText(editor.driverVehicleTotal, editor.driverVehiclePaid)}</p>
-            <label>Union cab price (₹)<input type="number" min="0" max="10000000" step="0.01" value={editor.unionCabTotal} onChange={event => setEditor({ ...editor, unionCabTotal: event.target.value })} /></label>
+            <label className="booking-checkbox"><input type="checkbox" checked={editor.unionCabIncluded} onChange={event => setEditor({ ...editor, unionCabIncluded: event.target.checked })} /> Union cabs included</label>
+            {editor.unionCabIncluded && <label>Union cab price (₹)<input required type="number" min="0" max="10000000" step="0.01" value={editor.unionCabTotal} onChange={event => setEditor({ ...editor, unionCabTotal: event.target.value })} /></label>}
             <label>Extra charges (₹)<input type="number" min="0" max="10000000" step="0.01" value={editor.extraCharges} onChange={event => setEditor({ ...editor, extraCharges: event.target.value })} /></label>
           </div>
           <label className="booking-checkbox"><input type="checkbox" checked={editor.settleOnComplete} onChange={event => setEditor({ ...editor, settleOnComplete: event.target.checked })} /> When the trip is completed, mark remaining balances as paid</label>
