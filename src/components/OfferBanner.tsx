@@ -64,6 +64,7 @@ export default function OfferBanner() {
   const [activeIndex, setActiveIndex] = useState(0)
   const activeOfferIndex = Math.min(activeIndex, offers.length - 1)
   const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [paused, setPaused] = useState(false)
 
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -71,6 +72,15 @@ export default function OfferBanner() {
     preference.addEventListener('change', update)
     return () => preference.removeEventListener('change', update)
   }, [])
+
+  useEffect(() => {
+    const rail = railRef.current
+    if (reducedMotion || paused || !rail || offers.length < 2) return
+    const timer = window.setInterval(() => {
+      rail.scrollTo({ left: ((activeOfferIndex + 1) % offers.length) * rail.clientWidth, behavior: 'smooth' })
+    }, 3000)
+    return () => window.clearInterval(timer)
+  }, [activeOfferIndex, offers.length, paused, reducedMotion])
 
   function showOffer(index: number) {
     const rail = railRef.current
@@ -92,7 +102,7 @@ export default function OfferBanner() {
       '--snow-turn': `${index % 2 ? -90 : 90}deg`,
       '--snow-delay': `${-index * 2.7}s`,
     } as CSSProperties}><Snowflake size={12} strokeWidth={1.5} /></span>)}</div>
-    <div className="offer-carousel" role="region" aria-roledescription="carousel" aria-label="Packages, cabs and hotels offers">
+    <div className="offer-carousel" role="region" aria-roledescription="carousel" aria-label="Packages, cabs and hotels offers" onPointerEnter={() => setPaused(true)} onPointerLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
       <div className="offer-rail" ref={railRef}
         onScroll={(event) => setActiveIndex(Math.round(event.currentTarget.scrollLeft / event.currentTarget.clientWidth))}
         onKeyDown={(event) => { if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); showOffer(activeOfferIndex + (event.key === 'ArrowRight' ? 1 : -1)) } }}>
