@@ -138,6 +138,8 @@ export default function OfferBanner() {
       <div className="offer-controls">
         <div className="offer-side offer-side-start">
           {offers.length > 1 && <button type="button" aria-label="Previous offer" onClick={() => showOffer(activeOfferIndex - 1)}><ChevronLeft size={18} aria-hidden="true" /></button>}
+        </div>
+        <div className="offer-dots">
           {offers.map((offer, index) => <button key={offer.id} className={`offer-dot${index === activeOfferIndex ? ' is-active' : ''}`} type="button" title={offer.title} aria-label={`Show ${offer.title} offer`} aria-current={index === activeOfferIndex ? 'true' : undefined} onClick={() => showOffer(index)} />)}
         </div>
         <div className="offer-side offer-side-end">

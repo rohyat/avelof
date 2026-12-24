@@ -230,7 +230,7 @@ img { display: block; max-width: 100%; }
 .offer-explore { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 8px 12px; border-radius: 3px; background: var(--forest); color: white; font-size: 12px; font-weight: 700; }
 .offer-explore:hover { color: white; background: var(--forest-deep); }
 .offer-controls { display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 0; }
-.offer-side { display: contents; }
+.offer-side, .offer-dots { display: contents; }
 .offer-controls button { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 0; background: transparent; color: var(--forest-deep); cursor: pointer; }
 .offer-controls .offer-dot { position: relative; }
 .offer-dot::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #91b5c5; }
@@ -241,8 +241,12 @@ img { display: block; max-width: 100%; }
 @media (min-width: 801px) {
   .offer-banner { grid-template-columns: minmax(0, 1fr); justify-items: center; }
   .offer-carousel { width: min(100%, 640px); }
-  .offer-controls { position: absolute; top: 50%; left: -52px; right: -52px; transform: translateY(-50%); justify-content: space-between; margin-top: 0; pointer-events: none; }
-  .offer-side { display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: auto; }
+  .offer-carousel { margin-bottom: 40px; }
+  .offer-controls { position: absolute; top: 0; bottom: 0; left: -52px; right: -52px; display: block; margin-top: 0; pointer-events: none; }
+  .offer-side { position: absolute; top: 50%; transform: translateY(-50%); display: block; pointer-events: auto; }
+  .offer-side-start { left: 0; }
+  .offer-side-end { right: 0; }
+  .offer-dots { position: absolute; left: 50%; bottom: -36px; transform: translateX(-50%); display: flex; gap: 6px; pointer-events: auto; }
   .offer-controls button:not(.offer-dot) { width: 40px; height: 40px; border: 1px solid rgba(255,255,255,.55); border-radius: 50%; background: rgba(255,255,255,.12); color: #fff; }
   .offer-tile { min-height: 96px; grid-template-columns: 110px minmax(0, 1fr) auto; }
   .offer-image-frame { width: 110px; height: 90px; }
