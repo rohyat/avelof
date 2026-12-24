@@ -5,7 +5,7 @@ async function main() {
   if (process.argv.slice(2).some((argument) => argument !== '--cloudflare')) throw new Error('Only --cloudflare is supported. Never pass a code as a command argument.')
   console.log('Choose a bookings code that is different from your owner password. Input is hidden.')
   const code = await hiddenQuestion('New bookings code (hidden): ')
-  if (code.trim().length < 14 || code.length > 128) throw new Error('Use a code with 14 to 128 characters.')
+  if (code.trim().length < 6 || code.length > 128) throw new Error('Use a code with 6 to 128 characters.')
   const confirmation = await hiddenQuestion('Confirm bookings code (hidden): ')
   if (code !== confirmation) throw new Error('Codes do not match. Nothing was changed.')
   const salt = randomBytes(16)

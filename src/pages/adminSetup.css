@@ -1,0 +1,40 @@
+.admin-setup-page .guest-editor {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 18px 16px;
+  margin: 0 0 16px;
+}
+
+.admin-setup-page .guest-editor p {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0 0 14px;
+  overflow-wrap: anywhere;
+}
+
+.admin-setup-page .guest-editor label {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.admin-setup-page .guest-editor input {
+  min-height: 44px;
+  font-size: 16px;
+}
+
+.admin-setup-page .guest-editor .button {
+  width: 100%;
+  min-height: 44px;
+}
+
+@media (min-width: 720px) {
+  .admin-setup-page .guest-editor {
+    padding: 20px 0;
+    border-width: 1px 0;
+    border-radius: 0;
+  }
+
+  .admin-setup-page .guest-editor .button {
+    width: auto;
+  }
+}

@@ -1,0 +1,18 @@
+import { pbkdf2Sync, randomBytes } from 'node:crypto'
+import { hiddenQuestion, runWrangler } from './adminSetupTools.mjs'
+
+async function main() {
+  if (process.argv.slice(2).some((argument) => argument !== '--cloudflare')) throw new Error('Only --cloudflare is supported. Never pass a code as a command argument.')
+  console.log('Choose a PDF code that is different from your owner password. Input is hidden.')
+  const code = await hiddenQuestion('New PDF code (hidden): ')
+  if (code.trim().length < 6 || code.length > 128) throw new Error('Use a code with 6 to 128 characters.')
+  const confirmation = await hiddenQuestion('Confirm PDF code (hidden): ')
+  if (code !== confirmation) throw new Error('Codes do not match. Nothing was changed.')
+  const salt = randomBytes(16)
+  const hash = pbkdf2Sync(code, salt, 100000, 32, 'sha256').toString('hex')
+  const encoded = `pbkdf2_sha256$100000$${salt.toString('hex')}$${hash}`
+  runWrangler(['pages', 'secret', 'bulk', '--project-name', 'avelof'], JSON.stringify({ ENQUIRY_PDF_CODE_HASH: encoded }))
+  console.log('PDF code saved to Cloudflare. Deploy the site so the new code takes effect. A PDF code saved on the setup page overrides this one.')
+}
+
+main().catch((error) => { console.error(error.message); process.exitCode = 1 })

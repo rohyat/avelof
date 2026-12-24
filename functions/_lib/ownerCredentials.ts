@@ -41,7 +41,7 @@ export async function effectiveBookingsHash(env: AccessEnv) {
 }
 
 export async function effectivePdfHash(env: AccessEnv) {
-  return (await storedCredential(env.DB, 'pdf')) ?? ''
+  return (await storedCredential(env.DB, 'pdf')) ?? env.ENQUIRY_PDF_CODE_HASH ?? ''
 }
 
 export async function usernameMatches(env: AccessEnv, username: string, fallback: (value: string) => boolean) {

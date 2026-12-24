@@ -24,7 +24,7 @@ const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('admin-delete'), reference: z.string().regex(referencePattern), version: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER) }).strict(),
   z.object({ action: z.literal('bookings-unlock'), code: z.string().min(1).max(256), authenticatorCode: z.string().regex(/^\d{6}$/).optional() }).strict(),
   z.object({ action: z.literal('pdf-unlock'), code: z.string().min(1).max(256), authenticatorCode: z.string().regex(/^\d{6}$/).optional() }).strict(),
-  z.object({ action: z.literal('credential-change'), target: z.enum(['username', 'password', 'bookings', 'pdf']), current: z.string().min(1).max(256), next: z.string().min(1).max(256) }).strict(),
+  z.object({ action: z.literal('credential-change'), target: z.enum(['username', 'password', 'bookings', 'pdf']), current: z.string().max(256), next: z.string().min(1).max(256) }).strict(),
   z.object({ action: z.literal('logout') }).strict(),
 ])
 const listSchema = z.object({
@@ -192,8 +192,10 @@ export const onRequest: PagesFunction<AccessEnv> = async ({ request, env }) => {
       const currentHash = action.target === 'bookings' ? await effectiveBookingsHash(env) : action.target === 'pdf' ? (await storedCredential(env.DB, 'pdf')) ?? '' : await effectivePasswordHash(env)
       if (currentHash && !await verifyAdminPassword(action.current, currentHash)) return privateReply({ error: 'The existing code is incorrect.' }, 401)
       const value = action.target === 'username' ? normalizeUsername(action.next) : action.next
-      const lengthOk = action.target === 'username' ? value.length >= 7 && value.length <= 25 : value.length >= 14 && value.length <= 128
-      if (!lengthOk) return privateReply({ error: action.target === 'username' ? 'Username must be 7 to 25 characters.' : 'New code must be 14 to 128 characters.' }, 400)
+      const minimum = action.target === 'username' ? 7 : action.target === 'password' ? 14 : 6
+      const maximum = action.target === 'username' ? 25 : 128
+      const lengthOk = value.length >= minimum && value.length <= maximum
+      if (!lengthOk) return privateReply({ error: `New ${action.target === 'username' ? 'username' : 'value'} must be ${minimum} to ${maximum} characters.` }, 400)
       await changeCredential(env.DB, action.target, value)
       const endsSession = action.target === 'username' || action.target === 'password'
       return privateReply({ changed: action.target, signedOut: endsSession }, 200, endsSession ? { 'Set-Cookie': adminCookie(request, '', true) } : {})

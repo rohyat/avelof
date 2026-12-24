@@ -2,14 +2,15 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import AdminSectionNav from '../components/AdminSectionNav'
 import { EnquiryAccessError, changeOwnerCredential, loadAdminEnquiries, signInAdmin, type OwnerCredentialTarget } from '../services/enquiryAccessService'
+import './adminSetup.css'
 
 type Status = 'checking' | 'signed-out' | 'signed-in'
 
-const forms: { target: OwnerCredentialTarget; title: string; currentLabel: string; nextLabel: string; help: string }[] = [
-  { target: 'username', title: 'Admin username', currentLabel: 'Current admin password', nextLabel: 'New username', help: 'Usernames are 7 to 25 characters. Changing it signs you out everywhere.' },
-  { target: 'password', title: 'Admin password', currentLabel: 'Current admin password', nextLabel: 'New admin password', help: 'Use 14 to 128 characters. Changing it signs you out everywhere.' },
-  { target: 'bookings', title: 'Bookings code', currentLabel: 'Current bookings code', nextLabel: 'New bookings code', help: 'Use 14 to 128 characters. Locks the bookings page again.' },
-  { target: 'pdf', title: 'PDF code', currentLabel: 'Current PDF code', nextLabel: 'New PDF code', help: 'Use 14 to 128 characters. Required before any PDF download.' },
+const forms: { target: OwnerCredentialTarget; title: string; currentLabel: string; nextLabel: string; help: string; min: number; max: number }[] = [
+  { target: 'username', title: 'Admin username', currentLabel: 'Current admin password', nextLabel: 'New username', help: 'Username: 7 to 25 characters. Changing it signs out all sessions.', min: 7, max: 25 },
+  { target: 'password', title: 'Admin password', currentLabel: 'Current admin password', nextLabel: 'New admin password', help: 'Password: 14 to 128 characters. Changing it signs out all sessions.', min: 14, max: 128 },
+  { target: 'bookings', title: 'Bookings code', currentLabel: 'Current bookings code', nextLabel: 'New bookings code', help: 'Bookings code: 6 to 128 characters. Locks the bookings page again.', min: 6, max: 128 },
+  { target: 'pdf', title: 'PDF code', currentLabel: 'Current PDF code', nextLabel: 'New PDF code', help: 'PDF code: 6 to 128 characters. Required before any PDF download.', min: 6, max: 128 },
 ]
 
 export default function AdminSetupPage() {
@@ -62,7 +63,7 @@ export default function AdminSetupPage() {
     </form>}
     {status === 'signed-in' && <>
       {notice && <p role="status">{notice}</p>}
-      {forms.map((item) => <CredentialForm key={item.target} {...item} onChanged={(message, signedOut) => {
+      {forms.map(({ min, max, ...item }) => <CredentialForm key={item.target} {...item} min={min} max={max} onChanged={(message, signedOut) => {
         setNotice(message)
         if (signedOut) setStatus('signed-out')
       }} />)}
@@ -70,7 +71,7 @@ export default function AdminSetupPage() {
   </section>
 }
 
-function CredentialForm({ target, title, currentLabel, nextLabel, help, onChanged }: { target: OwnerCredentialTarget; title: string; currentLabel: string; nextLabel: string; help: string; onChanged: (message: string, signedOut: boolean) => void }) {
+function CredentialForm({ target, title, currentLabel, nextLabel, help, min, max, onChanged }: { target: OwnerCredentialTarget; title: string; currentLabel: string; nextLabel: string; help: string; min: number; max: number; onChanged: (message: string, signedOut: boolean) => void }) {
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -98,9 +99,9 @@ function CredentialForm({ target, title, currentLabel, nextLabel, help, onChange
   return <form className="guest-editor" onSubmit={save} aria-label={title}>
     <h2>{title}</h2>
     <p>{help}</p>
-    <label>{currentLabel}<input type="password" autoComplete="off" required maxLength={256} value={current} onChange={(event) => setCurrent(event.target.value)} /></label>
-    <label>{nextLabel}<input type="password" autoComplete="new-password" required maxLength={256} value={next} onChange={(event) => setNext(event.target.value)} /></label>
-    <label>Confirm new value<input type="password" autoComplete="new-password" required maxLength={256} value={confirm} onChange={(event) => setConfirm(event.target.value)} /></label>
+    <label>{currentLabel}<input type="password" autoComplete="off" required={target === 'username' || target === 'password'} placeholder={target === 'username' || target === 'password' ? undefined : 'Leave blank if not set yet'} maxLength={256} value={current} onChange={(event) => setCurrent(event.target.value)} /></label>
+    <label>{nextLabel}<input type="password" autoComplete="new-password" required minLength={min} maxLength={max} value={next} onChange={(event) => setNext(event.target.value)} /></label>
+    <label>Confirm new value<input type="password" autoComplete="new-password" required minLength={min} maxLength={max} value={confirm} onChange={(event) => setConfirm(event.target.value)} /></label>
     {error && <p role="alert" className="enquiry-error">{error}</p>}
     <button type="submit" className="button" disabled={saving}>{saving ? 'Saving...' : `Change ${title.toLowerCase()}`}</button>
   </form>
