@@ -231,7 +231,7 @@ test('winter offers show discounted prices with bounded snowfall on desktop/mobi
     await hotelSlide.getByText('Hotel Crown Prince · Premium - 3-star', { exact: true }).waitFor()
     hotelState = 'missing'
     await page.reload()
-    await hotelSlide.getByRole('status').filter({ hasText: 'No approved Premium-or-higher stays are currently listed.' }).waitFor()
+    await hotelSlide.getByRole('status').filter({ hasText: 'No approved stays are currently listed.' }).waitFor()
     assert.equal(await hotelSlide.getByRole('link').getAttribute('href'), '/hotels')
     assert.equal(await hotelSlide.locator('s, .offer-payable b').count(), 0)
   } finally { await browser.close() }

@@ -109,7 +109,13 @@ export function HomePage() {
     <section className="home-hero home-offer-hero">
       <div className="hero-content page-width">
         <Eyebrow>Your Kashmir, thoughtfully planned</Eyebrow>
-        <HomeSocialIcons region="Kashmir" />
+        <div className="hero-bottom">
+          <HomeSocialIcons region="Kashmir" />
+          <div className="hero-side-line">
+            <p><MountainSnow aria-hidden="true" size={16} />Born in Kashmir,</p>
+            <p><Trees aria-hidden="true" size={16} />Rooted in Kashmir.</p>
+          </div>
+        </div>
       </div>
     </section>
     <HolidayDestinations destination="kashmir" />

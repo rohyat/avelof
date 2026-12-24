@@ -3,71 +3,31 @@ import { test } from 'node:test'
 import { chromium } from 'playwright'
 import { selectFeaturedHotels } from '../src/services/featuredHotels.ts'
 
-const hotel = (id, location, category, price) => ({ id, location, category, price })
+const hotel = (id, location, category = 'Classic - 3-star', price = 1000) => ({ id, location, category, price })
 
-test('featured stays select the highest category per location and cheapest price within that category', () => {
+test('featured stays pick one stay per location from any category, using the random draw', () => {
   const hotels = [
-    hotel('srinagar-cheap-premium', 'Srinagar', 'Premium', 1000),
-    hotel('srinagar-luxury-expensive', 'Srinagar', 'Luxury', 6000),
-    hotel('srinagar-luxury-value', 'Srinagar', 'Luxury', 4000),
+    hotel('srinagar-classic', 'Srinagar'),
+    hotel('srinagar-luxury', 'Srinagar', 'Luxury - 5-star', 6000),
     hotel('pahalgam-premium', 'Pahalgam', 'Premium', 2000),
-    hotel('pahalgam-premium-plus-expensive', 'Pahalgam', 'Premium Plus', 3500),
-    hotel('pahalgam-premium-plus-value', 'Pahalgam', 'Premium Plus', 3000),
-    hotel('gulmarg-deluxe', 'Gulmarg', 'Deluxe', 900),
-    hotel('sonamarg-premium', 'Sonamarg', 'Premium', 2500),
-    hotel('yusmarg-premium', 'Yusmarg', 'Premium', 2600),
+    hotel('sonamarg-classic', 'Sonmarg'),
+    hotel('yusmarg', 'Yusmarg', 'Premium', 2600),
   ]
   const before = [...hotels]
-  assert.deepEqual(selectFeaturedHotels(hotels).map(({ id }) => id), [
-    'pahalgam-premium-plus-value', 'srinagar-luxury-value', 'sonamarg-premium',
-  ])
+  assert.deepEqual(selectFeaturedHotels(hotels, () => 0).map(({ id }) => id), ['pahalgam-premium', 'srinagar-classic', 'sonamarg-classic'])
+  assert.deepEqual(selectFeaturedHotels(hotels, () => 0.99).map(({ id }) => id), ['pahalgam-premium', 'srinagar-luxury', 'sonamarg-classic'])
   assert.deepEqual(hotels, before, 'Selection does not mutate directory order')
-  assert.deepEqual(selectFeaturedHotels([...hotels].reverse()), selectFeaturedHotels(hotels), 'Visit shuffle/click order cannot override the selection')
 })
 
-test('featured stays never fall back below Premium and only fill available locations', () => {
+test('featured stays rotate randomly on each load and only fill locations with stays', () => {
   assert.deepEqual(selectFeaturedHotels([]), [])
-  assert.deepEqual(selectFeaturedHotels([
-    hotel('deluxe', 'Srinagar', 'Deluxe', 1),
-    hotel('unknown', 'Pahalgam', 'Unknown', 1),
-    hotel('boat', 'Srinagar', 'Deluxe Houseboat', 1),
-  ]), [])
-  const premium = hotel('premium', 'Srinagar', 'Premium', 2000)
-  assert.deepEqual(selectFeaturedHotels([premium, hotel('other', ' srinagar ', 'Premium', 3000)]), [premium])
-  assert.deepEqual(selectFeaturedHotels([
-    hotel('b', 'Srinagar', 'Premium', 2000), hotel('a', 'Srinagar', 'Premium', 2000),
-  ]).map(({ id }) => id), ['a'])
+  assert.deepEqual(selectFeaturedHotels([hotel('yusmarg', 'Yusmarg', 'Premium', 2600)]), [])
+  assert.deepEqual(selectFeaturedHotels([hotel('spaced', ' srinagar ')]).map(({ id }) => id), ['spaced'])
+  const picks = new Set(Array.from({ length: 60 }, () => selectFeaturedHotels([hotel('a', 'Srinagar'), hotel('b', 'Srinagar')])[0].id))
+  assert.equal(picks.size, 2)
 })
 
-test('priced featured stays rank ahead of request-only stays in the same location and category', () => {
-  const featured = selectFeaturedHotels([
-    hotel('request', 'Srinagar', 'Luxury', 0),
-    hotel('priced', 'Srinagar', 'Luxury', 5000),
-  ])
-  assert.deepEqual(featured.map(({ id }) => id), ['priced'])
-  assert.deepEqual(selectFeaturedHotels([hotel('request', 'Srinagar', 'Luxury', 0)]).map(({ id }) => id), ['request'])
-})
-
-test('new star categories rank above basic stays and keep their package-grade labels', () => {
-  const hotels = [
-    hotel('classic-3', 'Srinagar', 'Classic - 3-star', 1000),
-    hotel('premium-3', 'Pahalgam', 'Premium - 3-star', 2000),
-    hotel('classic-4', 'Gulmarg', 'Classic - 4-star', 3000),
-    hotel('premium-4', 'Sonamarg', 'Premium - 4-star', 4000),
-    hotel('luxury-5', 'Srinagar', 'Luxury - 5-star', 5000),
-  ]
-  assert.deepEqual(selectFeaturedHotels(hotels).map(({ id }) => id), ['premium-3', 'classic-4', 'luxury-5', 'premium-4'])
-})
-
-test('Premium and Luxury houseboats meet the same minimum category requirement', () => {
-  assert.deepEqual(selectFeaturedHotels([
-    hotel('premium-boat', 'Srinagar', 'Premium Houseboat', 1500),
-    hotel('luxury-boat', 'Srinagar', 'Luxury Houseboat', 3500),
-    hotel('premium-hotel', 'Pahalgam', 'Premium', 2000),
-  ]).map(({ id }) => id), ['premium-hotel', 'luxury-boat'])
-})
-
-test('Stays offers load every public page, show three location winners and keep prices/photos/links in sync', async () => {
+test('Stays offers load every public page, show one random stay per location and keep prices/photos/links in sync', async () => {
   const origin = process.env.AVELOF_HOTEL_TEST_URL || 'http://127.0.0.1:8792'
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   const page = await browser.newPage({ reducedMotion: 'reduce' })
@@ -94,7 +54,6 @@ test('Stays offers load every public page, show three location winners and keep 
   ]
   const requestedPages = []
   let state = 'available'
-  await page.addInitScript((id) => localStorage.setItem('avelof:hotel-clicks', JSON.stringify([id])), hotels[1].id)
   await page.route('**/api/pricing', (route) => route.fulfill({ json: { discountPercent: 23, version: 1 } }))
   await page.route('**/api/hotels*', (route) => {
     const url = new URL(route.request().url())
@@ -103,7 +62,7 @@ test('Stays offers load every public page, show three location winners and keep 
     const currentPage = Number(url.searchParams.get('page'))
     requestedPages.push(currentPage)
     if (state === 'error') return route.fulfill({ status: 503, json: { error: 'Stays unavailable. Please retry.' } })
-    const available = state === 'empty' ? hotels.filter((hotel) => hotel.category === 'Deluxe') : hotels
+    const available = state === 'empty' ? [] : hotels
     return route.fulfill({ json: { hotels: available.slice((currentPage - 1) * 25, currentPage * 25), total: available.length, page: currentPage, pageSize: 25 } })
   })
   await page.route('**/api/hotel-images/**', (route) => route.fulfill({
@@ -114,17 +73,21 @@ test('Stays offers load every public page, show three location winners and keep 
       await page.setViewportSize({ width, height: 900 })
       await page.goto(origin)
       const slides = page.locator('.offer-tile').filter({ has: page.locator('.offer-tile-copy > strong', { hasText: /^Hotels/ }) })
-      await slides.getByText('Stay 26 · Luxury - 5-star', { exact: true }).waitFor()
-      assert.equal(await slides.count(), 3)
-      for (const [index, stay] of [hotels[26], hotels[25], hotels[3]].entries()) {
+      await slides.first().waitFor()
+      assert.equal(await slides.count(), 4)
+      for (const index of [0, 1, 2, 3]) {
         const slide = slides.nth(index)
+        const location = (await slide.locator('.offer-tile-copy > strong').innerText()).replace('Hotels · ', '')
+        const href = await slide.getByRole('link').getAttribute('href')
+        const stay = hotels.find((candidate) => href === `/hotels/${candidate.id}`)
+        assert.ok(stay, 'Slide links to a registered stay')
+        assert.equal(stay.location, location, 'Random pick stays within the slide location')
         assert.equal(await slide.locator('.offer-payable b').innerText(), `₹${stay.price.toLocaleString('en-IN')}`)
         assert.equal(await slide.locator('s').innerText(), `₹${stay.originalPrice.toLocaleString('en-IN')}`)
         assert.equal(await slide.locator('img').getAttribute('src'), stay.photos[0])
-        assert.equal(await slide.getByRole('link').getAttribute('href'), `/hotels/${stay.id}`)
-        const button = page.getByRole('button', { name: `Show Hotels · ${stay.location} offer`, exact: true })
+        const button = page.getByRole('button', { name: `Show Hotels · ${location} offer`, exact: true })
         await button.click()
-        await page.waitForFunction((title) => [...document.querySelectorAll('.offer-dot')].some((dot) => dot.title === title && dot.getAttribute('aria-current') === 'true'), `Hotels · ${stay.location}`)
+        await page.waitForFunction((title) => [...document.querySelectorAll('.offer-dot')].some((dot) => dot.title === title && dot.getAttribute('aria-current') === 'true'), `Hotels · ${location}`)
         assert.equal(await slide.getByRole('link').getAttribute('tabindex'), '0')
       }
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
@@ -137,10 +100,10 @@ test('Stays offers load every public page, show three location winners and keep 
     await banner.getByRole('alert').filter({ hasText: 'Stays unavailable. Please retry.' }).waitFor()
     state = 'available'
     await banner.getByRole('button', { name: 'Retry hotel offer' }).click()
-    await banner.getByText('Stay 26 · Luxury - 5-star', { exact: true }).waitFor()
+    await banner.locator('.offer-tile-hotel').first().waitFor()
     state = 'empty'
     await page.reload()
-    await banner.getByRole('status').filter({ hasText: 'No approved Premium-or-higher stays are currently listed.' }).waitFor()
+    await banner.getByRole('status').filter({ hasText: 'No approved stays are currently listed.' }).waitFor()
     assert.equal(await banner.getByText(/Stay \d/).count(), 0)
     assert.equal(await banner.getByRole('link', { name: 'Explore Hotels', exact: true }).getAttribute('href'), '/hotels')
   } finally { await browser.close() }

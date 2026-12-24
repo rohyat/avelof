@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { ArrowRight, BedDouble, Snowflake } from 'lucide-react'
+import { ArrowRight, BedDouble, ChevronLeft, ChevronRight, Snowflake } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { rentalCars } from '../data/catalog'
 import { diwaliReferencePrice } from '../data/offers'
@@ -28,7 +28,7 @@ export default function OfferBanner() {
   const tourPackages = useTourPackages()
   const pricing = usePricing()
   const registered = useRegisteredHotels(true)
-  const hotels = selectFeaturedHotels(registered.hotels)
+  const hotels = useMemo(() => selectFeaturedHotels(registered.hotels), [registered.hotels])
   const offers: BannerOffer[] = [
   ...tourPackages.filter((item) => !item.underDevelopment).map((item) => ({
     id: item.id,
@@ -55,7 +55,7 @@ export default function OfferBanner() {
     referenceLabel: 'Original price', href: `/hotels/${hotel.id}`,
   })),
   ...(!hotels.length ? [{
-    id: 'hotels', title: 'Hotels', description: 'Premium & higher stays across Kashmir',
+    id: 'hotels', title: 'Hotels', description: 'Stays across Kashmir',
     priceLabel: '', referenceLabel: 'Original price', href: '/hotels',
   }] : []),
 ]
@@ -109,7 +109,7 @@ export default function OfferBanner() {
         {offers.map((offer, index) => <article key={offer.id} className={`offer-tile${offer.id === 'cabs' ? ' offer-tile-cabs' : offer.id.startsWith('hotels-') ? ' offer-tile-hotel' : ''}`} role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${offers.length}: ${offer.title}`}>
           <div className="offer-image-frame">{offer.image ? <img src={offer.image} alt="" /> : <BedDouble className="offer-hotel-icon" size={40} aria-hidden="true" />}</div>
           <div className="offer-tile-copy"><strong>{offer.title}</strong><span>{offer.description}</span>
-            {offer.id === 'hotels' && <span role={registered.error ? 'alert' : 'status'}>{registered.loading ? 'Loading current hotel offers...' : registered.error || 'No approved Premium-or-higher stays are currently listed.'}{registered.error && <> <button className="text-link" type="button" onClick={registered.reload}>Retry hotel offer</button></>}</span>}
+            {offer.id === 'hotels' && <span role={registered.error ? 'alert' : 'status'}>{registered.loading ? 'Loading current hotel offers...' : registered.error || 'No approved stays are currently listed.'}{registered.error && <> <button className="text-link" type="button" onClick={registered.reload}>Retry hotel offer</button></>}</span>}
             {offer.price !== undefined && offer.originalPrice !== undefined && offer.originalPrice > offer.price && <span className="offer-reference-price">{offer.referenceLabel} <s>₹{offer.originalPrice.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</s>{offer.discountPercent === undefined ? <DiscountLabel price={offer.price} originalPrice={offer.originalPrice} /> : <span className="discount-label">{offer.discountPercent}% off</span>}</span>}
             <span className="offer-payable">{offer.price !== undefined && <b>₹{offer.price.toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(offer.price) ? 0 : 2, maximumFractionDigits: 2 })}</b>} {offer.priceLabel}</span>
           </div>
@@ -117,7 +117,9 @@ export default function OfferBanner() {
         </article>)}
       </div>
       <div className="offer-controls">
+        {offers.length > 1 && <button type="button" aria-label="Previous offer" onClick={() => showOffer(activeOfferIndex - 1)}><ChevronLeft size={18} aria-hidden="true" /></button>}
         {offers.map((offer, index) => <button key={offer.id} className={`offer-dot${index === activeOfferIndex ? ' is-active' : ''}`} type="button" title={offer.title} aria-label={`Show ${offer.title} offer`} aria-current={index === activeOfferIndex ? 'true' : undefined} onClick={() => showOffer(index)} />)}
+        {offers.length > 1 && <button type="button" aria-label="Next offer" onClick={() => showOffer(activeOfferIndex + 1)}><ChevronRight size={18} aria-hidden="true" /></button>}
       </div>
     </div>
   </section>
