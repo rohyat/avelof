@@ -2,6 +2,7 @@ import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { ArrowRight, BedDouble, BookOpen, CalendarDays, CarFront, ChevronDown, House, Landmark, MapPin, Motorbike, Package, Phone, Route, ShieldCheck } from 'lucide-react'
 import BackButton from '../components/BackButton'
 import HolidayDestinations from '../components/HolidayDestinations'
+import HomeSocialIcons from '../components/HomeSocialIcons'
 import CallAssistance from '../components/CallAssistance'
 import WhyChooseAvelof from '../components/WhyChooseAvelof'
 import RegionalEnquiryForm from '../components/RegionalEnquiryForm'
@@ -43,13 +44,16 @@ export default function LadakhPage({ section = 'home' }: { section?: LadakhSecti
   if (home && legacyPath) return <Navigate to={`/ladakh/${legacyPath}`} replace />
   return <div className="ladakh-page">
     {home ? <>
-      <HolidayDestinations destination="ladakh" />
-      <section className="home-hero ladakh-hero"><div className="hero-content page-width">
+      <section className="home-hero home-offer-hero"><div className="hero-content page-width">
           <p className="eyebrow">Your Ladakh, thoughtfully planned</p>
-          <span className="ladakh-season"><CalendarDays size={15} aria-hidden="true" /> Summer 2027 planning preview</span>
-          <h1>Experience Ladakh.<br /><em>A different kind of journey.</em></h1>
-          <p>High passes. Quiet monasteries. Open roads. Explore a holiday shaped around Ladakh, your pace and the journey ahead.</p>
+          <HomeSocialIcons region="Ladakh" />
       </div></section>
+      <HolidayDestinations destination="ladakh" />
+      <section className="ladakh-intro">
+        <span className="ladakh-season"><CalendarDays size={15} aria-hidden="true" /> Summer 2027 planning preview</span>
+        <h1>Experience Ladakh.<br /><em>A different kind of journey.</em></h1>
+        <p>High passes. Quiet monasteries. Open roads. Explore a holiday shaped around Ladakh, your pace and the journey ahead.</p>
+      </section>
       <WhyChooseAvelof />
       <section className="home-shortcuts"><nav className="home-shortcut-grid page-width" aria-label="Explore Ladakh">{shortcuts.map(({ label, path, icon: Icon }) => <Link className="home-shortcut-link" to={`/ladakh/${path}`} key={label}><span className="home-shortcut-icon"><Icon size={22} aria-hidden="true" /></span><span>{label}</span></Link>)}</nav><div className="page-width"><CallAssistance /></div></section>
       <section className="section page-width"><p className="eyebrow">Plan for the place</p><h2>Your route comes first.</h2><p>Start in Leh or travel from Srinagar via Kargil. Share your dates, group size, preferred pace and stay style before choosing a final itinerary.</p><AltitudeNotice /></section>

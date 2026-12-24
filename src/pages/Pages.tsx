@@ -31,6 +31,7 @@ import { driverSelectionValue, useRegisteredDrivers } from '../services/driverSe
 import type { CatalogItem, CatalogKind, Hotel, RentalCar, TourPackage } from '../types'
 import type { SiteContext } from '../components/SiteLayout'
 import MapLocationLink from '../components/MapLocationLink'
+import HomeSocialIcons from '../components/HomeSocialIcons'
 import WhatsAppIcon from '../components/WhatsAppIcon'
 import { createWhatsAppUrl } from '../services/bookingService'
 import DownloadItineraryPdfButton from '../components/DownloadItineraryPdfButton'
@@ -108,16 +109,11 @@ export function HomePage() {
     <section className="home-hero home-offer-hero">
       <div className="hero-content page-width">
         <Eyebrow>Your Kashmir, thoughtfully planned</Eyebrow>
-        <nav className="home-social-icons" aria-label="Follow and message AVELOF">
-          <a href={createWhatsAppUrl('Hello AVELOF, I would like help planning my Kashmir journey.')} target="_blank" rel="noopener noreferrer" aria-label="Chat with AVELOF on WhatsApp" title="WhatsApp"><WhatsAppIcon size={20} /></a>
-          <a href={business.facebook} target="_blank" rel="noopener noreferrer" aria-label="Follow AVELOF on Facebook" title="Facebook"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M13.5 22v-8h2.7l.4-3.2h-3.1V8.8c0-.9.3-1.5 1.6-1.5h1.6V4.4c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4.1v2.4H7.6V14h2.7v8z" /></svg></a>
-          <a href={`mailto:${business.email}`} aria-label={`Email AVELOF at ${business.email}`} title="Email"><Mail size={20} aria-hidden="true" focusable="false" /></a>
-          <a href={business.instagram} target="_blank" rel="noopener noreferrer" aria-label="Follow AVELOF on Instagram" title="Instagram"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="0.8" fill="currentColor" /></svg></a>
-        </nav>
+        <HomeSocialIcons region="Kashmir" />
       </div>
     </section>
-    <OfferBanner />
     <HolidayDestinations destination="kashmir" />
+    <OfferBanner />
     <WhyChooseAvelof />
     <section className="home-shortcuts">
       <nav id="home-shortcut-options" className="home-shortcut-grid page-width" aria-label="Explore AVELOF">
