@@ -65,6 +65,7 @@ export default function OwnerBookingsPage() {
   const [unlocking, setUnlocking] = useState(false)
   const [unlockError, setUnlockError] = useState('')
   const [pdfLocked, setPdfLocked] = useState(false)
+  const [pendingPdf, setPendingPdf] = useState<{ booking?: OwnerBooking } | null>(null)
   const [pdfCode, setPdfCode] = useState('')
   const [pdfAuthenticatorCode, setPdfAuthenticatorCode] = useState('')
   const [pdfNeedsAuthenticator, setPdfNeedsAuthenticator] = useState(false)
@@ -122,8 +123,10 @@ export default function OwnerBookingsPage() {
     try {
       const result = await unlockPdf(pdfCode, pdfNeedsAuthenticator ? pdfAuthenticatorCode : undefined)
       if ('requiresAuthenticator' in result) { setPdfNeedsAuthenticator(true); setPdfUnlockError('Enter the 6-digit code from your authenticator app.'); return }
-      setPdfLocked(false); setPdfCode(''); setPdfAuthenticatorCode(''); setPdfNeedsAuthenticator(false)
-      setNotice('PDF downloads unlocked. Choose the PDF download again.')
+      const pending = pendingPdf
+      setPdfLocked(false); setPendingPdf(null); setPdfCode(''); setPdfAuthenticatorCode(''); setPdfNeedsAuthenticator(false)
+      if (pending) await download('pdf', pending.booking)
+      else setNotice('PDF downloads unlocked.')
     } catch (failure) {
       if (failure instanceof HotelError && failure.status === 401) { setSignedOut(true); setListing(null); setEditor(null) }
       else setPdfUnlockError(failure instanceof Error ? failure.message : 'PDF downloads could not be unlocked. Please try again.')
@@ -204,7 +207,7 @@ export default function OwnerBookingsPage() {
     } catch (failure) {
       if (failure instanceof HotelError && failure.status === 401) { setSignedOut(true); setListing(null); setEditor(null) }
       else if (isLocked(failure)) setLocked(true)
-      else if (isPdfLocked(failure)) { setPdfLocked(true); setPdfUnlockError('') }
+      else if (isPdfLocked(failure)) { setPendingPdf({ booking }); setPdfLocked(true); setPdfUnlockError('') }
       else setError(failure instanceof Error ? failure.message : 'The download could not be created. Please try again.')
     } finally { exportInFlight.current = false; setExporting(false) }
   }
