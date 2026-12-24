@@ -126,6 +126,11 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     rule(x, y + 1.5, Math.min(width, pdf.getTextWidth(ascii(label))), color)
     pdf.link(x, y - 5, width, 10, { url })
   }
+  function button(label: string, url: string, x: number, y: number, width: number, height: number, size: number) {
+    box(x, y, width, height, forest, 1.5)
+    text(label, x + width / 2, y + height / 2 + size * 0.127, { size, color: white, bold: true, align: 'center' })
+    pdf.link(x, y, width, height, { url })
+  }
   function page(kicker: string, title: string, subtitle: string, showLogo = false) {
     pdf.addPage(); box(0, 0, 210, 297, paper)
     if (showLogo) image(avelofLogo, 14, 7, 13, 13)
@@ -444,7 +449,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     const hotelNaming = data.hotelNames[group.key]
     const hasExactName = Boolean(hotelNaming && !hotelNaming.useCategory && hotelNaming.name.trim())
     const stayLabelHeight = lines(stayLabel, 170, 17, false, true).length * 7.8
-    const height = group.hotels.length ? headingHeight + 30 + 3 + nameHeight + 18 : headingHeight + stayLabelHeight + 25
+    const height = group.hotels.length ? headingHeight + 30 + 3 + nameHeight + 18 : headingHeight + stayLabelHeight + 38
     if (y + height > 266) {
       page('YOUR HOTEL STAYS', accommodationIncluded ? 'Exact hotel stays.' : 'Optional hotel stays.', accommodationIncluded ? hotelAvailabilityLine : 'Accommodation is excluded from this quote. These stays are suggestions only.')
       if (!accommodationIncluded) text('Contact AVELOF to add accommodation.', 14, 65, { size: 9, color: muted })
@@ -456,7 +461,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       box(14, top + headingHeight, 182, height - headingHeight, pale)
       text(stayLabel, 20, top + headingHeight + 11, { size: 17, serif: true, color: forest, width: 170 })
       text(hasExactName ? 'Exact property requested.' : 'Choose a specific property or enter its exact name.', 20, top + headingHeight + stayLabelHeight + 15, { size: 9, color: muted, width: 170 })
-      if (group.propertyType !== 'Houseboat') link('Click here to check hotels & amenities >', `${business.website}/hotels`, 20, top + headingHeight + stayLabelHeight + 27, 105, forest, 7.5)
+      if (group.propertyType !== 'Houseboat') button('Click here to check hotels & amenities >', `${business.website}/hotels`, 20, top + headingHeight + stayLabelHeight + 22, 105, 9, 8.5)
     }
     group.hotels.forEach((hotel, i) => {
       const x = 14 + i * 62
@@ -465,7 +470,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       image(data.hotelPhotos[hotel.id] ?? hotel.image, x, photoY, 58, 30)
       text(hotel.name, x + 3, photoY + 36, { size: 12, serif: true, width: 52, color: forest })
       text(hotel.category ?? '', x + 3, photoY + 36 + nameHeight, { size: 8, color: muted })
-      link('Check hotel & amenities >', `${business.website}/hotels/${hotel.id}`, x + 3, photoY + 42 + nameHeight, 52, forest, 6.5)
+      button('Check hotel & amenities >', `${business.website}/hotels/${hotel.id}`, x + 3, photoY + 41 + nameHeight, 52, 7, 7.5)
     })
     y += height + 6
   }
