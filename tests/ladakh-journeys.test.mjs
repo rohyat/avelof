@@ -43,7 +43,8 @@ test('Ladakh homepage and Kashmir to Ladakh package swap photos without changing
       await page.goto(`${origin}/ladakh`)
       const hero = page.locator('.ladakh-hero')
       await hero.waitFor()
-      assert.match(await hero.evaluate((element) => getComputedStyle(element).backgroundImage), /ladakh-phuktal-user\.jpg/)
+      assert.doesNotMatch(await hero.evaluate((element) => getComputedStyle(element).backgroundImage), /url\(/)
+      assert.equal(await hero.locator('.eyebrow').innerText(), 'Your Ladakh, thoughtfully planned with AVELOF')
       await page.goto(`${origin}/ladakh/packages`)
       const expected = ['ladakh-pangong-user.jpg', 'ladakh-nubra-signpost-user.jpg', 'ladakh-river-canyon-user.jpg']
       for (const [index, filename] of expected.entries()) {

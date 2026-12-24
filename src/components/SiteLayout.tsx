@@ -5,7 +5,6 @@ import MaintenanceBanner from './MaintenanceBanner'
 import { business } from '../config'
 import { rentalCars, tourPackages } from '../data/catalog'
 import BookingModal from './BookingModal'
-import OfferBanner from './OfferBanner'
 import { createWhatsAppUrl } from '../services/bookingService'
 import WhatsAppIcon from './WhatsAppIcon'
 import InstallApp from './InstallApp'
@@ -300,7 +299,6 @@ export default function SiteLayout({ maintenanceMode }: { maintenanceMode?: bool
 
   return (
     <>
-      {region === 'Kashmir' && <OfferBanner />}
       <SiteHeader homePath={homePath} navItems={visibleNavItems} maintenanceMode={maintenanceMode} />
       <main>
         {maintenanceMode && <MaintenanceBanner />}

@@ -1,14 +1,15 @@
 import BackButton from '../components/BackButton'
 import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
-import type { LucideIcon } from 'lucide-react'
-import { ArrowLeft, ArrowRight, ArrowUpRight, BedDouble, CalendarDays, CarFront, Check, CircleCheck, CircleMinus, ClipboardList, Compass, CreditCard, House, Mail, MapPin, MountainSnow, Package, Phone, PlaneLanding, PlaneTakeoff, Plus, Route, Sailboat, Scissors, ShieldCheck, ShoppingBag, Sparkles, Timer, Trees, UserRound, Users } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, BedDouble, CalendarDays, CarFront, Check, CircleCheck, CircleMinus, ClipboardList, Compass, House, Mail, MapPin, MountainSnow, Package, Phone, PlaneLanding, PlaneTakeoff, Plus, Route, Sailboat, Scissors, ShieldCheck, ShoppingBag, Sparkles, Timer, Trees, UserRound, Users } from 'lucide-react'
 import { Link, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
 import { business } from '../config'
 import { rentalCars } from '../data/catalog'
 import { hotelCategoryLabel, hotelLocationLabel, hotelRoomOccupancy, hotelRoomTypeName, propertyTypeOf, propertyTypes, roomDetailsOnRequest } from '../data/hotelRegistration'
 import { providedDestinationPhotos } from '../data/previewPhotos'
 import TripPlanner from '../components/TripPlanner'
+import OfferBanner from '../components/OfferBanner'
+import WhyChooseAvelof from '../components/WhyChooseAvelof'
 import OfferPrice from '../components/OfferPrice'
 import HotelRates from '../components/HotelRates'
 import HotelCompareLink from '../components/HotelCompareLink'
@@ -99,47 +100,17 @@ export function CatalogCard({ item: initialItem, kind, disabled }: { item: Catal
   )
 }
 
-const reasons: { icon: LucideIcon; title: string; text: string }[] = [
-  { icon: Compass, title: 'Born and rooted in Kashmir', text: 'Local knowledge, built by people who call the valley home.' },
-  { icon: CircleCheck, title: 'No hidden charges', text: 'Clear inclusions and exclusions, explained upfront.' },
-  { icon: Phone, title: '24/7 support', text: 'A reachable local team before and during your trip.' },
-  { icon: ShieldCheck, title: 'Your safety first', text: 'Routes, weather and activities checked with care.' },
-  { icon: CreditCard, title: '20% advance', text: '80% after the trip, with payment terms visible.' },
-  { icon: BedDouble, title: 'Exact hotel names before you book', text: 'Check the property and amenities before you confirm.' },
-]
-
 export function HomePage() {
   const { openBooking, maintenanceMode } = useOutletContext<SiteContext>()
   const tourPackages = useTourPackages()
   const [showAllShortcuts, setShowAllShortcuts] = useState(false)
-  const [activeReason, setActiveReason] = useState(0)
-
-  useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const timer = window.setInterval(() => setActiveReason((current) => (current + 1) % reasons.length), 2000)
-    return () => window.clearInterval(timer)
-  }, [])
-
   return <>
     <HolidayDestinations destination="kashmir" />
-    <section className="home-hero">
-      <div className="hero-content page-width"><Eyebrow>Your Kashmir, thoughtfully planned</Eyebrow><h1>Experience Kashmir<br /><em>Beyond Expectations.</em></h1><p>Where Kashmir&apos;s natural beauty meets warm hospitality, memorable stays and genuine local care.</p>
-      </div>
+    <section className="home-hero home-offer-hero">
+      <div className="hero-content page-width"><Eyebrow>Your Kashmir, thoughtfully planned</Eyebrow></div>
+      <OfferBanner />
     </section>
-    <section className="reasons-band" id="why-choose">
-      <div className="page-width reasons-strip">
-        <p className="reasons-label">Why choose AVELOF</p>
-        <div className="reason-grid">
-          {reasons.map((reason, index) => {
-            const Icon = reason.icon
-            return <article key={reason.title} className={index === activeReason ? 'is-active' : undefined}><span><Icon size={20} aria-hidden="true" /></span><div><h3>{reason.title}</h3><p>{reason.text}</p></div></article>
-          })}
-        </div>
-        <div className="reason-dots" role="group" aria-label="Choose a reason to view">
-          {reasons.map((reason, index) => <button key={reason.title} type="button" aria-label={`Show ${reason.title}`} aria-current={index === activeReason} onClick={() => setActiveReason(index)} />)}
-        </div>
-      </div>
-    </section>
+    <WhyChooseAvelof />
     <section className="home-shortcuts">
       <nav id="home-shortcut-options" className="home-shortcut-grid page-width" aria-label="Explore AVELOF">
         <Link className="home-shortcut-link" to="/kashmir-trip-planner"><span className="home-shortcut-icon"><span className="quick-plan-timer" aria-hidden="true"><Timer size={26} /><span>30</span></span></span><span>Plan in 30 Seconds</span></Link>

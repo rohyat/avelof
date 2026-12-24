@@ -10,17 +10,7 @@ import { usePricing, useTourPackages } from '../services/pricingContext'
 import { PricingNotice } from './PricingProvider'
 import { useRegisteredHotels } from '../services/hotelService'
 import { selectFeaturedHotels } from '../services/featuredHotels'
-import { business } from '../config'
-import { createWhatsAppUrl } from '../services/bookingService'
-import WhatsAppIcon from './WhatsAppIcon'
-
 const startingCab = rentalCars.reduce((lowest, car) => car.price < lowest.price ? car : lowest)
-
-function SocialIcon({ platform }: { platform: 'instagram' | 'facebook' }) {
-  return <svg className="offer-social-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-    {platform === 'instagram' ? <><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" /></> : <path d="M14 21v-8h3l.5-4H14V7c0-1 .5-2 2-2h2V1.5A25 25 0 0 0 15 1c-3 0-5 2-5 5v3H7v4h3v8" />}
-  </svg>
-}
 
 interface BannerOffer {
   id: string
@@ -116,11 +106,6 @@ export default function OfferBanner() {
       '--snow-turn': `${index % 2 ? -90 : 90}deg`,
       '--snow-delay': `${-index * 2.7}s`,
     } as CSSProperties}><Snowflake size={12} strokeWidth={1.5} /></span>)}</div>
-    <div className="offer-banner-heading">
-      <div className="offer-social">
-        <span className="offer-social-follow"><a href={business.instagram} target="_blank" rel="noopener noreferrer"><SocialIcon platform="instagram" /> Instagram<span className="sr-only"> (opens in a new tab)</span></a><a href={createWhatsAppUrl(`Hello ${business.name}, I found you through the ${business.name} website.`)} target="_blank" rel="noopener noreferrer"><WhatsAppIcon size={16} /> WhatsApp<span className="sr-only"> (opens in a new tab)</span></a><a href={business.facebook} target="_blank" rel="noopener noreferrer"><SocialIcon platform="facebook" /> Facebook<span className="sr-only"> (opens in a new tab)</span></a></span>
-      </div>
-    </div>
     <div className="offer-carousel" role="region" aria-roledescription="carousel" aria-label="Packages, hotels and cabs offers"
       onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
       onPointerDownCapture={() => setFocused(false)}

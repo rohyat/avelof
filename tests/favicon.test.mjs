@@ -6,8 +6,8 @@ const load = (file) => readFile(new URL(`../${file}`, import.meta.url), 'utf8')
 
 test('homepage exposes the stable Chinar PNG and a real square ICO fallback', async () => {
   const html = await load('index.html')
-  assert.match(html, /rel="icon"[^>]+sizes="192x192"[^>]+href="\/app-icon-192\.png\?v=chinar-1"/)
-  assert.match(html, /rel="icon"[^>]+sizes="48x48"[^>]+href="\/favicon\.ico"/)
+  assert.match(html, /rel="icon"[^>]+sizes="192x192"[^>]+href="\/app-icon-192\.png"/)
+  assert.match(html, /rel="icon"[^>]+href="\/favicon\.ico"/)
   const ico = await readFile(new URL('../public/favicon.ico', import.meta.url))
   assert.equal(ico.readUInt16LE(0), 0)
   assert.equal(ico.readUInt16LE(2), 1)

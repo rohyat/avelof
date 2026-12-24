@@ -29,9 +29,9 @@ test('public app registers its worker and advertises versioned Chinar icons', as
       }, icon.src)
       assert.equal(image, icon.sizes)
     }
-    for (const rel of ['icon', 'apple-touch-icon']) {
-      assert.ok((await page.locator(`link[rel="${rel}"]`).getAttribute('href')).includes('?v=chinar-1'))
-    }
+    const iconHrefs = await page.locator('link[rel="icon"], link[rel="apple-touch-icon"]').evaluateAll((links) => links.map((link) => link.getAttribute('href')))
+    assert.ok(iconHrefs.includes('/app-icon-192.png'))
+    assert.ok(iconHrefs.includes('/apple-touch-icon.png'))
     const workerSource = await (await page.request.get(worker)).text()
     assert.ok(workerSource.includes("icon: '/app-icon-192.png?v=chinar-1'"))
     assert.ok(workerSource.includes("badge: '/app-icon-192.png?v=chinar-1'"))
@@ -60,7 +60,7 @@ test('install prompt handles acceptance, cancellation, errors and completed inst
       await dialog.getByRole('button', { name: 'Install AVELOF', exact: true }).click()
       const message = outcome === 'accepted' ? 'Installation requested.'
         : outcome === 'dismissed' ? 'Installation cancelled.' : 'The install prompt could not open.'
-      await page.waitForFunction((message) => document.querySelector('[role="status"]')?.textContent.includes(message), message)
+      await dialog.getByRole('status').filter({ hasText: message }).waitFor()
       assert.equal(await dialog.getByRole('button', { name: 'Install AVELOF', exact: true }).count(), 0)
     }
     await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')))
