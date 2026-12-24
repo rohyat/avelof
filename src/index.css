@@ -212,8 +212,8 @@ img { display: block; max-width: 100%; }
   .offer-social-follow { justify-content: center; }
 }
 .offer-carousel { min-width: 0; position: relative; }
-.offer-swipe-prompt { position: absolute; bottom: 40px; left: 50%; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-radius: 99px; background: #fff3cf; color: #123e39; font-size: 12px; font-weight: 600; white-space: nowrap; transform: translateX(-50%); box-shadow: 0 4px 14px rgba(0, 0, 0, .2); }
-.offer-swipe-prompt button { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
+.offer-carousel .offer-tile { padding-right: 46px; }
+.offer-edge-next { position: absolute; top: 50%; right: 4px; z-index: 2; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; color: #123e39; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.25); transform: translateY(-50%); cursor: pointer; }
 .offer-rail { display: grid; grid-auto-flow: column; grid-auto-columns: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-inline: contain; }
 .offer-rail::-webkit-scrollbar { display: none; }
 .offer-tile { min-width: 0; min-height: 84px; display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px; border: 1px solid #b7d5df; border-radius: 6px; background: #f7fcff; color: var(--forest-deep); scroll-snap-align: start; }
@@ -702,13 +702,13 @@ body.enquiry-open { overflow: hidden; }
 .reason-dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%; background: #b9cbc2; cursor: pointer; transition: width 0.3s ease, background 0.3s ease; }
 .reason-dots button[aria-current="true"] { width: 22px; border-radius: 4px; background: var(--forest); }
 .reason-dots button:focus-visible { outline: 2px solid var(--forest); outline-offset: 3px; }
-@media (max-width: 760px) {
+@media (max-width: 600px) {
   .reasons-strip { align-items: center; text-align: center; }
   .reasons-label { font-size: 17px; }
   .reason-grid article { flex-direction: column; gap: 6px; padding: 8px 12px; }
   .reason-grid p { font-size: 13px; white-space: normal; overflow: visible; }
 }
-@media (min-width: 761px) {
+@media (min-width: 601px) {
   .reasons-strip { align-items: center; text-align: center; }
   .reason-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; width: min(100%, 980px); margin-inline: auto; }
   .reason-grid article { grid-area: auto; flex-direction: column; gap: 8px; padding: 18px 20px; visibility: visible; opacity: 1; animation: none; }
