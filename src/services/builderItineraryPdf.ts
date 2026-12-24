@@ -461,7 +461,10 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       box(14, top + headingHeight, 182, height - headingHeight, pale)
       text(stayLabel, 20, top + headingHeight + 11, { size: 17, serif: true, color: forest, width: 170 })
       text(hasExactName ? 'Exact property requested.' : 'Choose a specific property or enter its exact name.', 20, top + headingHeight + stayLabelHeight + 15, { size: 9, color: muted, width: 170 })
-      if (group.propertyType !== 'Houseboat') button('Click here to check hotels & amenities >', `${business.website}/hotels`, 20, top + headingHeight + stayLabelHeight + 22, 105, 9, 8.5)
+      if (group.propertyType !== 'Houseboat') {
+        button('Click here to check hotels & amenities >', `${business.website}/hotels`, 20, top + headingHeight + stayLabelHeight + 22, 105, 9, 8.5)
+        pdf.link(14, top + headingHeight, 182, height - headingHeight, { url: `${business.website}/hotels` })
+      }
     }
     group.hotels.forEach((hotel, i) => {
       const x = 14 + i * 62
@@ -471,6 +474,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       text(hotel.name, x + 3, photoY + 36, { size: 12, serif: true, width: 52, color: forest })
       text(hotel.category ?? '', x + 3, photoY + 36 + nameHeight, { size: 8, color: muted })
       button('Check hotel & amenities >', `${business.website}/hotels/${hotel.id}`, x + 3, photoY + 41 + nameHeight, 52, 7, 7.5)
+      pdf.link(x, photoY, 58, height - headingHeight, { url: `${business.website}/hotels/${hotel.id}` })
     })
     y += height + 6
   }
