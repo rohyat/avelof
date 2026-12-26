@@ -300,7 +300,8 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   while (lines(data.guestName, 105, guestSize, true).length > 1 && guestSize > 5) guestSize -= 0.5
   text(data.guestName, 15, 31, { size: guestSize, bold: true, color: white, width: 105 })
   text(`${data.days.length} DAYS / ${nights} ${nights === 1 ? 'NIGHT' : 'NIGHTS'}`, 196, 12, { size: 10, color: white, align: 'right' })
-  text(`${data.travellers} GUESTS${data.travelDate ? ` / ${data.travelDate}` : ''}`, 196, 19, { size: 8, color: yellow, align: 'right' })
+  const tripMonth = data.travelDate ? new Date(`${data.travelDate}T00:00:00Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }).toUpperCase() : ''
+  text(`${data.travellers} GUESTS${tripMonth ? ` / ${tripMonth}` : ''}`, 196, 19, { size: 8, color: yellow, align: 'right' })
   box(126, 24.5, 82, 8, white, 3.5)
   pdf.setDrawColor(gold[0], gold[1], gold[2]); pdf.setLineWidth(0.35); pdf.roundedRect(126, 24.5, 82, 8, 3.5, 3.5, 'S')
   pdf.setDrawColor(muted[0], muted[1], muted[2]); pdf.setLineWidth(0.35)

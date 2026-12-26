@@ -7,7 +7,7 @@ const fieldNames: Record<string, string> = {
   numAdults: 'Number of adults', numChildren: 'Number of children',
   pricePerAdult: 'Price per adult', pricePerChild: 'Price per child',
   roomsPerNight: 'Rooms per night', roomTypes: 'Room types', roomExtraBeds: 'Room extra beds',
-  pricePerPerson: 'Price per person', travelDate: 'Arrival date', advancePercent: 'Advance payment',
+  pricePerPerson: 'Price per person', travelDate: 'Trip month', advancePercent: 'Advance payment',
   transport: 'Transport', tier: 'Package tier', arrivalLocation: 'Arrival location',
   dayType: 'day type', destination: 'destination', overnight: 'overnight stay',
   overnightType: 'stay type', detail: 'description', bullets: 'sightseeing', image: 'photo',
