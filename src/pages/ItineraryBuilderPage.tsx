@@ -14,11 +14,14 @@ import type { BuilderDay, ItineraryDraft, ItineraryRoomType } from '../services/
 import { HotelError, hotelErrorText, loadPublicHotels, requestHotel, toCatalogHotel } from '../services/hotelService'
 import type { Hotel } from '../types'
 import ItineraryTemplates from '../components/ItineraryTemplates'
+import DateCalendarInput from '../components/DateCalendarInput'
 import AdminSectionNav from '../components/AdminSectionNav'
 import { canSharePdf, pdfFile, sharePdf } from '../services/pdfSharing'
 import { guestFieldsSchema } from '../services/guestSchema'
 import { createGuest } from '../services/guestService'
 import './itineraryBuilder.css'
+
+const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10)
 
 const textLines = (value: string) => value.split('\n').map(line => line.trim()).filter(Boolean)
 const vehicleItemIds = ['chain-vehicle', 'sonamarg-chain', 'pahalgam-union']
@@ -179,7 +182,7 @@ export default function ItineraryBuilderPage() {
     setGuestError('')
     if (!numberInputs.travellers.trim() || Number(dayCountInput) !== draft.days.length) { setGuestError('Check the number of guests and days before saving.'); return }
     if (draft.pricePerAdult === undefined && draft.pricePerPerson === 0) { setGuestError('Enter the price per adult before saving the guest.'); return }
-    const parsed = guestFieldsSchema.safeParse({ name: draft.guestName, phone: guestPhone, startDate: draft.travelDate, endDate: draft.travelEndDate, days: draft.days.length, people: draft.travellers, pricePerPerson: getPackagePricing(draft).adult, ticketsBooked: draft.ticketsBooked, comment: 'Shared the package' })
+    const parsed = guestFieldsSchema.safeParse({ name: draft.guestName, phone: guestPhone, startDate: draft.travelDate, endDate: draft.travelDate ? addDays(draft.travelDate, draft.days.length - 1) : '', days: draft.days.length, people: draft.travellers, pricePerPerson: getPackagePricing(draft).adult, ticketsBooked: draft.ticketsBooked, comment: 'Shared the package' })
     if (!parsed.success) { setGuestError(parsed.error.issues.map(issue => issue.message).join(' ')); return }
     const currentFingerprint = JSON.stringify(parsed.data)
     if (guestPending.current.fingerprint && guestPending.current.fingerprint !== currentFingerprint) guestPending.current.id = crypto.randomUUID()
@@ -241,8 +244,8 @@ export default function ItineraryBuilderPage() {
               {(draft.numChildren ?? 0) > 0 && <label>Price per child 7-15 (INR)<input type="number" min={0} max={10000000} step="0.01" value={draft.pricePerChild ?? ''} onChange={event => edit({ ...draft, pricePerChild: event.target.value ? Number(event.target.value) : undefined })} placeholder="Leave empty for 50% of adult price" /></label>}
               <label>Rooms per night<input type="number" min={1} max={100} step={1} value={numberInputs.roomsPerNight} onBlur={() => normalizeNumber('roomsPerNight')} onChange={event => changeNumber('roomsPerNight', event.target.value)} /></label>
               <p>One room count applies to every overnight stay. Required when accommodation is included.</p>
-              <label>Arrival date (optional)<input type="date" value={draft.travelDate} onChange={event => edit({ ...draft, travelDate: event.target.value })} /></label>
-              <label>Departure date (optional)<input type="date" min={draft.travelDate || undefined} value={draft.travelEndDate} onChange={event => edit({ ...draft, travelEndDate: event.target.value })} /></label>
+              <DateCalendarInput label="Trip start date (optional)" name="travelDate" value={draft.travelDate} onChange={date => edit({ ...draft, travelDate: date })} helpText="Choose the first day of the trip. The end date follows from the number of days." showTextTrigger={false} />
+              {draft.travelDate && <p>Trip ends: {addDays(draft.travelDate, draft.days.length - 1)}</p>}
               <label>Tickets booked<select value={draft.ticketsBooked} onChange={event => edit({ ...draft, ticketsBooked: event.target.value === 'yes' ? 'yes' : 'not-sure' })}><option value="yes">Yes</option><option value="not-sure">Not sure</option></select></label>
               <label>Advance payment (%)<input type="number" min={0} max={100} value={numberInputs.advancePercent} onBlur={() => normalizeNumber('advancePercent')} onChange={event => changeNumber('advancePercent', event.target.value)} /></label>
               <label>Transport<select value={draft.transport} onChange={event => edit({ ...draft, transport: event.target.value })}>{rentalCars.map(vehicle => <option key={vehicle.id} value={vehicle.name}>{vehicle.category === 'Sedan' ? `Sedan (${vehicle.name})` : vehicle.name}</option>)}</select></label>

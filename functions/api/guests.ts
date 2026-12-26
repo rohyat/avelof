@@ -33,7 +33,7 @@ export const onRequest: PagesFunction<AccessEnv> = async ({ request, env }) => {
         const { page, search } = listing.data
         const where = 'WHERE instr(lower(name), lower(?)) > 0 OR instr(phone, ?) > 0'
         const total = await DB.prepare(`SELECT count(*) AS total FROM guest_management ${where}`).bind(search, search).first<{ total: number }>()
-        const rows = await DB.prepare(`SELECT ${columns} FROM guest_management ${where} ORDER BY updated_at DESC, id DESC LIMIT 25 OFFSET ?`).bind(search, search, (page - 1) * 25).all()
+        const rows = await DB.prepare(`SELECT ${columns} FROM guest_management ${where} ORDER BY last_called_at DESC, updated_at DESC, id DESC LIMIT 25 OFFSET ?`).bind(search, search, (page - 1) * 25).all()
         return privateReply({ guests: rows.results.map(row => guestRecordSchema.parse(row)), total: total?.total ?? 0, page, pageSize: 25 })
       }
       const called = callSchema.safeParse(input)
