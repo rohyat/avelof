@@ -111,7 +111,8 @@ export function useRegisteredHotels(enabled: boolean, id?: string, region: Regio
   const [state, setState] = useState<{ key: string; hotels: Hotel[]; loading: boolean; error: string }>({ key: '', hotels: [], loading: enabled, error: '' })
   const [revision, setRevision] = useState(0)
   useEffect(() => {
-    const refresh = () => { if (enabled) { setState({ key, hotels: [], loading: true, error: '' }); setRevision((value) => value + 1) } }
+    // Background refresh keeps the current hotel cards and photos on screen until the new list arrives.
+    const refresh = () => { if (enabled) setRevision((value) => value + 1) }
     window.addEventListener('focus', refresh)
     window.addEventListener('avelof-pricing-updated', refresh)
     return () => { window.removeEventListener('focus', refresh); window.removeEventListener('avelof-pricing-updated', refresh) }

@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { ChevronDown, ChevronLeft, ChevronRight, Pencil, Phone, Plus, RefreshCw, Save, Search, Trash2, X } from 'lucide-react'
 import { guestFieldsSchema } from '../services/guestSchema'
 import type { GuestFields, GuestRecord } from '../services/guestSchema'
-import { createGuest, deleteGuest, listGuests, resetGuests, updateGuest } from '../services/guestService'
+import { createGuest, deleteGuest, listGuests, markGuestCalled, resetGuests, updateGuest } from '../services/guestService'
 import { HotelError } from '../services/hotelService'
 import AdminSectionNav from '../components/AdminSectionNav'
 import './guestManagement.css'
@@ -91,6 +91,12 @@ export default function GuestManagementPage() {
     catch (failure) { handleError(failure) }
     finally { inFlight.current = false; setBusy(false) }
   }
+  async function recordCall(record: GuestRecord) {
+    try {
+      const guest = await markGuestCalled(record.id)
+      setListing(current => current && { ...current, guests: current.guests.map(item => item.id === guest.id ? guest : item) })
+    } catch (failure) { handleError(failure) }
+  }
   function change(key: keyof Pick<Editor, keyof GuestFields>, value: string) {
     setEditor(current => current ? { ...current, [key]: value } : current)
   }
@@ -130,7 +136,7 @@ export default function GuestManagementPage() {
         {listing.guests.length ? <ul className="guest-list">{listing.guests.map(record => {
           const isExpanded = expanded.includes(record.id)
           return <li className="guest-record" key={record.id}>
-            <div className="guest-summary"><strong className="guest-name">{record.name}</strong><a className="guest-phone" href={`tel:+91${record.phone}`} aria-label={`Call ${record.phone}`}><Phone size={15} aria-hidden="true" /> {record.phone}</a><button type="button" className="guest-expand" aria-label={`${isExpanded ? 'View less' : 'View more'} details for ${record.name}`} aria-expanded={isExpanded} aria-controls={`guest-details-${record.id}`} onClick={() => setExpanded(current => current.includes(record.id) ? current.filter(id => id !== record.id) : [...current, record.id])}>{isExpanded ? 'View less' : 'View more'} <ChevronDown size={16} aria-hidden="true" /></button></div>
+            <div className="guest-summary"><strong className="guest-name">{record.name}</strong><div className="guest-contact"><a className="guest-phone" href={`tel:+91${record.phone}`} aria-label={`Call ${record.phone}`} onClick={() => void recordCall(record)}><Phone size={15} aria-hidden="true" /> {record.phone}</a><span className="guest-last-called">{record.lastCalledAt ? `Last called ${new Date(record.lastCalledAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}` : 'Not called yet'}</span></div><button type="button" className="guest-expand" aria-label={`${isExpanded ? 'View less' : 'View more'} details for ${record.name}`} aria-expanded={isExpanded} aria-controls={`guest-details-${record.id}`} onClick={() => setExpanded(current => current.includes(record.id) ? current.filter(id => id !== record.id) : [...current, record.id])}>{isExpanded ? 'View less' : 'View more'} <ChevronDown size={16} aria-hidden="true" /></button></div>
             <div className="guest-details" id={`guest-details-${record.id}`} hidden={!isExpanded}>
               <dl className="guest-details-grid"><div><dt>Start date</dt><dd>{record.startDate || 'Not set'}</dd></div><div><dt>End date</dt><dd>{record.endDate || 'Not set'}</dd></div><div><dt>Tickets booked</dt><dd>{record.ticketsBooked === 'yes' ? 'Yes' : 'Not sure'}</dd></div><div><dt>Days</dt><dd>{record.days}</dd></div><div><dt>People</dt><dd>{record.people}</dd></div><div><dt>Price per person</dt><dd>₹{record.pricePerPerson.toLocaleString('en-IN')}</dd></div><div><dt>Updated</dt><dd>{new Date(record.updatedAt).toLocaleDateString('en-IN')}</dd></div></dl>
               <div className="guest-comment"><strong>Latest comment</strong><div className="guest-note"><span>{record.comment || '—'}</span><button type="button" className="guest-note-edit" title={`Edit comment for ${record.name}`} aria-label={`Edit comment for ${record.name}`} disabled={busy} onClick={() => edit(record, 'comment')}><Pencil size={14} aria-hidden="true" /> Edit comment</button></div></div>

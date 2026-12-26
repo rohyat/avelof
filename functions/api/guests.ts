@@ -4,8 +4,9 @@ import { isAdmin, privateReply, sameOrigin } from '../_lib/enquiryAccess.ts'
 import type { AccessEnv } from '../_lib/enquiryAccess.ts'
 import { limitedBody } from '../_lib/hotelRegistration.ts'
 
-const columns = 'id, name, phone, start_date AS startDate, end_date AS endDate, days, people, price_per_person AS pricePerPerson, tickets_booked AS ticketsBooked, comment, version, created_at AS createdAt, updated_at AS updatedAt'
+const columns = 'id, name, phone, start_date AS startDate, end_date AS endDate, days, people, price_per_person AS pricePerPerson, tickets_booked AS ticketsBooked, comment, version, created_at AS createdAt, updated_at AS updatedAt, last_called_at AS lastCalledAt'
 const listSchema = z.object({ action: z.literal('list'), page: z.number().int().min(1).max(10000), search: z.string().trim().max(60) }).strict()
+const callSchema = z.object({ action: z.literal('call'), id: z.uuidv4() }).strict()
 const createSchema = guestCreateSchema.extend({ action: z.literal('create') }).strict()
 const deleteSchema = z.union([
   z.object({ id: z.uuidv4(), version: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER) }).strict(),
@@ -34,6 +35,11 @@ export const onRequest: PagesFunction<AccessEnv> = async ({ request, env }) => {
         const total = await DB.prepare(`SELECT count(*) AS total FROM guest_management ${where}`).bind(search, search).first<{ total: number }>()
         const rows = await DB.prepare(`SELECT ${columns} FROM guest_management ${where} ORDER BY updated_at DESC, id DESC LIMIT 25 OFFSET ?`).bind(search, search, (page - 1) * 25).all()
         return privateReply({ guests: rows.results.map(row => guestRecordSchema.parse(row)), total: total?.total ?? 0, page, pageSize: 25 })
+      }
+      const called = callSchema.safeParse(input)
+      if (called.success) {
+        const row = await DB.prepare(`UPDATE guest_management SET last_called_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ? RETURNING ${columns}`).bind(called.data.id).first()
+        return row ? privateReply({ guest: guestRecordSchema.parse(row) }) : privateReply({ error: 'This guest was deleted. Refresh the list.' }, 409)
       }
       const parsed = createSchema.safeParse(input)
       if (!parsed.success) return privateReply({ error: 'Check the guest name, phone, trip details and price.' }, 400)

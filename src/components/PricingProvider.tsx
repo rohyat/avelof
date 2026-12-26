@@ -11,9 +11,13 @@ export default function PricingProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
   const [revision, setRevision] = useState(0)
   const pendingRequest = useRef<AbortController | null>(null)
+  const hasSettings = useRef(false)
   const reload = useCallback(() => { setLoading(true); setError(''); setRevision((value) => value + 1) }, [])
+  // Background refresh keeps the current prices and photos on screen instead of clearing the catalog.
+  const refresh = useCallback(() => setRevision((value) => value + 1), [])
   const saved = useCallback((next: PricingSettings) => {
     pendingRequest.current?.abort()
+    hasSettings.current = true
     setSettings(next); setLoading(false); setError('')
     window.dispatchEvent(new Event('avelof-pricing-updated'))
   }, [])
@@ -21,16 +25,16 @@ export default function PricingProvider({ children }: { children: ReactNode }) {
     const controller = new AbortController()
     pendingRequest.current = controller
     requestHotel('/api/pricing', 'GET', undefined, controller.signal)
-      .then((response) => { if (!controller.signal.aborted) { setSettings(pricingSettingsSchema.parse(response)); setError('') } })
-      .catch((failure: unknown) => { if (!controller.signal.aborted) { setSettings(null); setError(hotelErrorText(failure)) } })
+      .then((response) => { if (!controller.signal.aborted) { hasSettings.current = true; setSettings(pricingSettingsSchema.parse(response)); setError('') } })
+      .catch((failure: unknown) => { if (!controller.signal.aborted && !hasSettings.current) { setSettings(null); setError(hotelErrorText(failure)) } })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [revision])
   useEffect(() => {
-    const refresh = () => { if (document.visibilityState === 'visible') reload() }
-    window.addEventListener('focus', refresh)
-    return () => window.removeEventListener('focus', refresh)
-  }, [reload])
+    const onFocus = () => { if (document.visibilityState === 'visible') refresh() }
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [refresh])
   return <pricingContext.Provider value={{ settings, loading, error, reload, saved }}>{children}</pricingContext.Provider>
 }
 

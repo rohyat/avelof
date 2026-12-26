@@ -81,9 +81,13 @@ test('guest management is private, validates and persists only follow-up details
     assert.equal((await listing.json()).guests[0].id, guest.id)
     assert.equal((await (await request('POST', { action: 'list', page: 1, search: 'missing' })).json()).total, 0)
     const changed = { ...guest, comment: 'Call back tomorrow', pricePerPerson: 9000 }
-    delete changed.createdAt; delete changed.updatedAt
+    delete changed.createdAt; delete changed.updatedAt; delete changed.lastCalledAt
     assert.equal((await request('PATCH', changed)).status, 200)
     assert.equal((await request('PATCH', changed)).status, 409)
+    const called = await request('POST', { action: 'call', id: guest.id })
+    assert.equal(called.status, 200)
+    assert.notEqual((await called.json()).guest.lastCalledAt, '')
+    assert.equal((await request('POST', { action: 'call', id: crypto.randomUUID() })).status, 409)
     assert.equal((await request('DELETE', { id: guest.id, version: 0 })).status, 409)
     assert.equal((await request('DELETE', { id: guest.id, version: 1 })).status, 200)
     assert.equal(DB.sqlite.prepare('SELECT count(*) AS total FROM guest_management').get().total, 0)

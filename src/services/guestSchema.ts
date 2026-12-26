@@ -15,6 +15,6 @@ export const guestFieldsSchema = z.object({
 
 export const guestCreateSchema = guestFieldsSchema.extend({ id: z.uuidv4().toLowerCase() }).strict()
 export const guestUpdateSchema = guestCreateSchema.extend({ version: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER) }).strict()
-export const guestRecordSchema = guestUpdateSchema.extend({ createdAt: z.string(), updatedAt: z.string() }).strict()
+export const guestRecordSchema = guestUpdateSchema.extend({ createdAt: z.string(), updatedAt: z.string(), lastCalledAt: z.string() }).strict()
 export type GuestFields = z.infer<typeof guestFieldsSchema>
 export type GuestRecord = z.infer<typeof guestRecordSchema>

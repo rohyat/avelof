@@ -14,6 +14,9 @@ export async function createGuest(id: string, fields: GuestFields) {
   if (guest.id !== id) throw new HotelError('Guest storage could not be confirmed. Retry with the same details.', 503)
   return guest
 }
+export async function markGuestCalled(id: string) {
+  return responseSchema.parse(await requestHotel('/api/guests', 'POST', { action: 'call', id })).guest
+}
 export async function updateGuest(guest: GuestRecord, fields: GuestFields) {
   return responseSchema.parse(await requestHotel('/api/guests', 'PATCH', { id: guest.id, version: guest.version, ...fields })).guest
 }
