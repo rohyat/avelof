@@ -429,13 +429,15 @@ export default function ItineraryBuilderPage() {
           </div>}
           {previewError && <p className="enquiry-error" role="alert">{previewError} <button type="button" onClick={() => setRevision(value => value + 1)}>Retry preview</button></p>}
           {(!previewCurrent || rendering) && !validationError && !previewError && <p role="status">{loaded ? 'Updating PDF preview...' : 'Waiting for hotel data...'}</p>}
-          {previewCurrent && preview && <>
-            <a className="button button-dark" href={preview.url} download={itineraryPdfFilename(draft.guestName)} onClick={() => setDownloadedFingerprint(fingerprint)}><Download size={16} /> Download itinerary PDF</a>
-            <button type="button" className="button button-outline" disabled={sharing} onClick={shareItinerary}><Share2 size={16} /> {sharing ? 'Sharing...' : 'Share itinerary PDF'}</button>
-            {!canSharePdf(preview.file) && <p>This browser has no PDF share menu. Open this page in a supported mobile browser to share without downloading. Tap Share for details.</p>}
-            {shareError && <p className="enquiry-error" role="alert">{shareError}</p>}
+          {preview && !validationError && <>
+            {previewCurrent && <>
+              <a className="button button-dark" href={preview.url} download={itineraryPdfFilename(draft.guestName)} onClick={() => setDownloadedFingerprint(fingerprint)}><Download size={16} /> Download itinerary PDF</a>
+              <button type="button" className="button button-outline" disabled={sharing} onClick={shareItinerary}><Share2 size={16} /> {sharing ? 'Sharing...' : 'Share itinerary PDF'}</button>
+              {!canSharePdf(preview.file) && <p>This browser has no PDF share menu. Open this page in a supported mobile browser to share without downloading. Tap Share for details.</p>}
+              {shareError && <p className="enquiry-error" role="alert">{shareError}</p>}
+            </>}
             <a className="text-link" href={preview.url} target="_blank" rel="noreferrer">Open full-size PDF</a>
-            <iframe src={preview.url} title="Itinerary PDF preview" />
+            <iframe className={previewCurrent ? undefined : 'is-updating'} src={preview.url} title="Itinerary PDF preview" />
           </>}
         </aside>
       </div>

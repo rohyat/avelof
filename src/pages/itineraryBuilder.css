@@ -68,7 +68,8 @@
 .itinerary-workspace .itinerary-builder-preview { padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--ivory); box-shadow: 0 12px 30px rgb(16 49 43 / 6%); scroll-margin-top: 105px; }
 .itinerary-workspace .itinerary-builder-preview h2 { font-size: 20px; color: var(--forest); }
 .itinerary-workspace .itinerary-builder-preview .button { justify-content: center; }
-.itinerary-workspace .itinerary-builder-preview iframe { border-radius: 12px; height: 65vh; }
+.itinerary-workspace .itinerary-builder-preview iframe { border-radius: 12px; height: 65vh; transition: opacity 0.2s; }
+.itinerary-workspace .itinerary-builder-preview iframe.is-updating { opacity: 0.55; }
 @media (max-width: 480px) { .itinerary-workspace .itinerary-editor-section { padding: 16px; } .itinerary-workspace .itinerary-day-editor { padding: 12px; } .itinerary-workspace .itinerary-builder-preview { padding: 14px; } }
 .receipt-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
 .receipt-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
