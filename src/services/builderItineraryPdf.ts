@@ -645,14 +645,18 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   checklistHeadings()
   const inclusionClosing = 'Would you like anything else included? Let us know; we are happy to add it to your package.'
   const gondolaNoteGap = gondolaIncluded ? 0 : 5
-  const gondolaNoteHeight = gondolaIncluded ? 0 : 60
+  const gondolaNoteHeight = gondolaIncluded ? 0 : 52
   const closingNoteHeight = Math.max(14, lines(inclusionClosing, 172, 8.5, true).length * 8.5 * 0.45864 + 7)
   const reservedChecklistHeight = gondolaNoteGap + gondolaNoteHeight + closingNoteHeight + 4
   const rowLimit = 260 - reservedChecklistHeight
   let checklistFontSize = 9
-  const rowHeight = (item: string) => lines(item, 68, checklistFontSize).length * checklistFontSize * 0.45864 + 6
+  let checklistPadding = 6
+  const rowHeight = (item: string) => lines(item, 68, checklistFontSize).length * checklistFontSize * 0.45864 + checklistPadding
   const columnHeight = (items: string[]) => items.reduce((sum, item) => sum + rowHeight(item), 0)
-  while (checklistFontSize > 7.5 && 78 + Math.max(columnHeight(inclusions), columnHeight(exclusions)) > rowLimit) checklistFontSize -= 0.5
+  while (78 + Math.max(columnHeight(inclusions), columnHeight(exclusions)) > rowLimit && (checklistFontSize > 6 || checklistPadding > 2)) {
+    if (checklistFontSize > 6) checklistFontSize -= 0.5
+    else checklistPadding -= 0.5
+  }
   if (!inclusions.length) text('No listed services included.', 19, y + 7, { size: 9, width: 75, color: muted })
   if (!exclusions.length) text('No listed exclusions.', 112, y + 7, { size: 9, width: 75, color: muted })
   const drawColumn = (items: string[], start: number, column: number, top: number) => {
@@ -698,14 +702,14 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     text('GULMARG GONDOLA TICKETS', 29, y + 11, { size: 11, bold: true, color: forest })
     text('Per person, subject to availability and separate from the package price.', 29, y + 16.5, { size: 7.5, color: ink, width: 160 })
     const priceTile = (x: number, label: string, price: number, note: string, highlight: boolean) => {
-      box(x, y + 21, 84, 25, highlight ? forest : white, 2)
-      text(label, x + 5, y + 26, { size: 7, bold: true, color: highlight ? goldPale : muted })
-      text(money(price), x + 5, y + 35, { size: 15, bold: true, color: highlight ? white : forest })
-      text(note, x + 5, y + 41, { size: 7, color: highlight ? goldPale : muted })
+      box(x, y + 20, 84, 16, highlight ? forest : white, 2)
+      text(label, x + 5, y + 24.5, { size: 7, bold: true, color: highlight ? goldPale : muted })
+      text(money(price), x + 5, y + 30, { size: 13, bold: true, color: highlight ? white : forest })
+      text(note, x + 5, y + 34.5, { size: 7, color: highlight ? goldPale : muted })
     }
     priceTile(19, 'PHASE 1', gondolaPhasePrices.phase1, 'Per person', false)
     priceTile(107, 'PHASE 1 + PHASE 2', gondolaPhasePrices.phase2, 'Per person, includes Phase 1', true)
-    button('Click here to check availability on the official website and book your slot >', gondolaAvailabilityUrl, 19, y + 50, 172, 7, 8)
+    button('Click here to check availability on the official website and book your slot >', gondolaAvailabilityUrl, 19, y + 41, 172, 7, 8)
     y += gondolaNoteHeight + 4
   }
   box(14, y, 182, closingNoteHeight, pale, 1)
@@ -745,6 +749,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       return [item.label]
     }
     if (item.id === 'shikara') return [item.label === 'Complementary one-hour Shikara ride' ? 'One-hour Shikara ride' : item.label]
+    if (item.id === 'gondola') return ['Gulmarg Gondola tickets']
     return []
   })
 
