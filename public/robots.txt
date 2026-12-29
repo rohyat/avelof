@@ -1,2 +1,9 @@
 User-agent: *
 Allow: /
+Disallow: /admin/
+Disallow: /my-enquiries
+Disallow: /hotel-status
+Disallow: /driver-status
+Disallow: /business-status
+
+Sitemap: https://avelof.pages.dev/sitemap.xml
