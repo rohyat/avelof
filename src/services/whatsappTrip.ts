@@ -16,6 +16,8 @@ export interface WhatsAppTrip {
   dropoffCity: typeof tripTransferCities[number] | ''
   vehicleId: string
   unionCabIds: string[]
+  rooms?: string
+  preferredName?: string
 }
 
 export function formatWhatsAppTrip(trip: WhatsAppTrip) {
@@ -36,7 +38,9 @@ export function formatWhatsAppTrip(trip: WhatsAppTrip) {
     ...(trip.dropoffCity ? [`Drop-off: ${trip.dropoffCity}`] : []),
     ...(stay ? [`Stay: ${stay.name}`] : []),
     ...(vehicle ? [`Vehicle: ${vehicle.name}`] : trip.vehicleId === 'help' ? ['Vehicle: Help me choose'] : []),
+    ...(trip.rooms ? [`Rooms: ${trip.rooms}`] : []),
     ...(cabs.length ? [`Local cabs: ${cabs.map((cab) => cab.label).join('; ')}`] : []),
+    ...(trip.preferredName ? [`Name: ${trip.preferredName}`] : []),
   ].join('\n')
 }
 

@@ -17,6 +17,7 @@ import RotatingPhotos from './RotatingPhotos'
 import TripPlannerSteps from './TripPlannerSteps'
 import { hotelRoomOccupancy, hotelRoomRateBasis, minimumHotelRooms, roomDetailsOnRequest } from '../data/hotelRegistration'
 import NumberStepper from './NumberStepper'
+import { roomCombinations } from '../data/roomCombinations'
 import { EnquiryForm } from './BookingModal'
 import { SubmissionSuccess } from './SubmissionFeedback'
 import { hotelCategoryLabel, hotelLocationLabel } from '../data/hotelRegistration'
@@ -47,6 +48,7 @@ interface SavedTripPlan {
   placeIds?: string[]
   step?: number
   stepVersion?: number
+  roomComboId?: string
   adults?: string
   children?: string
   activityIds?: string[]
@@ -128,7 +130,7 @@ function readTripPlan(sectionId: string): SavedTripPlan {
     const savedActivityIds = Array.isArray(parsed.activityIds) ? parsed.activityIds.filter((id): id is string => typeof id === 'string') : []
     const activityIds = activitiesForPlaces(placeIds).filter((activity) => savedActivityIds.includes(activity.id)).map((activity) => activity.id)
     const unionCabIds = unionCabsForPlaces(Array.isArray(parsed.unionCabIds) ? parsed.unionCabIds.filter((id): id is string => typeof id === 'string') : [], placeIds).map((option) => option.id)
-    return { savedAt: parsed.savedAt, startDate: parsed.startDate, endDate: parsed.endDate, plans, placeIds, activityIds, unionCabIds, valleyRoute: parsed.valleyRoute === 'pahalgam-gulmarg' ? 'pahalgam-gulmarg' : parsed.valleyRoute === 'comfort' || dateDifference === 4 && isDefaultPlaceSelection(placeIds) ? 'comfort' : 'gulmarg-pahalgam', adults: typeof parsed.adults === 'string' && /^(?:[1-9]\d?|100)$/.test(parsed.adults) ? parsed.adults : '2', children: typeof parsed.children === 'string' && /^(?:0|[1-9]\d?|100)$/.test(parsed.children) ? parsed.children : '0', step: restoredStep === 1 || restoredStep === 2 || restoredStep === 3 || restoredStep === 4 ? restoredStep : 0, vehicleId: rentalCars.some((car) => car.id === parsed.vehicleId) || typeof parsed.vehicleId === 'string' && /^[a-f0-9-]{36}$/.test(parsed.vehicleId) ? parsed.vehicleId : undefined }
+    return { savedAt: parsed.savedAt, startDate: parsed.startDate, endDate: parsed.endDate, plans, placeIds, activityIds, unionCabIds, valleyRoute: parsed.valleyRoute === 'pahalgam-gulmarg' ? 'pahalgam-gulmarg' : parsed.valleyRoute === 'comfort' || dateDifference === 4 && isDefaultPlaceSelection(placeIds) ? 'comfort' : 'gulmarg-pahalgam', roomComboId: typeof parsed.roomComboId === 'string' && parsed.roomComboId.length <= 100 ? parsed.roomComboId : '', adults: typeof parsed.adults === 'string' && /^(?:[1-9]\d?|100)$/.test(parsed.adults) ? parsed.adults : '2', children: typeof parsed.children === 'string' && /^(?:0|[1-9]\d?|100)$/.test(parsed.children) ? parsed.children : '0', step: restoredStep === 1 || restoredStep === 2 || restoredStep === 3 || restoredStep === 4 ? restoredStep : 0, vehicleId: rentalCars.some((car) => car.id === parsed.vehicleId) || typeof parsed.vehicleId === 'string' && /^[a-f0-9-]{36}$/.test(parsed.vehicleId) ? parsed.vehicleId : undefined }
   } catch {
     clearSavedTripPlan(sectionId)
     return emptyPlan
@@ -254,6 +256,9 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
   const people = Number(adults) + Number(children)
   const validGuests = /^(?:[1-9]\d?|100)$/.test(adults) && /^(?:0|[1-9]\d?|100)$/.test(children) && people <= 100
   const recommendedVehicle = [...rentalCars].filter((car) => car.seats >= people).sort((a, b) => a.seats - b.seats || a.price - b.price)[0]
+  const roomOptions = roomCombinations(people)
+  const [roomComboId, setRoomComboId] = useState(savedPlan.roomComboId ?? '')
+  const selectedRoomOption = roomOptions.find((option) => option.id === roomComboId) ?? roomOptions[0]
   const [vehicleId, setVehicleId] = useState(rentalCars.some((car) => car.id === savedPlan.vehicleId) ? savedPlan.vehicleId! : rentalCars[0].id)
   const [placeIds, setPlaceIds] = useState<string[]>(() => {
     const savedPlaces = savedPlan.placeIds ?? comfortDefaultPlaceIds
@@ -298,7 +303,7 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
     const preferredStay = defaultOvernightLocation(routeTo, tripDays, valleyRoute)
     const stayAt = options.includes(saved.stayAt ?? '') ? saved.stayAt! : options.includes(preferredStay) ? preferredStay : options[0] ?? 'srinagar'
     const validHotel = hotelsAt(stayAt, availableHotels).some((hotel) => hotel.id === saved.hotelId)
-    days.push({ origin, routeTo, stayAt, routeStops: [origin, routeTo], hotelId: validHotel ? saved.hotelId : undefined, breakfast: validHotel && saved.breakfast, dinner: validHotel && saved.dinner, extraBed: validHotel && saved.extraBed, roomType: validHotel ? saved.roomType : undefined, roomCount: validHotel ? saved.roomCount : undefined })
+    days.push({ origin, routeTo, stayAt, routeStops: [origin, routeTo], hotelId: validHotel ? saved.hotelId : undefined, breakfast: validHotel && saved.breakfast, dinner: validHotel && saved.dinner, extraBed: validHotel && saved.extraBed, roomType: validHotel ? saved.roomType : undefined, roomCount: validHotel && selectedRoomOption ? String(selectedRoomOption.roomCount) : undefined })
     return days
   }, [])
   const selectedStays = dayPlans.slice(0, -1).flatMap((day, index) => {
@@ -309,11 +314,6 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
     const hotel = availableHotels.find((hotel) => hotel.id === day.hotelId)
     return hotel && hotelRoomPriceOnRequest(hotel, day.roomType)
   }).length
-  const invalidRooms = dayPlans.slice(0, -1).some((day) => {
-    const hotel = availableHotels.find((hotel) => hotel.id === day.hotelId)
-    if (!hotel || day.roomCount === undefined) return false
-    return !/^(?:[1-9]\d?|100)$/.test(day.roomCount) || Number(day.roomCount) < minimumHotelRooms(people, selectedHotelRoom(hotel, day.roomType)?.roomType)
-  })
   const hotelTotal = selectedStays.reduce((total, rate) => total + rate, 0)
   const pricedHotelTotal = selectedStays.length ? `₹${(Math.round(hotelTotal * 100) / 100).toLocaleString('en-IN')}` : 'No priced stays selected'
   const pendingNights = nights - selectedStays.length
@@ -322,11 +322,11 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
 
   useEffect(() => {
     try {
-      saveTripPlan(sectionId, { startDate, endDate, plans, vehicleId, placeIds, activityIds, unionCabIds, valleyRoute, step, stepVersion: 3, adults, children })
+      saveTripPlan(sectionId, { startDate, endDate, plans, vehicleId, placeIds, activityIds, unionCabIds, valleyRoute, step, stepVersion: 3, adults, children, roomComboId })
     } catch {
       return
     }
-  }, [endDate, plans, sectionId, startDate, vehicleId, placeIds, activityIds, unionCabIds, valleyRoute, step, adults, children])
+  }, [endDate, plans, sectionId, startDate, vehicleId, placeIds, activityIds, unionCabIds, valleyRoute, step, adults, children, roomComboId])
 
   useEffect(() => () => {
     try {
@@ -350,7 +350,7 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
       return
     }
     try {
-      saveTripPlan(sectionId, { startDate, endDate, plans, vehicleId, placeIds, activityIds, unionCabIds, valleyRoute, step, stepVersion: 3, adults, children })
+      saveTripPlan(sectionId, { startDate, endDate, plans, vehicleId, placeIds, activityIds, unionCabIds, valleyRoute, step, stepVersion: 3, adults, children, roomComboId })
       sessionStorage.setItem(tripReturnStorageKey, sectionId)
     } catch {
       return
@@ -468,7 +468,7 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
       showPlaceError()
       return
     }
-    if (!validGuests || selectedVehicle.seats < people || invalidRooms) {
+    if (!validGuests || selectedVehicle.seats < people) {
       setPlaceNotice('Check your guest counts, vehicle seats and room quantities. Enough seats and rooms are required for everyone, including children.')
       return
     }
@@ -588,7 +588,7 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
           <label className={!startDate ? 'trip-date-disabled' : undefined}>End date<DateInput min={startDate ? addDays(startDate, 1) : addDays(minDate, 1)} max={startDate ? addDays(startDate, 30) : undefined} value={endDate} disabled={!startDate} onChange={(event) => changeEndDate(event.target.value)} /></label>
           <div className="trip-length" aria-live="polite"><strong>{tripDays || '—'}</strong><span>{tripDays ? `${tripDays === 1 ? 'day' : 'days'} · ${nights} ${nights === 1 ? 'night' : 'nights'}` : 'Trip length'}</span></div>
         </div>}
-        {step === 0 && <div className="form-grid planner-guests"><NumberStepper label="Adults" name="plannerAdults" min={1} max={100} value={adults} onChange={(value) => changeGuests(value, children)} /><NumberStepper label="Children (5 years+)" name="plannerChildren" min={0} max={99} value={children} onChange={(value) => changeGuests(adults, value)} /><p className="privacy-note">Children below 5 years are complimentary. {validGuests ? `${people} people in total.` : 'Enter valid counts for up to 100 people.'}</p></div>}
+        {step === 0 && <div className="form-grid planner-guests"><NumberStepper label="Adults" name="plannerAdults" min={1} max={100} value={adults} onChange={(value) => changeGuests(value, children)} /><NumberStepper label="Children (5 to 14 years)" name="plannerChildren" min={0} max={99} value={children} onChange={(value) => changeGuests(adults, value)} /><p className="privacy-note">Children below 5 years are complimentary. {validGuests ? `Exact total: ${people} ${people === 1 ? 'person' : 'persons'}.` : 'Enter valid counts for up to 100 people.'}</p></div>}
 
         {tripDays > 0 && <div className="planner-selection-sections">
         {step === 1 && <fieldset className="planner-destination-picker">
@@ -640,6 +640,11 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
           </fieldset>
         </div>}
         </div>}
+        {step === 4 && roomOptions.length > 0 && <fieldset className="planner-room-options">
+          <legend>Room options for {people} {people === 1 ? 'person' : 'people'}</legend>
+          <p className="privacy-note">Choose how your group is accommodated. Every room is filled exactly, and single-person rooms are not offered.</p>
+          <div>{roomOptions.map((option) => <button className={`planner-stay-tile${selectedRoomOption?.id === option.id ? ' is-selected' : ''}`} type="button" key={option.id} aria-pressed={selectedRoomOption?.id === option.id} onClick={() => setRoomComboId(option.id)}>{option.label}</button>)}</div>
+        </fieldset>}
         {step === 4 && (tripDays > 0 && !capacityError ? <div className="day-plans">
           {dayPlans.map((day, index) => {
             const routeLabel = dayRouteLabel(day, index, dayPlans.length)
@@ -681,7 +686,7 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
                           {hotel.exactLocation && <span>{hotelLocationLabel(hotel)}</span>}
                           <RotatingPhotos className="planner-hotel-photo" label={`${hotel.name} hotel photos`} photos={[...new Set([hotel.image, ...hotel.gallery])].map((image) => ({ image, alt: `${hotel.name}, hotel photo` }))} />
                         </button>
-                        <HotelRates hotel={hotel} date={addDays(startDate, index)} compact={day.hotelId !== hotel.id} showRooms={day.hotelId === hotel.id} people={people} rooms={day.roomCount} onRoomsChange={day.hotelId === hotel.id ? (roomCount) => updatePlan(index, { ...day, roomCount }) : undefined} roomType={day.hotelId === hotel.id ? day.roomType : undefined} meals={{ breakfast: day.hotelId === hotel.id && Boolean(day.breakfast), dinner: day.hotelId === hotel.id && Boolean(day.dinner), extraBed: day.hotelId === hotel.id && Boolean(day.extraBed) }} onChange={(breakfast, dinner, _price, roomType, extraBed) => setPlans((current) => {
+                        <HotelRates hotel={hotel} date={addDays(startDate, index)} compact={day.hotelId !== hotel.id} showRooms={day.hotelId === hotel.id} people={people} rooms={day.roomCount} roomType={day.hotelId === hotel.id ? day.roomType : undefined} meals={{ breakfast: day.hotelId === hotel.id && Boolean(day.breakfast), dinner: day.hotelId === hotel.id && Boolean(day.dinner), extraBed: day.hotelId === hotel.id && Boolean(day.extraBed) }} onChange={(breakfast, dinner, _price, roomType, extraBed) => setPlans((current) => {
                           const next = [...current]
                           next[index] = { routeTo: day.routeTo, stayAt: day.stayAt, hotelId: hotel.id, breakfast, dinner, extraBed: Boolean(extraBed), roomType, roomCount: selectedHotelRoom(hotel, day.roomType)?.roomType === roomType ? day.roomCount : undefined }
                           return next
@@ -714,8 +719,7 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
           })}
         </div> : <p className="planner-empty">{capacityError ? 'Your itinerary will appear once your selected places fit within your dates.' : 'Choose your start and end dates to build your day-by-day plan.'}</p>)}
 
-        {step === 4 && invalidRooms && <p className="enquiry-error" role="alert">Enter a whole number of rooms with enough capacity for everyone, including children.</p>}
-        {step === 4 && !invalidRooms && dayPlans.length > 0 && <div className="planner-trip-estimate" role="status"><strong>Vehicle + priced selected stays: ₹{(Math.round((vehicleTotal + hotelTotal) * 100) / 100).toLocaleString('en-IN')}</strong><span>Vehicle: ₹{vehicleTotal.toLocaleString('en-IN')} · Priced selected stays: {pricedHotelTotal} ({selectedStays.length}/{nights} nights)</span><span>{quoteRequiredStays > 0 ? `${quoteRequiredStays} selected hotel ${quoteRequiredStays === 1 ? 'stay needs' : 'stays need'} a price quote and is not included. ` : ''}{stayOccupancyNote} Requested meals are subject to confirmation. {pendingNights > 0 ? `${pendingNights} unpriced or unselected hotel nights are not included. ` : ''}Optional extras and charges outside the listed rates are excluded. Estimate only; AVELOF will confirm a final quote.</span></div>}
+        {step === 4 && dayPlans.length > 0 && <div className="planner-trip-estimate" role="status"><strong>Vehicle + priced selected stays: ₹{(Math.round((vehicleTotal + hotelTotal) * 100) / 100).toLocaleString('en-IN')}</strong><span>Vehicle: ₹{vehicleTotal.toLocaleString('en-IN')} · Priced selected stays: {pricedHotelTotal} ({selectedStays.length}/{nights} nights)</span><span>{quoteRequiredStays > 0 ? `${quoteRequiredStays} selected hotel ${quoteRequiredStays === 1 ? 'stay needs' : 'stays need'} a price quote and is not included. ` : ''}{stayOccupancyNote} Requested meals are subject to confirmation. {pendingNights > 0 ? `${pendingNights} unpriced or unselected hotel nights are not included. ` : ''}Optional extras and charges outside the listed rates are excluded. Estimate only; AVELOF will confirm a final quote.</span></div>}
         {step === 5 && (receipt ? <section className="review-ready" role="status"><h3>Thank you for submitting your details.</h3><p>Your enquiry has been saved. This is not a confirmed booking. AVELOF will help refine your selections and arrange a final itinerary with you.</p><p>Booking enquiry ID: <strong>{receipt.reference}</strong></p>{submittedTripPdfData && <DownloadItineraryPdfButton data={submittedTripPdfData} label="Download your trip PDF" />}<a className="text-link" href={enquiryPath(receipt)}>View your bookings <ArrowRight size={16} /></a></section> : <>
           <section className="planner-pdf-prompt" aria-label="Download your itinerary">
             <div><h3>Your trip plan is ready.</h3><p>Download a branded PDF of your selected dates, places, stays, vehicle, activities and estimates before you send your contact details.</p><p className="planner-pdf-assurance"><FileDown size={16} aria-hidden="true" /> This is a planning guide, not your final trip. AVELOF will help refine and arrange your itinerary.</p></div>
@@ -723,7 +727,7 @@ export default function TripPlanner({ sectionId = 'custom-trip' }: TripPlannerPr
           </section>
           <h3>Contact details</h3><p>Your selected dates, guests, vehicle, hotel rooms, activity and union-cab requests will be included automatically.</p>{selectedActivities && <section className="planner-activity-summary" aria-label="Requested activities"><h4>Requested activities</h4><p>{selectedActivities}</p><small>Subject to confirmation. Activity costs are separate from the estimate.</small></section>}{unionCabRequests && <section className="planner-activity-summary" aria-label="Requested union cabs"><h4>Requested union cabs</h4><p>{unionCabRequests}          </p><small>{unionCabRefundNote}</small></section>}<EnquiryForm kind="package" selectedItem="Custom package" additionalFields={enquiryFields} onSubmittingChange={setSubmitting} onPrepared={(saved) => { setReceipt(saved); requestAnimationFrame(() => { plannerRef.current?.focus(); plannerRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }) }} />
         </>)}
-        {step < 5 && <div className="planner-footer"><p>Your route is a starting point. Our local team will help check travel times, access and availability.</p>{step < 4 ? <button className="button button-dark" type="button" disabled={!tripDays} onClick={() => changeStep(step + 1)}>Next: {step === 0 ? 'places' : step === 1 ? 'vehicle' : step === 2 ? 'activities' : 'hotels'} <ArrowRight size={16} /></button> : <button className="button button-dark" type="button" disabled={!tripDays || invalidRooms} onClick={continueToEnquiry}>Continue with this plan <ArrowRight size={16} /></button>}</div>}
+        {step < 5 && <div className="planner-footer"><p>Your route is a starting point. Our local team will help check travel times, access and availability.</p>{step < 4 ? <button className="button button-dark" type="button" disabled={!tripDays} onClick={() => changeStep(step + 1)}>Next: {step === 0 ? 'places' : step === 1 ? 'vehicle' : step === 2 ? 'activities' : 'hotels'} <ArrowRight size={16} /></button> : <button className="button button-dark" type="button" disabled={!tripDays} onClick={continueToEnquiry}>Continue with this plan <ArrowRight size={16} /></button>}</div>}
         <CallAssistance />
       </div>
     </div>

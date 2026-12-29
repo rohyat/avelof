@@ -256,6 +256,7 @@ test('planner and ready-made packages download branded PDFs at the intended step
         assert.equal(await page.locator('.detail-aside > strong').innerText(), '₹32,000')
         assert.equal(await page.locator('.detail-aside .regular-price s').innerText(), '₹41,558.44')
       }
+      await page.locator('.detail-gallery img').first().waitFor()
       const displayedPhotos = await page.locator('.detail-gallery img').evaluateAll((images) => images.map((image) => ({
         src: new URL(image.src).pathname,
         alt: image.alt,

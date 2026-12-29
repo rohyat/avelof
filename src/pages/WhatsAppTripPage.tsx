@@ -4,18 +4,20 @@ import { BedDouble, CalendarDays, CarFront, Check, CircleHelp, Crown, MapPin, Mi
 import SiteHeader from '../components/SiteHeader'
 import WhatsAppIcon from '../components/WhatsAppIcon'
 import { destinationOptions } from '../data/destinationOptions'
+import { roomCombinations } from '../data/roomCombinations'
 import { tripDurationOptionsForPlaces, tripPlacePhotoOverrides, tripStayStyles, tripTransferCities, tripVehiclePhotoOverrides, whatsappCabOptions, whatsappVehiclesForTravellers } from '../data/whatsappTrip'
+import { readSavedTripName, saveTripName } from '../services/savedTripName'
 import { formatTripMonth, whatsAppTripUrl, type WhatsAppTrip } from '../services/whatsappTrip'
 import './whatsappTrip.css'
 
 const featuredPlaceIds = ['srinagar', 'gulmarg', 'pahalgam', 'sonamarg']
 const featuredPlaces = featuredPlaceIds.flatMap((id) => destinationOptions.filter((place) => place.id === id))
 const morePlaces = destinationOptions.filter((place) => !featuredPlaceIds.includes(place.id))
-type TripFormState = WhatsAppTrip & { declinedCabIds: string[] }
+type TripFormState = WhatsAppTrip & { declinedCabIds: string[]; roomId: string }
 
 const initialTrip: TripFormState = {
   startDate: '', endDate: '', dateChoice: '', adults: 2, children: 0,
-  placeIds: ['srinagar'], stay: '', duration: '', pickupCity: 'Srinagar', dropoffCity: 'Srinagar', vehicleId: '', unionCabIds: [], declinedCabIds: [],
+  placeIds: ['srinagar'], stay: '', duration: '', pickupCity: 'Srinagar', dropoffCity: 'Srinagar', vehicleId: '', unionCabIds: [], declinedCabIds: [], roomId: '', preferredName: '',
 }
 
 function todayValue() {
@@ -41,7 +43,7 @@ function TripDurationLabel({ duration }: { duration: string }) {
 }
 
 export default function WhatsAppTripPage() {
-  const [trip, setTrip] = useState(initialTrip)
+  const [trip, setTrip] = useState(() => ({ ...initialTrip, preferredName: readSavedTripName() }))
   const [showMorePlaces, setShowMorePlaces] = useState(false)
   const [error, setError] = useState<'dates' | 'travellers' | 'stays' | ''>('')
   const errorRef = useRef<HTMLParagraphElement>(null)
@@ -56,6 +58,9 @@ export default function WhatsAppTripPage() {
   const validDates = !!trip.dateChoice && (trip.dateChoice !== 'exact' || !!trip.startDate && !!trip.endDate && trip.startDate >= todayValue() && trip.endDate >= trip.startDate)
   const validTravellers = trip.adults >= 1 && trip.children >= 0 && totalTravellers <= 100
   const validTrip = validDates && validTravellers && !!trip.stay
+  const roomOptions = roomCombinations(totalTravellers)
+  const selectedRoom = roomOptions.find((option) => option.id === trip.roomId) ?? roomOptions[0]
+  const sendTrip = { ...trip, rooms: selectedRoom?.label, preferredName: trip.preferredName?.trim() }
 
   useEffect(() => {
     document.title = 'Plan your Kashmir trip on WhatsApp | AVELOF'
@@ -162,6 +167,19 @@ export default function WhatsAppTripPage() {
         </div>
         </section>
 
+        {roomOptions.length > 0 && <section className="wa-trip-section" aria-labelledby="trip-rooms">
+          <h2 id="trip-rooms"><BedDouble size={21} aria-hidden="true" /> Rooms</h2>
+          <p className="wa-trip-selection">Rooms for {totalTravellers} {totalTravellers === 1 ? 'person' : 'people'}. Every room is filled exactly; single-person rooms are not offered.</p>
+          <div className="wa-trip-room-options" role="group" aria-label="Room options">{roomOptions.map((option) => {
+            const selected = selectedRoom?.id === option.id
+            return <button key={option.id} type="button" className={`wa-trip-room-card ${selected ? 'selected' : ''}`} aria-pressed={selected} onClick={() => setTrip((current) => ({ ...current, roomId: option.id }))}>
+              <span className="wa-trip-room-icon" aria-hidden="true"><BedDouble size={22} /></span>
+              <span className="wa-trip-room-body"><strong>{option.label}</strong><span>{option.roomCount} {option.roomCount === 1 ? 'room' : 'rooms'} for {totalTravellers} guests</span></span>
+              {selected && <Check className="wa-trip-room-check" size={20} aria-hidden="true" />}
+            </button>
+          })}</div>
+        </section>}
+
         <section className="wa-trip-section" aria-labelledby="trip-places">
           <h2 id="trip-places"><MapPin size={20} /> Places</h2>
           <p className="wa-trip-selection" aria-live="polite">{selectedPlaces.length ? `Your places: ${selectedPlaces.map((item) => item.name).join(', ')}` : 'No places added yet'}</p>
@@ -227,8 +245,15 @@ export default function WhatsAppTripPage() {
           <p className="wa-trip-caption">Local rules, route access, availability and any extra cost must be confirmed. Selecting a cab does not book it.</p>
         </section>}
 
+        <section className="wa-trip-section" aria-labelledby="trip-name">
+          <h2 id="trip-name"><UserRound size={21} aria-hidden="true" /> Your name</h2>
+          <div className="wa-trip-form"><div className="wa-trip-fields">
+            <label>Your good name, please? (optional)<input className="wa-trip-name-input" type="text" autoComplete="name" maxLength={100} value={trip.preferredName} onChange={(event) => { saveTripName(event.target.value); setTrip((current) => ({ ...current, preferredName: event.target.value })) }} placeholder="Enter your name" /></label>
+          </div></div>
+        </section>
+
         <div id="trip-send">
-          <a className="wa-trip-next wa-trip-whatsapp" href={validTrip ? whatsAppTripUrl(trip) : '#trip-send'} target={validTrip ? '_blank' : undefined} rel="noopener noreferrer" onClick={validateSend}><WhatsAppIcon size={19} /> Send your requirements on WhatsApp</a>
+          <a className="wa-trip-next wa-trip-whatsapp" href={validTrip ? whatsAppTripUrl(sendTrip) : '#trip-send'} target={validTrip ? '_blank' : undefined} rel="noopener noreferrer" onClick={validateSend}><WhatsAppIcon size={19} /> Send your requirements on WhatsApp</a>
         </div>
       </div>
       <footer className="wa-trip-footer">

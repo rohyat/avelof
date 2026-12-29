@@ -8,6 +8,7 @@ import SubmissionProgress from './SubmissionFeedback'
 import { rentalCars, tourPackages } from '../data/catalog'
 import { createWhatsAppUrl, enquiryPath, formatEnquiryDetails, prepareRequest, saveEnquiry } from '../services/bookingService'
 import { indianPhoneNumber } from '../services/phoneNumbers'
+import { readSavedTripName, saveTripName } from '../services/savedTripName'
 import { hotelSelectionValue, useRegisteredHotels } from '../services/hotelService'
 import HotelRates from './HotelRates'
 import NumberStepper from './NumberStepper'
@@ -194,6 +195,7 @@ export function EnquiryForm({ kind = 'package', selectedItem, onPrepared, additi
       <option>No car needed</option>
     </select></label>}
     {customPackage && !plannerDates && <label className="full-field">Custom trip details<textarea name="customDetails" rows={4} maxLength={20000} defaultValue={formatEnquiryDetails(additionalFields)} /></label>}
+    {plannerDates && <label className="full-field">Your good name, please? (optional)<input name="preferredName" type="text" autoComplete="nickname" autoCapitalize="words" maxLength={100} defaultValue={readSavedTripName()} onChange={(event) => saveTripName(event.target.value)} placeholder="Enter your name" /></label>}
     {submitError && <p className="enquiry-error" role="alert">{submitError}</p>}
     <button className="button button-dark enquiry-submit" type="submit" disabled={submitDisabled || submitting || (kind === 'hotel' && !selectedHotel)}>{submitting ? 'Saving enquiry...' : 'Submit enquiry'} <ArrowRight size={17} /></button>
     <p className="privacy-note" aria-live="polite">{submitting ? 'Saving your enquiry. Please wait.' : 'By submitting, you agree that AVELOF may store these details, show your selected service and dates with masked contact details in booking lookup, and contact you about your enquiry, including on WhatsApp. This is not a confirmed booking.'}</p>

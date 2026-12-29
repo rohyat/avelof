@@ -133,6 +133,11 @@
 :root[data-theme="dark"] .wa-trip .wa-trip-traveller-icon { background: #294640; color: #e3efec; }
 :root[data-theme="dark"] .wa-trip .wa-trip-error { background: #522d2a; color: #ffe2dc; }
 :root[data-theme="dark"] .wa-trip .wa-trip-whatsapp { background: #246a5a; }
+root[data-theme="dark"] .wa-trip :is(.wa-trip-room-card, .wa-trip-name-input) { background: #1c2e2b; border-color: #6b9788; color: #f0f7f4; }
+root[data-theme="dark"] .wa-trip .wa-trip-room-card.selected { background: #246a5a; border-color: #a4d9c9; }
+root[data-theme="dark"] .wa-trip .wa-trip-room-icon { background: #294640; color: #a4d9c9; }
+root[data-theme="dark"] .wa-trip .wa-trip-room-body > span { color: #c5d8d1; }
+root[data-theme="dark"] .wa-trip .wa-trip-name-input::placeholder { color: #8fa39c; }
 
 :root[data-theme="dark"] .registration-section-heading > span { background: #294640; color: #e3efec; }
 :root[data-theme="dark"] .registration-section-heading { border-color: #48665f; }

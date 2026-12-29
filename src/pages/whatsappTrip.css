@@ -17,8 +17,9 @@
 .wa-trip-section { margin: 12px 0; padding: 16px 14px; border: 1px solid #dfe5da; border-radius: 8px; background: #f7f5ef; }
 .wa-trip-section:first-child { margin-top: 12px; }
 .wa-trip h2 { display: flex; align-items: center; gap: 8px; margin: 0; scroll-margin-top: 98px; color: #23332d; font: 500 clamp(24px, 5vw, 32px)/1.15 Georgia, serif; }
+.wa-trip h2 svg { flex: none; color: #c9822b; }
 .wa-trip h1 { display: flex; align-items: center; gap: 9px; color: #23332d; font: 500 clamp(30px, 7vw, 42px)/1.1 Georgia, serif; letter-spacing: -.03em; margin: 0 0 12px; outline-offset: 6px; }
-.wa-trip h1 svg { flex: none; color: #557a62; }
+.wa-trip h1 svg { flex: none; color: #c9822b; }
 .wa-trip-section > h2 { margin-bottom: 12px; }
 .wa-trip h1 em { color: #748e76; font-weight: 400; }
 .wa-trip-form, .wa-trip-options, .wa-trip-stays, .wa-trip-vehicles { display: grid; gap: 12px; }
@@ -124,6 +125,16 @@
 .wa-trip-radio { position: absolute; right: 15px; top: 16px; width: 21px; height: 21px; border: 1px solid #aebfaf; border-radius: 50%; display: grid; place-items: center; color: white; }
 .selected .wa-trip-radio { background: #5b8064; border-color: #5b8064; }
 .wa-trip-simple-choice { display: flex; align-items: center; gap: 9px; padding: 13px 15px; text-align: left; font-weight: 650 !important; }
+.wa-trip-room-options { display: grid; gap: 10px; }
+.wa-trip-room-card { display: flex; align-items: center; gap: 13px; width: 100%; padding: 14px 15px; text-align: left; border: 1px solid #d9e2d7; background: #fffefa; color: #23332d; border-radius: 14px; font: inherit; cursor: pointer; }
+.wa-trip-room-card.selected { border: 2px solid #1d4d3a; background: #e8f3ec; }
+.wa-trip-room-icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: #e8f3ec; color: #1d4d3a; }
+.wa-trip-room-body { display: grid; gap: 3px; min-width: 0; flex: 1; }
+.wa-trip-room-body > strong { font-size: 15px; line-height: 1.3; }
+.wa-trip-room-body > span { font-size: 13px; color: #526c59; }
+.wa-trip-room-check { color: #426c52; flex: none; }
+.wa-trip .wa-trip-name-input { width: 100%; min-height: 52px; padding: 13px 15px; border: 2px solid #1d4d3a; border-radius: 12px; background: #fff; color: #23332d; font: inherit; font-size: 16px; }
+.wa-trip .wa-trip-name-input::placeholder { color: #8a9a8e; }
 .wa-trip-vehicle { align-items: center; gap: 8px; }
 .wa-trip .wa-trip-vehicle > img { display: block; width: clamp(90px, 30%, 150px); height: 80px; min-height: 0; flex: none; object-fit: contain; }
 .wa-trip-vehicle .wa-trip-stay-body { min-width: 0; gap: 2px; padding: 0 23px 0 0; }

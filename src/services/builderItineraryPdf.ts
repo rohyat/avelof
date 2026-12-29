@@ -15,7 +15,7 @@ import qrcode from 'qrcode-generator'
 const colors = {
   forest: [24, 73, 61], deep: [16, 49, 43], gold: [176, 128, 69], ink: [40, 54, 49],
   muted: [99, 112, 105], paper: [249, 248, 243], pale: [234, 241, 234],
-  goldPale: [248, 244, 232], bluePale: [235, 242, 246],
+  goldPale: [248, 244, 232], bluePale: [235, 242, 246], linkBlue: [0, 107, 179],
   red: [157, 69, 53], blush: [250, 239, 234], white: [255, 255, 255], yellow: [222, 188, 123],
 }
 const ascii = (value: string) => value.normalize('NFKD').replace(/[·–—]/g, '-').replace(/[’‘]/g, "'").replace(/[^\x20-\x7e₹\n]/g, '')
@@ -34,7 +34,12 @@ const optionalTransportNote = 'Unused union-cab and snow-chain charges will be r
 export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: Hotel[], signal?: AbortSignal, payment?: ItineraryPayment) {
   const data = itineraryDraftSchema.parse(synchronizeActivityGuests(input))
   const itineraryPayment = payment ? itineraryPaymentSchema.parse(payment) : await loadItineraryPayment(signal)
-  const { inclusions, exclusions, mealPlan } = itineraryPackageDetails(data)
+  const packageDetails = itineraryPackageDetails(data)
+  const isGondolaLine = (item: string) => item.startsWith('Gulmarg Gondola tickets')
+  const gondolaIncluded = data.packageItems.some(item => item.id === 'gondola' && item.included)
+  const inclusions = packageDetails.inclusions
+  const exclusions = packageDetails.exclusions.filter(item => !isGondolaLine(item))
+  const { mealPlan } = packageDetails
   const accommodationIncluded = data.packageItems.some(item => item.id === 'accommodation' && item.included)
   const cabIncluded = data.packageItems.some(item => item.id === 'private-cab' && item.included)
   const { jsPDF } = await import('jspdf')
@@ -55,7 +60,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     pdf.addFileToVFS(`Hind-${style}.ttf`, font)
     pdf.addFont(`Hind-${style}.ttf`, 'hind', style.toLowerCase() === 'bold' ? 'bold' : 'normal')
   }))
-  const { forest, deep, gold, ink, muted, paper, pale, goldPale, bluePale, red, blush, white, yellow } = colors
+  const { forest, deep, gold, ink, muted, paper, pale, goldPale, bluePale, linkBlue, red, blush, white, yellow } = colors
   const stays = itineraryStays(data)
   const hotelGroups = stays.map(stay => ({ ...stay, hotels: selectedStayHotels(data, hotels, stay.location, stay.propertyType) }))
   const allStaysHaveExactNames = hotelGroups.length > 0 && hotelGroups.every(group => {
@@ -121,23 +126,47 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     pdf.addImage(bytes, props.fileType, x + (w - props.width * scale) / 2, y + (h - props.height * scale) / 2, props.width * scale, props.height * scale, path, 'FAST')
     pdf.restoreGraphicsState()
   }
-  function link(label: string, url: string, x: number, y: number, width: number, color = forest, size = 9) {
+  function link(label: string, url: string, x: number, y: number, width: number, color = white, size = 9) {
+    pdf.setFont(label.includes('₹') ? 'hind' : 'helvetica', 'bold')
+    pdf.setFontSize(size)
+    const boxWidth = Math.min(width, pdf.getTextWidth(ascii(label)) + 4)
+    const boxTop = y - size * 0.3528 * 0.8 - 1.5
+    const boxHeight = size * 0.3528 + 3
+    box(x - 2, boxTop, boxWidth, boxHeight, linkBlue, 1.5)
     text(label, x, y, { size, color, bold: true })
-    rule(x, y + 1.5, Math.min(width, pdf.getTextWidth(ascii(label))), color)
-    pdf.link(x, y - 5, width, 10, { url })
+    pdf.link(x - 2, boxTop, boxWidth, boxHeight, { url })
+  }
+  function iconLink(kind: 'phone' | 'email' | 'website' | 'instagram', label: string, url: string, x: number, y: number, size: number, plainColor?: number[]) {
+    pdf.setFont('helvetica', 'bold')
+    pdf.setFontSize(size)
+    const width = pdf.getTextWidth(ascii(label)) + 13
+    const boxTop = y - size * 0.3528 * 0.8 - 1.5
+    const boxHeight = size * 0.3528 + 3
+    if (!plainColor) box(x, boxTop, width, boxHeight, linkBlue, 1.5)
+    const centerY = y - size * 0.3528 * 0.36
+    contactIcon(kind, x + 2.5, centerY - (kind === 'phone' ? 2.7 : 2), plainColor ?? white)
+    text(label, x + 9, y, { size, color: plainColor ?? white, bold: true })
+    if (plainColor) rule(x + 9, y + 1.2, width - 13, plainColor)
+    pdf.link(x, boxTop, width, boxHeight, { url })
   }
   function button(label: string, url: string, x: number, y: number, width: number, height: number, size: number) {
-    box(x, y, width, height, forest, 1.5)
+    box(x, y, width, height, linkBlue, 1.5)
     text(label, x + width / 2, y + height / 2 + size * 0.127, { size, color: white, bold: true, align: 'center' })
     pdf.link(x, y, width, height, { url })
   }
-  function page(kicker: string, title: string, subtitle: string, showLogo = false) {
+  function page(kicker: string, title: string, subtitle: string, showLogo = true) {
     pdf.addPage(); box(0, 0, 210, 297, paper)
     if (showLogo) image(avelofLogo, 14, 7, 13, 13)
     text(business.name, showLogo ? 30 : 14, 18, { size: 17, bold: true, color: forest })
     text('BEYOND EXPECTATIONS', 196, 17, { size: 7.5, color: muted, align: 'right' })
     rule(14, 24, 182, pale)
     text(kicker, showLogo ? 21 : 14, 36, { size: 8, bold: true, color: gold })
+    box(146, 27, 50, 6, white, 3)
+    pdf.setDrawColor(gold[0], gold[1], gold[2]); pdf.setLineWidth(0.35); pdf.roundedRect(146, 27, 50, 6, 3, 3, 'S')
+    pdf.setDrawColor(muted[0], muted[1], muted[2]); pdf.setLineWidth(0.35)
+    pdf.circle(150, 30, 1); pdf.line(150.7, 30.7, 151.8, 31.8)
+    text('www.avelof.in', 153.5, 31, { size: 7, bold: true, color: deep })
+    pdf.link(146, 27, 50, 6, { url: business.website })
     text(title, 14, 49, { size: 26, serif: true, color: forest })
     text(subtitle, 14, 58, { size: 9, color: muted, width: 182 })
   }
@@ -235,12 +264,13 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       pdf.line(px(3.7), py(2.8), px(4.6), py(1.7))
       pdf.line(px(3.7), py(2.8), px(4.6), py(3.9))
     } else if (/cab|vehicle|transport|pickup|drop|sightseeing|chain/.test(kind)) {
-      pdf.roundedRect(px(0.4), py(1.1), 4.2 * scale, 2.7 * scale, 0.4 * scale, 0.4 * scale)
-      pdf.line(px(1), py(1.2), px(1.6), py(0.3))
-      pdf.line(px(1.6), py(0.3), px(3.5), py(0.3))
-      pdf.line(px(3.5), py(0.3), px(4), py(1.2))
-      pdf.circle(px(1.5), py(4), 0.45 * scale)
-      pdf.circle(px(3.5), py(4), 0.45 * scale)
+      pdf.roundedRect(px(0.3), py(2.1), 4.4 * scale, 1.5 * scale, 0.3 * scale, 0.3 * scale)
+      pdf.line(px(1), py(2.1), px(1.8), py(0.9))
+      pdf.line(px(1.8), py(0.9), px(3.3), py(0.9))
+      pdf.line(px(3.3), py(0.9), px(4.1), py(2.1))
+      pdf.setFillColor(color[0], color[1], color[2])
+      pdf.circle(px(1.3), py(3.6), 0.8 * scale, 'F')
+      pdf.circle(px(3.7), py(3.6), 0.8 * scale, 'F')
     } else {
       pdf.rect(px(0.7), py(0.2), 3.6 * scale, 4.6 * scale)
       pdf.line(px(1.4), py(1.6), px(3.6), py(1.6))
@@ -293,12 +323,9 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     : ''
   box(0, 0, 210, 297, paper)
   box(0, 0, 210, 35, deep)
-  text(business.name, 14, 12, { size: 22, bold: true, color: white })
-  text('BEYOND EXPECTATIONS', 15, 17, { size: 6.5, color: yellow })
-  text('PREPARED ESPECIALLY FOR', 15, 23, { size: 6.5, color: yellow })
-  let guestSize = 19
-  while (lines(data.guestName, 105, guestSize, true).length > 1 && guestSize > 5) guestSize -= 0.5
-  text(data.guestName, 15, 31, { size: guestSize, bold: true, color: white, width: 105 })
+  image(avelofLogo, 14, 7.5, 20, 20)
+  text(business.name, 38, 19, { size: 24, bold: true, color: white })
+  text('BEYOND EXPECTATIONS', 38, 26, { size: 8, bold: true, color: yellow })
   text(`${data.days.length} DAYS / ${nights} ${nights === 1 ? 'NIGHT' : 'NIGHTS'}`, 196, 12, { size: 10, color: white, align: 'right' })
   const tripMonth = data.travelDate ? new Date(`${data.travelDate}T00:00:00Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }).toUpperCase() : ''
   text(`${data.travellers} GUESTS${tripMonth ? ` / ${tripMonth}` : ''}`, 196, 19, { size: 8, color: yellow, align: 'right' })
@@ -317,28 +344,95 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   text(data.tier.toUpperCase(), 18, 46.5, { size: 8, bold: true, color: yellow })
   iconBeside('package', 14, 106, 9, gold, 5)
   text('YOUR KASHMIR EXPERIENCE', 21, 106, { size: 9, bold: true, color: gold })
-  let coverTitleSize = 22
-  while (coverTitleSize > 8 && lines(data.title, 92, coverTitleSize, false, true).length * coverTitleSize * 0.45864 > 22) coverTitleSize -= 0.5
-  if (lines(data.title, 92, coverTitleSize, false, true).length * coverTitleSize * 0.45864 > 22) throw new Error('Shorten the package title so it fits the cover.')
-  text(data.title, 14, 116, { size: coverTitleSize, serif: true, color: white, width: 94 })
+  let coverTitleSize = 16
+  while (coverTitleSize > 8 && lines(data.title, 92, coverTitleSize, false, true).length * coverTitleSize * 0.45864 > 8) coverTitleSize -= 0.5
+  if (lines(data.title, 92, coverTitleSize, false, true).length * coverTitleSize * 0.45864 > 8) throw new Error('Shorten the package title so it fits the cover.')
+  text(data.title, 14, 114, { size: coverTitleSize, serif: true, color: white, width: 94 })
   text('YOUR JOURNEY AT A GLANCE', 117, 106, { size: 7.5, bold: true, color: gold })
   text(`${data.days.length} days / ${nights} ${nights === 1 ? 'night' : 'nights'}`, 117, 114, { size: 16, serif: true, color: white })
   text(`${data.travellers} ${data.travellers === 1 ? 'guest' : 'guests'}${accommodationIncluded && data.roomsPerNight !== null ? ` / ${data.roomsPerNight} ${data.roomsPerNight === 1 ? 'room' : 'rooms'} per night` : ''}`, 117, 121, { size: 10, bold: true, color: pale, width: 79 })
-  box(117, 124, 34, 11, forest, 1)
-  text(`${data.advancePercent}% ADVANCE`, 119, 131.5, { size: 8.5, bold: true, color: white })
-  box(154, 124, 42, 11, yellow, 1)
-  text(`${100 - data.advancePercent}% AFTER THE TRIP`, 156, 131.5, { size: 8, bold: true, color: deep, width: 38 })
-  text('Package price and inclusions are on the Know Your Package page.', 14, 135, { size: 8, width: 182, color: pale })
-  box(14, 150, 182, 23, forest, 1)
-  box(14, 150, 1.5, 23, gold)
-  text('Your itinerary. Fully customizable.', 20, 157, { size: 13, serif: true, color: white })
-  text('Tell us how you would like to travel.', 20, 162, { size: 8, color: pale })
-  link('CLICK HERE TO CUSTOMIZE YOUR TRIP >', `${business.website}/#custom-trip`, 20, 169, 91, yellow, 8)
-  contactIcon('phone', 143, 164, yellow)
-  link(itineraryContact.phone, `tel:${business.phone.replace(/[^\d+]/g, '')}`, 152, 169, 38, yellow, 9)
-  text(itineraryContact.name, 143, 158, { size: 8, bold: true, color: yellow })
-  text('Exact hotel names are confirmed before booking.', 14, 177, { size: 9, bold: true, color: yellow, width: 182 })
-  text('See the next pages for the hotel options, inclusions, pricing and travel notes.', 14, 185, { size: 8, color: pale, width: 182 })
+  box(117, 124, 34, 11, white, 1)
+  text(`${data.advancePercent}% ADVANCE`, 119, 131.5, { size: 8.5, bold: true, color: forest })
+  box(154, 124, 42, 11, forest, 1)
+  text(`${100 - data.advancePercent}% AFTER THE TRIP`, 156, 131.5, { size: 8, bold: true, color: white, width: 38 })
+  text('PREPARED ESPECIALLY FOR', 14, 124, { size: 6.5, bold: true, color: gold })
+  let guestSize = 12
+  while (lines(data.guestName, 94, guestSize, true).length > 1 && guestSize > 5) guestSize -= 0.5
+  text(data.guestName, 14, 131.5, { size: guestSize, bold: true, color: white, width: 94 })
+  box(14, 141, 182, 64, bluePale, 2)
+  pdf.setDrawColor(gold[0], gold[1], gold[2]); pdf.setLineWidth(0.35); pdf.roundedRect(14, 141, 182, 64, 2, 2, 'S')
+  pdf.link(14, 141, 182, 64, { url: business.website })
+  text('YOUR ROUTE', 18, 148, { size: 10, serif: true, color: forest })
+  const railY = 182, raisedY = 162
+  const slot = 182 / (Math.max(5, data.days.length) + 1)
+  const labelSize = Math.min(6.5, slot / 3.4)
+  const nodeX = (column: number) => 14 + slot * (column + 0.5)
+  const endOf = (index: number) => data.days[index].overnight || data.days[index].destination
+  const carAt = (x: number, y: number) => {
+    box(x - 2.7, y - 2.7, 5.4, 5.4, white, 1)
+    serviceIcon('vehicle', x - 2.25, y - 2.25, forest, 4.5)
+  }
+  const arrowAt = (x: number, y: number, dir: 1 | -1) => {
+    pdf.line(x - 1.3 * dir, y - 1.1, x, y)
+    pdf.line(x - 1.3 * dir, y + 1.1, x, y)
+  }
+  const arrowDown = (x: number, y: number) => {
+    pdf.line(x - 1.1, y - 1.3, x, y)
+    pdf.line(x + 1.1, y - 1.3, x, y)
+  }
+  pdf.setDrawColor(forest[0], forest[1], forest[2]); pdf.setLineWidth(0.8)
+  data.days.forEach((day, index) => {
+    const start = index ? endOf(index - 1) : data.arrivalLocation
+    const end = endOf(index)
+    const from = nodeX(index), to = nodeX(index + 1), mid = (from + to) / 2
+    if (day.destination === end) {
+      pdf.line(from, railY, to, railY)
+      if (start !== end) carAt(mid, railY)
+      arrowAt(to - 4.6, railY, 1)
+      text(`DAY ${index + 1}`, mid, railY - 3.5, { size: 6, bold: true, color: gold, align: 'center' })
+      return
+    }
+    const up = from + 1.2, down = to - 1.2
+    pdf.line(up, railY, up, raisedY)
+    pdf.line(up, raisedY, down, raisedY)
+    pdf.line(down, raisedY, down, railY)
+    arrowDown(down, railY - 5)
+    box(mid - 5, raisedY - 1.6, 10, 3.2, white, 0)
+    text(`DAY ${index + 1}`, mid, raisedY + 0.8, { size: 6, bold: true, color: gold, align: 'center' })
+    arrowAt(mid + 7.5, raisedY, 1)
+  })
+  box(nodeX(0) - 1.5, railY - 1.5, 3, 3, gold, 1.5)
+  text(data.arrivalLocation, nodeX(0), railY + 8, { size: 6.5, bold: true, color: forest, align: 'center' })
+  text('ARRIVAL', nodeX(0), railY + 14, { size: 6, bold: true, color: gold, align: 'center' })
+  data.days.forEach((day, index) => {
+    const x = nodeX(index + 1)
+    const end = endOf(index)
+    if (day.destination !== end) {
+      text(day.destination, (nodeX(index) + x) / 2, raisedY - 3.5, { size: 6.5, bold: true, color: forest, align: 'center' })
+    }
+    if (!day.overnight) {
+      text(end, x, railY + 8, { size: 6.5, bold: true, color: forest, align: 'center' })
+      text('DEPARTURE', x, railY + 14, { size: 7.5, bold: true, color: gold, align: 'center' })
+      return
+    }
+    box(x - 3, railY - 3, 6, 6, forest, 1.5)
+    serviceIcon('hotel', x - 2.25, railY - 2.25, white, 4.5)
+    text(end, x, railY + 8, { size: labelSize, bold: true, color: forest, align: 'center' })
+    text(`NIGHT ${index + 1}`, x, railY + 14, { size: 7.5, bold: true, color: gold, align: 'center' })
+  })
+  box(14, 209, 80, 23, forest, 1)
+  box(14, 209, 1.5, 23, gold)
+  image(avelofLogo, 19, 210.5, 7, 7)
+  text(business.name, 28, 215.5, { size: 12, bold: true, color: white })
+  text('Truth. Trust. Transparency.', 19, 224, { size: 10, bold: true, color: yellow })
+  text('Born in Kashmir, rooted in Kashmir.', 19, 229.5, { size: 8.5, bold: true, color: white })
+  box(98, 209, 98, 23, forest, 1)
+  box(98, 209, 1.5, 23, gold)
+  text('Your itinerary. Fully customizable.', 104, 216, { size: 13, serif: true, color: white })
+  text('Tell us how you would like to travel.', 104, 221, { size: 8, color: pale })
+  link('CLICK HERE TO CUSTOMIZE YOUR TRIP >', `${business.website}/#custom-trip`, 104, 228, 88, white, 10)
+  box(14, 235.5, 182, 12, goldPale, 1)
+  text('Exact hotel names are confirmed before booking.', 105, 243, { size: 11, bold: true, color: forest, width: 182, align: 'center' })
   const category = tourPackages.find(trip => trip.id === data.tier)!.hotelStandard
   const summaryCards: [string, string, string, number[]][] = [
     [Object.keys(data.hotelTiers ?? {}).length ? 'DEFAULT HOTEL CATEGORY' : 'HOTEL CATEGORY', accommodationIncluded ? category : 'Accommodation not included', 'hotel', pale],
@@ -347,26 +441,18 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   ]
   summaryCards.forEach(([label, value, icon, background], i) => {
     const x = 14 + i * 62
-    box(x, 212, 55, 22, background, 1.2)
-    serviceIcon(icon, x + 4, 220.75, [201, 137, 16], 4.5)
-    text(label, x + 10.5, 219.5, { size: 6.7, bold: true, color: muted, width: 41 })
-    text(value, x + 10.5, 227, { size: 8.2, bold: true, color: forest, width: 41 })
+    box(x, 251, 55, 20, background, 1.2)
+    iconBeside(icon, x + 4, 257, 6.7, [201, 137, 16], 4.5)
+    text(label, x + 10.5, 257, { size: 6.7, bold: true, color: muted, width: 41 })
+    text(value, x + 10.5, 265.5, { size: 8.2, bold: true, color: forest, width: 41 })
   })
-  box(14, 241, 182, 26, forest, 1.2)
-  const routeStops = [data.arrivalLocation, ...data.days.map(day => day.destination)].filter((place, i, places) => i === 0 || place !== places[i - 1])
-  const route = `START: ${(routeStops.length === 1 ? [...routeStops, routeStops[0]] : routeStops).join('  ->  ')} : END`
-  const routeRows = lines(route, 171, 8.5, true)
-  text('YOUR ROUTE', 20, 246, { size: 6.5, bold: true, color: yellow })
-  rule(20, 248, 170, gold)
-  text(routeRows.length <= 2 ? route : `START: ${data.arrivalLocation} -> ${data.days.length} days of discovery -> ${data.days.at(-1)!.destination} : END`, 20, 253, { size: 8.5, bold: true, width: 171, color: white })
-  text(`${nights} overnight ${nights === 1 ? 'stay' : 'stays'} / ${stays.length} overnight destinations`, 20, 264, { size: 8.5, color: pale })
 
   page('AVELOF PROMISES', 'Why choose AVELOF?', 'Travel with clarity.')
   const promises: [string, string, string, boolean][] = [
-    ['Born and rooted in Kashmir', 'Local knowledge, built by people who call the valley home.', 'package', true],
-    ['No hidden charges', 'Clear inclusions and exclusions, explained before you decide.', 'payment', false],
-    ['24/7 support', 'A reachable local team before and during your journey.', 'support', false],
-    ['Your safety first', 'Routes, weather and activities are checked with care.', 'safety', false],
+    ['AVELOF is born in Kashmir, rooted in Kashmir', 'Local knowledge, built by people who call the valley home.', 'package', true],
+    ['No hidden charges', 'From AVELOF, for everyone: inclusions and exclusions explained before you decide.', 'payment', false],
+    ['24/7 AVELOF support', 'A reachable local team for everyone, before and during your journey.', 'support', false],
+    ['Your safety comes first', 'Routes, weather and activities are checked with care.', 'safety', false],
     [`${data.advancePercent}% advance`, `${100 - data.advancePercent}% after the trip; payment terms stay visible.`, 'payment', false],
     ['Exact hotel names before you book', 'Check the property and amenities before confirming your stay.', 'hotel', true],
   ]
@@ -377,26 +463,58 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     const x = full ? 14 : 14 + col * 94
     const y = 70 + row * 46
     const width = full ? 182 : 88
-    box(x, y, width, 38, white, 2)
+    box(x, y, width, 38, forest, 2)
     box(x, y, width, 1.2, gold)
-    box(x + 6, y + 11, 16, 16, forest, 8)
-    serviceIcon(icon, x + 14 - 4.5, y + 19 - 4.5, gold, 9)
-    text(heading, x + 30, y + 14, { size: 11, bold: true, color: forest, width: width - 38 })
-    text(detail, x + 30, y + 20.5, { size: 8.5, color: ink, width: width - 38 })
+    box(x + 6, y + 11, 16, 16, gold, 8)
+    serviceIcon(icon, x + 14 - 4.5, y + 19 - 4.5, forest, 9)
+    text(heading, x + 30, y + 14, { size: 11.5, bold: true, color: yellow, width: width - 38 })
+    text(detail, x + 30, y + 20.5, { size: 8.5, color: white, width: width - 38 })
     if (full) row++
     else if (++col === 2) { col = 0; row++ }
   })
   text('Your itinerary, your choices. We confirm availability and final details with you before booking.', 14, 256, { size: 9, width: 182, color: forest })
 
+  const routeStripHeight = 22
+  const routeStrip = (legs: ReturnType<typeof itineraryRouteLegs>, x: number, top: number) => {
+    const stops = [legs[0].from, ...legs.map(leg => leg.to)]
+    const places = stops.filter((stop, i) => stops.indexOf(stop) === i)
+    const spacing = places.length > 1 ? 83 / (places.length - 1) : 0
+    const xOf = (stop: string) => x + 6 + places.indexOf(stop) * spacing
+    const upper = top + 8, lower = top + 14
+    pdf.setDrawColor(forest[0], forest[1], forest[2]); pdf.setLineWidth(0.6)
+    legs.forEach((leg, i) => {
+      const from = xOf(stops[i]), to = xOf(leg.to)
+      const returns = stops.slice(0, i + 1).includes(leg.to)
+      const y = returns ? lower : upper
+      const dir = to >= from ? 1 : -1
+      const mx = (from + to) / 2
+      if (returns) pdf.line(from, upper, from, lower)
+      pdf.line(from, y, to, y)
+      box(mx - 3.2, y - 3.2, 6.4, 6.4, white, 1.5)
+      serviceIcon('vehicle', mx - 2.25, y - 2.25, forest, 4.5)
+      arrowAt((mx + dir * 3.2 + to - dir * 1.8) / 2, y, dir)
+      const summary = leg.estimate ? `${leg.estimate.distance} | ${leg.estimate.time}` : 'distance and time tbc'
+      text(ascii(summary), mx, top + 3, { size: 6.2, color: forest, width: 42, align: 'center' })
+    })
+    places.forEach((place, i) => {
+      const px = xOf(place)
+      box(px - 1.8, upper - 1.8, 3.6, 3.6, i ? gold : forest, 1.8)
+      text(ascii(place), px, top + 19.5, { size: 6.8, bold: true, color: forest, width: 30, align: 'center' })
+    })
+    return routeStripHeight
+  }
   let y = 0
   let cardOnPage = 0
+  let journeyPage = 0
   for (const [index, day] of data.days.entries()) {
     const titleHeight = lines(day.title, 95, 13, false, true).length * 13 * 0.3528 * 1.3
     const start = index === 0 ? data.arrivalLocation : data.days[index - 1].overnight
-    const routeDetails = itineraryRouteLegs(start, day.destination, day.overnight, day.dayType)
-    const routeHeight = routeDetails.length * (7.5 * 0.3528 * 1.3 + 0.7)
-    const detailHeight = lines(day.detail, 95, 9).length * 9 * 0.3528 * 1.3
-    const bulletHeights = day.bullets.map(point => lines(`- ${point}`, 95, 8.5).length * 8.5 * 0.3528 * 1.3)
+    const routeDetails = itineraryRouteLegs(start, day.destination, day.overnight, 'Travel')
+    const routeHeight = routeDetails.length ? routeStripHeight : 0
+    const showDetail = !routeDetails.length || index === data.days.length - 1
+    const cardBullets = routeDetails.length ? day.bullets.slice(0, 3) : day.bullets
+    const detailHeight = showDetail ? lines(day.detail, 95, 9).length * 9 * 0.3528 * 1.3 : 0
+    const bulletHeights = cardBullets.map(point => lines(`- ${point}`, 95, 8.5).length * 8.5 * 0.3528 * 1.3)
     const roomLabel = day.overnight && accommodationIncluded && data.roomsPerNight !== null ? `ROOMS / ${roomSummary}` : ''
     const overnightLabel = day.overnight ? `OVERNIGHT / ${day.overnight} / ${stayDisplayName(data, day.overnight, day.overnightType)}` : 'DEPARTURE / NO OVERNIGHT STAY'
     const overnightRows = lines(overnightLabel, 95, 8.3, true).length
@@ -405,7 +523,8 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     const cardHeight = Math.max(55, 11 + titleHeight + 1 + routeHeight + detailHeight + 1 + bulletHeights.reduce((a, b) => a + b, 0) + (overnightRows + roomRows) * overnightLineHeight + 2)
     if (cardHeight > 196) throw new Error(`Day ${index + 1} has too much text for one page. Shorten its description or highlights.`)
     if (!cardOnPage || cardOnPage === 3 || y + cardHeight > 261) {
-      page('YOUR DAY-BY-DAY JOURNEY', 'Arrive. Explore. Unwind.', 'A journey built around your chosen places.')
+      page('YOUR DAY-BY-DAY JOURNEY', 'Detailed itinerary.', 'A journey built around your chosen places.')
+      if (!journeyPage) journeyPage = pdf.getNumberOfPages()
       text('Driving estimates vary with route, traffic and weather; sightseeing and stops are extra time. Activities and entry fees are extra unless included.', 14, 267, { size: 7, width: 182, color: muted })
       y = 69; cardOnPage = 0
     }
@@ -424,18 +543,9 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     text(`DAY ${String(index + 1).padStart(2, '0')}`, textX, y + 6, { size: 8, bold: true, color: gold })
     let cursor = y + 11
     cursor += text(day.title, textX, cursor, { size: 13, serif: true, color: forest, width: 95 }) + 1
-    for (const leg of routeDetails) {
-      const distance = leg.estimate ? `${leg.from} to ${leg.to}: ${leg.estimate.distance}` : `${leg.from} to ${leg.to}: distance to be confirmed`
-      const time = leg.estimate ? `${leg.estimate.time} driving` : 'driving time to be confirmed'
-      iconBeside('distance', textX, cursor, 7.5, gold, 4)
-      text(distance, textX + 7, cursor, { size: 7.5, bold: true, color: forest })
-      const timeX = textX + 7 + pdf.getTextWidth(ascii(distance)) + 4
-      iconBeside('time', timeX, cursor, 7.2, gold, 4)
-      text(time, timeX + 7, cursor, { size: 7.2, color: muted })
-      cursor += 7.5 * 0.3528 * 1.3 + 0.7
-    }
-    cursor += text(day.detail, textX, cursor, { size: 9, width: 95, color: deep }) + 1
-    for (const point of day.bullets) cursor += text(`- ${point}`, textX, cursor, { size: 8.5, width: 95 })
+    if (routeDetails.length) cursor += routeStrip(routeDetails, textX, cursor) + 1
+    if (showDetail) cursor += text(day.detail, textX, cursor, { size: 9, width: 95, color: deep }) + 1
+    for (const point of cardBullets) cursor += text(`- ${point}`, textX, cursor, { size: 8.5, width: 95 })
     let bottomCursor = y + cardHeight - 3
     if (roomLabel) {
       iconBeside('hotel', textX, bottomCursor, 8, forest, 4)
@@ -506,49 +616,70 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     y += 13
   }
   checklistHeadings()
-  const gondolaIncluded = data.packageItems.some(item => item.id === 'gondola' && item.included)
   const inclusionClosing = 'Would you like anything else included? Let us know; we are happy to add it to your package.'
-  const gondolaNoteGap = gondolaIncluded ? 5 : 0
-  const gondolaNoteHeight = gondolaIncluded ? 38 : 0
+  const gondolaNoteGap = gondolaIncluded ? 0 : 5
+  const gondolaNoteHeight = gondolaIncluded ? 0 : 60
   const closingNoteHeight = Math.max(14, lines(inclusionClosing, 172, 8.5, true).length * 8.5 * 0.45864 + 7)
   const reservedChecklistHeight = gondolaNoteGap + gondolaNoteHeight + closingNoteHeight + 4
+  const rowLimit = 260 - reservedChecklistHeight
   let checklistFontSize = 9
-  const checklistRowHeight = (index: number) => Math.max(9, ...[inclusions[index], exclusions[index]].map(item => item ? lines(item, 68, checklistFontSize).length * checklistFontSize * 0.45864 + 5 : 0))
-  const checklistRows = Math.max(inclusions.length, exclusions.length)
-  while (checklistFontSize > 7.5 && 78 + Array.from({ length: checklistRows }, (_, index) => checklistRowHeight(index)).reduce((sum, height) => sum + height, 0) + reservedChecklistHeight > 260) checklistFontSize -= 0.5
+  const rowHeight = (item: string) => lines(item, 68, checklistFontSize).length * checklistFontSize * 0.45864 + 6
+  const columnHeight = (items: string[]) => items.reduce((sum, item) => sum + rowHeight(item), 0)
+  while (checklistFontSize > 7.5 && 78 + Math.max(columnHeight(inclusions), columnHeight(exclusions)) > rowLimit) checklistFontSize -= 0.5
   if (!inclusions.length) text('No listed services included.', 19, y + 7, { size: 9, width: 75, color: muted })
   if (!exclusions.length) text('No listed exclusions.', 112, y + 7, { size: 9, width: 75, color: muted })
-  for (let index = 0; index < checklistRows; index++) {
-    const pair = [inclusions[index], exclusions[index]]
-    const height = checklistRowHeight(index)
-    if (y + height + reservedChecklistHeight > 260 && y > 78) {
-      page('KNOW YOUR PACKAGE', 'Package checklist.', 'Your inclusions and exclusions, continued.')
-      y = 65; checklistHeadings()
+  const drawColumn = (items: string[], start: number, column: number, top: number) => {
+    const x = 14 + column * 93
+    const color = column ? red : forest
+    let cy = top
+    let index = start
+    while (index < items.length) {
+      const height = rowHeight(items[index])
+      if (cy + height > rowLimit && cy > top) break
+      box(x, cy, 89, height - 1, column ? blush : pale)
+      check(x + 4, cy + 3, !!column, color)
+      serviceIcon(items[index], x + 9, cy + 2, color, 4.5)
+      text(items[index], x + 16, cy + 6, { size: checklistFontSize, width: 68, color })
+      cy += height
+      index++
     }
-    pair.forEach((item, column) => {
-      const x = 14 + column * 93
-      if (!(column ? exclusions : inclusions).length) return
-      box(x, y, 89, height, column ? blush : pale)
-      if (!item) return
-      check(x + 4, y + 3, !!column)
-      serviceIcon(item, x + 9, y + 2, column ? red : forest, 4.5)
-      text(item, x + 16, y + 6, { size: checklistFontSize, width: 68, color: column ? red : forest })
-    })
-    y += height
+    return { next: index, bottom: cy }
   }
+  let incomingNext = 0
+  let outgoingNext = 0
+  let top = y
+  do {
+    const incoming = drawColumn(inclusions, incomingNext, 0, top)
+    const outgoing = drawColumn(exclusions, outgoingNext, 1, top)
+    incomingNext = incoming.next
+    outgoingNext = outgoing.next
+    y = Math.max(incoming.bottom, outgoing.bottom)
+    if (incomingNext < inclusions.length || outgoingNext < exclusions.length) {
+      page('KNOW YOUR PACKAGE', 'Package checklist.', 'Your inclusions and exclusions, continued.')
+      y = 65; checklistHeadings(); top = y
+    }
+  } while (incomingNext < inclusions.length || outgoingNext < exclusions.length)
   if (y + gondolaNoteGap + gondolaNoteHeight + closingNoteHeight + 4 > 260) {
     page('KNOW YOUR PACKAGE', 'Package details.', 'Availability and customisation notes.')
     y = 65
   }
-  if (gondolaIncluded) {
+  if (!gondolaIncluded) {
     y += gondolaNoteGap
-    box(14, y, 182, 34, pale, 2)
-    box(14, y, 1.5, 34, forest)
-    text('GONDOLA AVAILABILITY', 26, y + 7, { size: 7.5, bold: true, color: forest })
-    serviceIcon('Gulmarg Gondola tickets', 16, y + 5, forest, 5)
-    text(`Tickets are subject to availability. Per person: Phase 1 only ${money(gondolaPhasePrices.phase1)}; Phase 1 + Phase 2 ${money(gondolaPhasePrices.phase2)}.`, 26, y + 14, { size: 8, color: ink, width: 164 })
-    link('Check official Gondola availability and book', gondolaAvailabilityUrl, 26, y + 26, 164, forest, 7)
-    y += 38
+    box(14, y, 182, gondolaNoteHeight, pale, 2)
+    box(14, y, 182, 1.2, gold)
+    serviceIcon('gondola', 19, y + 6, forest, 6)
+    text('GULMARG GONDOLA TICKETS', 29, y + 11, { size: 11, bold: true, color: forest })
+    text('Per person, subject to availability and separate from the package price.', 29, y + 16.5, { size: 7.5, color: ink, width: 160 })
+    const priceTile = (x: number, label: string, price: number, note: string, highlight: boolean) => {
+      box(x, y + 21, 84, 25, highlight ? forest : white, 2)
+      text(label, x + 5, y + 26, { size: 7, bold: true, color: highlight ? goldPale : muted })
+      text(money(price), x + 5, y + 35, { size: 15, bold: true, color: highlight ? white : forest })
+      text(note, x + 5, y + 41, { size: 7, color: highlight ? goldPale : muted })
+    }
+    priceTile(19, 'PHASE 1', gondolaPhasePrices.phase1, 'Per person', false)
+    priceTile(107, 'PHASE 1 + PHASE 2', gondolaPhasePrices.phase2, 'Per person, includes Phase 1', true)
+    button('Click here to check availability on the official website and book your slot >', gondolaAvailabilityUrl, 19, y + 50, 172, 7, 8)
+    y += gondolaNoteHeight + 4
   }
   box(14, y, 182, closingNoteHeight, pale, 1)
   text(inclusionClosing, 19, y + 8, { size: 8.5, bold: true, width: 172, color: forest })
@@ -789,7 +920,10 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       pdf.lines([[1, 1.4], [-0.8, 0.9], [1.8, 1.8], [0.9, -0.8], [1.4, 1], [-0.6, 1.1], [-1.6, 0], [-3, -3], [0, -1.6], [0.9, -0.6]], x, y, [1, 1], 'S', true)
     }
   }
-  box(14, 177, 182, 40, forest, 2)
+  box(14, 177, 182, 46, forest, 2)
+  image(avelofLogo, 20, 181, 8, 8)
+  text(business.name, 31, 187.5, { size: 13, bold: true, color: yellow })
+  text('Truth. Trust. Transparency. Born in Kashmir, rooted in Kashmir.', 20, 196, { size: 7.5, color: white })
   const contacts = [
     { kind: 'phone', label: itineraryContact.phone, url: `tel:${business.phone.replace(/[^\d+]/g, '')}` },
     { kind: 'email', label: business.email, url: `mailto:${business.email}` },
@@ -797,15 +931,13 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     { kind: 'instagram', label: business.instagramHandle, url: business.instagram },
   ] as const
   contacts.forEach((contact, index) => {
-    const x = 20 + index % 2 * 91, y = 189 + Math.floor(index / 2) * 18
-    if (contact.kind === 'phone') text(itineraryContact.name, x + 9, y - 6, { size: 8, bold: true, color: yellow })
-    contactIcon(contact.kind, x, y - 3.5)
-    link(contact.label, contact.url, x + 9, y, 70, white, 10.5)
+    const x = 20 + index % 2 * 91, y = 207 + Math.floor(index / 2) * 10
+    iconLink(contact.kind, contact.label, contact.url, x, y, 10.5, white)
   })
   box(14, 225, 182, 38, forest, 2)
   text('STAY CONNECTED', 20, 233, { size: 7.5, bold: true, color: yellow })
   text('Follow our journey.', 20, 244, { size: 19, serif: true, color: white })
-  link(`Instagram: ${business.instagramHandle}`, business.instagram, 20, 254, 85, yellow, 10)
+  link(`Instagram: ${business.instagramHandle}`, business.instagram, 20, 254, 85, white, 10)
   text('CLICK FOR INSTAGRAM', 133.5, 223, { size: 6, bold: true, color: yellow, align: 'center' })
   text('CLICK FOR WEBSITE', 174.5, 223, { size: 6, bold: true, color: yellow, align: 'center' })
   drawQr(business.instagram, 118, 229, 31)
@@ -837,12 +969,10 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     if (n === paymentPageNumber) drawQr(upiUrl, 22, 88, 59)
     const color = n === 1 || n === pageCount ? white : muted
     rule(14, 274, 182, n === pageCount ? gold : pale)
-    text(itineraryContact.name, 22, 280, { size: 7, bold: true, color })
+    if (n !== pageCount) text(itineraryContact.name, 22, 280, { size: 7, bold: true, color })
     contacts.forEach((contact, index) => {
       const x = [14, 64, 117, 157][index]
-      const iconCenterY = 284.9
-      contactIcon(contact.kind, x, iconCenterY - (contact.kind === 'phone' ? 2.7 : 2), color)
-      link(contact.label, contact.url, x + 8, 286, [40, 43, 30, 31][index], color, 8)
+      iconLink(contact.kind, contact.label, contact.url, x, 286, 8, color)
     })
     text(`${n} / ${pageCount}`, 196, 294, { size: 7, color, align: 'right' })
   }

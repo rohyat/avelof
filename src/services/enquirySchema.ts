@@ -55,6 +55,7 @@ export const enquirySchema = z.object({
     selectedActivities: z.string().trim().max(6000).optional(),
     unionCabRequests: z.string().trim().max(2000).optional(),
     planningNote: z.string().trim().max(2000).optional(),
+    preferredName: shortText.optional(),
     customDetails: z.string().trim().max(20000).optional(),
   }).strict(),
 }).strict().superRefine(({ kind, fields }, context) => {
