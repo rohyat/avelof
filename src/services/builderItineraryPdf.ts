@@ -15,7 +15,7 @@ import qrcode from 'qrcode-generator'
 const colors = {
   forest: [24, 73, 61], deep: [16, 49, 43], gold: [176, 128, 69], ink: [40, 54, 49],
   muted: [99, 112, 105], paper: [249, 248, 243], pale: [234, 241, 234],
-  goldPale: [248, 244, 232], bluePale: [235, 242, 246], linkBlue: [0, 107, 179],
+  goldPale: [248, 244, 232], bluePale: [235, 242, 246], linkBlue: [0, 107, 179], goldText: [138, 96, 44],
   red: [157, 69, 53], blush: [250, 239, 234], white: [255, 255, 255], yellow: [222, 188, 123],
 }
 const ascii = (value: string) => value.normalize('NFKD').replace(/[·–—]/g, '-').replace(/[’‘]/g, "'").replace(/[^\x20-\x7e₹\n]/g, '')
@@ -23,7 +23,7 @@ const money = (value: number) => `₹ ${value.toLocaleString('en-IN')}`
 const avelofLogo = '/app-icon-512.png'
 const hdfcLogo = '/images/hdfc-bank.png'
 const upiLogo = '/images/upi.png'
-const desktopHomepageImage = '/images/itinerary-homepage-desktop.png'
+const desktopHomepageImage = '/images/itinerary-homepage-live.png'
 const paymentAppLogos = ['/images/phonepe.png', '/images/google-pay.png', '/images/paytm.png']
 const imageCache = new Map<string, Uint8Array>()
 const fontCache = new Map<string, string>()
@@ -60,7 +60,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     pdf.addFileToVFS(`Hind-${style}.ttf`, font)
     pdf.addFont(`Hind-${style}.ttf`, 'hind', style.toLowerCase() === 'bold' ? 'bold' : 'normal')
   }))
-  const { forest, deep, gold, ink, muted, paper, pale, goldPale, bluePale, linkBlue, red, blush, white, yellow } = colors
+  const { forest, deep, gold, goldText, ink, muted, paper, pale, goldPale, linkBlue, red, blush, white, yellow } = colors
   const stays = itineraryStays(data)
   const hotelGroups = stays.map(stay => ({ ...stay, hotels: selectedStayHotels(data, hotels, stay.location, stay.propertyType) }))
   const allStaysHaveExactNames = hotelGroups.length > 0 && hotelGroups.every(group => {
@@ -71,7 +71,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     ? 'Based on availability, one of these exact hotels will be confirmed for each stay.'
     : "Choose exact hotel names for each stay; we'll confirm availability before booking."
   const vehicle = rentalCars.find(item => item.name === data.transport)!
-  const paths = new Set([avelofLogo, hdfcLogo, upiLogo, desktopHomepageImage, ...paymentAppLogos, gallery.valleyRiver.image, gallery.houseboat.image, vehicle.image, ...data.days.map(day => day.image),
+  const paths = new Set([avelofLogo, hdfcLogo, upiLogo, desktopHomepageImage, ...paymentAppLogos, gallery.valleyRiver.image, vehicle.image, ...data.days.map(day => day.image),
     ...hotelGroups.flatMap(group => group.hotels.map(hotel => data.hotelPhotos[hotel.id] ?? hotel.image))])
   await Promise.all([...paths].map(async path => {
     if (imageCache.has(path)) return
@@ -326,48 +326,76 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   image(avelofLogo, 14, 7.5, 20, 20)
   text(business.name, 38, 19, { size: 24, bold: true, color: white })
   text('BEYOND EXPECTATIONS', 38, 26, { size: 8, bold: true, color: yellow })
-  text(`${data.days.length} DAYS / ${nights} ${nights === 1 ? 'NIGHT' : 'NIGHTS'}`, 196, 12, { size: 10, color: white, align: 'right' })
-  const tripMonth = data.travelDate ? new Date(`${data.travelDate}T00:00:00Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }).toUpperCase() : ''
-  text(`${data.travellers} GUESTS${tripMonth ? ` / ${tripMonth}` : ''}`, 196, 19, { size: 8, color: yellow, align: 'right' })
   box(126, 24.5, 82, 8, white, 3.5)
   pdf.setDrawColor(gold[0], gold[1], gold[2]); pdf.setLineWidth(0.35); pdf.roundedRect(126, 24.5, 82, 8, 3.5, 3.5, 'S')
   pdf.setDrawColor(muted[0], muted[1], muted[2]); pdf.setLineWidth(0.35)
   pdf.circle(131, 27.5, 1)
   pdf.line(131.7, 28.2, 132.8, 29.3)
   text('www.avelof.in', 135, 29.5, { size: 8.2, bold: true, color: deep })
-  image(gallery.houseboat.image, 0, 35, 105, 64)
+  box(0, 35, 105, 64, pale)
+  box(14, 38, 84, 19, white, 1.5)
+  pdf.setDrawColor(gold[0], gold[1], gold[2]); pdf.setLineWidth(0.35); pdf.roundedRect(14, 38, 84, 19, 1.5, 1.5, 'S')
+  text('Truth Trust Transparency', 18, 45.5, { size: 12, bold: true, color: forest, width: 76 })
+  text('Born in Kashmir, rooted in Kashmir', 18, 52.5, { size: 10, bold: true, color: deep, width: 76 })
+  box(14, 60, 84, 16, white, 1.5)
+  pdf.setDrawColor(gold[0], gold[1], gold[2]); pdf.setLineWidth(0.35); pdf.roundedRect(14, 60, 84, 16, 1.5, 1.5, 'S')
+  text('YOUR KASHMIR EXPERIENCE', 18, 65.5, { size: 7.5, bold: true, color: deep })
+  let titleSize = 14
+  while (lines(data.title, 76, titleSize, true).length > 1 && titleSize > 5) titleSize -= 0.5
+  text(data.title, 18, 72.5, { size: titleSize, bold: true, color: forest, width: 76 })
+  const chip = (x: number, y: number) => {
+    box(x, y, 42, 7, white, 1)
+    pdf.setDrawColor(gold[0], gold[1], gold[2]); pdf.setLineWidth(0.35); pdf.roundedRect(x, y, 42, 7, 1, 1, 'S')
+  }
+  chip(14, 78)
+  text(data.tier.toUpperCase(), 17, 83, { size: 7.5, bold: true, color: deep })
+  chip(56, 78)
+  text(`${data.days.length} DAYS / ${nights} ${nights === 1 ? 'NIGHT' : 'NIGHTS'}`, 59, 83, { size: 7.5, bold: true, color: deep })
+  chip(14, 88)
+  text(`${data.travellers} ${data.travellers === 1 ? 'GUEST' : 'GUESTS'}`, 17, 93, { size: 7.5, bold: true, color: deep })
+  if (data.roomsPerNight !== null) {
+    chip(56, 88)
+    text(`${data.roomsPerNight} ${data.roomsPerNight === 1 ? 'ROOM' : 'ROOMS'} PER NIGHT`, 59, 93, { size: 7.5, bold: true, color: deep })
+  }
   box(105, 35, 105, 64, paper, 1.2)
   pdf.setDrawColor(gold[0], gold[1], gold[2]); pdf.setLineWidth(0.45); pdf.roundedRect(105, 35, 105, 64, 1.2, 1.2, 'S')
   image(desktopHomepageImage, 106, 36, 103, 62)
-  box(0, 99, 210, 198, deep)
-  box(14, 41, 28, 8, deep, 1)
-  text(data.tier.toUpperCase(), 18, 46.5, { size: 8, bold: true, color: yellow })
-  iconBeside('package', 14, 106, 9, gold, 5)
-  text('YOUR KASHMIR EXPERIENCE', 21, 106, { size: 9, bold: true, color: gold })
-  let coverTitleSize = 16
-  while (coverTitleSize > 8 && lines(data.title, 92, coverTitleSize, false, true).length * coverTitleSize * 0.45864 > 8) coverTitleSize -= 0.5
-  if (lines(data.title, 92, coverTitleSize, false, true).length * coverTitleSize * 0.45864 > 8) throw new Error('Shorten the package title so it fits the cover.')
-  text(data.title, 14, 114, { size: coverTitleSize, serif: true, color: white, width: 94 })
-  text('YOUR JOURNEY AT A GLANCE', 117, 106, { size: 7.5, bold: true, color: gold })
-  text(`${data.days.length} days / ${nights} ${nights === 1 ? 'night' : 'nights'}`, 117, 114, { size: 16, serif: true, color: white })
-  text(`${data.travellers} ${data.travellers === 1 ? 'guest' : 'guests'}${accommodationIncluded && data.roomsPerNight !== null ? ` / ${data.roomsPerNight} ${data.roomsPerNight === 1 ? 'room' : 'rooms'} per night` : ''}`, 117, 121, { size: 10, bold: true, color: pale, width: 79 })
-  box(117, 124, 34, 11, white, 1)
-  text(`${data.advancePercent}% ADVANCE`, 119, 131.5, { size: 8.5, bold: true, color: forest })
-  box(154, 124, 42, 11, forest, 1)
-  text(`${100 - data.advancePercent}% AFTER THE TRIP`, 156, 131.5, { size: 8, bold: true, color: white, width: 38 })
-  text('PREPARED ESPECIALLY FOR', 14, 124, { size: 6.5, bold: true, color: gold })
-  let guestSize = 12
-  while (lines(data.guestName, 94, guestSize, true).length > 1 && guestSize > 5) guestSize -= 0.5
-  text(data.guestName, 14, 131.5, { size: guestSize, bold: true, color: white, width: 94 })
-  box(14, 141, 182, 64, bluePale, 2)
-  pdf.setDrawColor(gold[0], gold[1], gold[2]); pdf.setLineWidth(0.35); pdf.roundedRect(14, 141, 182, 64, 2, 2, 'S')
-  pdf.link(14, 141, 182, 64, { url: business.website })
-  text('YOUR ROUTE', 18, 148, { size: 10, serif: true, color: forest })
-  const railY = 182, raisedY = 162
+  box(0, 99, 210, 198, white)
+  box(14, 105, 96, 17, forest, 2)
+  pdf.setDrawColor(gold[0], gold[1], gold[2]); pdf.setLineWidth(0.35); pdf.roundedRect(14, 105, 96, 17, 2, 2, 'S')
+  text('PREPARED ESPECIALLY FOR', 18, 110.5, { size: 7.5, bold: true, color: gold })
+  let guestSize = 16
+  while (lines(data.guestName, 88, guestSize, false, true).length > 1 && guestSize > 8) guestSize -= 0.5
+  text(data.guestName, 18, 118.5, { size: guestSize, serif: true, color: white, width: 88 })
+  const payTiles: [string, string][] = [[`${data.advancePercent}%`, 'ADVANCE TO BOOK'], [`${100 - data.advancePercent}%`, 'AFTER THE TRIP']]
+  payTiles.forEach(([figure, label], index) => {
+    const x = 117 + index * 40
+    box(x, 106, 38.5, 16, goldPale, 2)
+    pdf.setDrawColor(gold[0], gold[1], gold[2]); pdf.setLineWidth(0.35); pdf.roundedRect(x, 106, 38.5, 16, 2, 2, 'S')
+    text(figure, x + 19.25, 115.5, { size: 14, bold: true, color: forest, align: 'center' })
+    text(label, x + 19.25, 120.5, { size: 6.5, bold: true, color: goldText, align: 'center' })
+  })
+  box(14, 166, 182, 108, white, 2)
+  pdf.setDrawColor(gold[0], gold[1], gold[2]); pdf.setLineWidth(0.35); pdf.roundedRect(14, 166, 182, 108, 2, 2, 'S')
+  pdf.link(14, 166, 182, 108, { url: business.website })
+  text('YOUR ROUTE', 18, 173, { size: 15, bold: true, color: forest })
+  text(`${data.arrivalLocation} to ${data.days[data.days.length - 1].destination}`, 18, 179, { size: 9, color: muted })
   const slot = 182 / (Math.max(5, data.days.length) + 1)
-  const labelSize = Math.min(6.5, slot / 3.4)
+  const labelSize = Math.min(11, slot / 2.4)
   const nodeX = (column: number) => 14 + slot * (column + 0.5)
+  const rise = Math.min(12, 52 / Math.max(1, data.days.length))
+  const nodeY = (column: number) => 236 - rise * column
   const endOf = (index: number) => data.days[index].overnight || data.days[index].destination
+  const curvePoint = (x0: number, y0: number, x1: number, y1: number, lift: number, t: number): [number, number] =>
+    [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - 4 * lift * t * (1 - t)]
+  const drawCurve = (x0: number, y0: number, x1: number, y1: number, lift: number) => {
+    let [px, py] = curvePoint(x0, y0, x1, y1, lift, 0)
+    for (let step = 1; step <= 16; step++) {
+      const [qx, qy] = curvePoint(x0, y0, x1, y1, lift, step / 16)
+      pdf.line(px, py, qx, qy)
+      px = qx; py = qy
+    }
+  }
   const carAt = (x: number, y: number) => {
     box(x - 2.7, y - 2.7, 5.4, 5.4, white, 1)
     serviceIcon('vehicle', x - 2.25, y - 2.25, forest, 4.5)
@@ -376,76 +404,74 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     pdf.line(x - 1.3 * dir, y - 1.1, x, y)
     pdf.line(x - 1.3 * dir, y + 1.1, x, y)
   }
-  const arrowDown = (x: number, y: number) => {
-    pdf.line(x - 1.1, y - 1.3, x, y)
-    pdf.line(x + 1.1, y - 1.3, x, y)
-  }
   pdf.setDrawColor(forest[0], forest[1], forest[2]); pdf.setLineWidth(0.8)
   data.days.forEach((day, index) => {
     const start = index ? endOf(index - 1) : data.arrivalLocation
     const end = endOf(index)
-    const from = nodeX(index), to = nodeX(index + 1), mid = (from + to) / 2
-    if (day.destination === end) {
-      pdf.line(from, railY, to, railY)
-      if (start !== end) carAt(mid, railY)
-      arrowAt(to - 4.6, railY, 1)
-      text(`DAY ${index + 1}`, mid, railY - 3.5, { size: 6, bold: true, color: gold, align: 'center' })
+    const x0 = nodeX(index), x1 = nodeX(index + 1), y0 = nodeY(index), y1 = nodeY(index + 1)
+    const direct = day.destination === end
+    const lift = direct ? 3 : 14
+    drawCurve(x0, y0, x1, y1, lift)
+    const [mx, my] = curvePoint(x0, y0, x1, y1, lift, 0.5)
+    if (direct) {
+      if (start !== end) carAt(mx, my)
+      const [ax, ay] = curvePoint(x0, y0, x1, y1, lift, 0.9)
+      arrowAt(ax, ay, 1)
+      text(`DAY ${index + 1}`, mx, my - 3.5, { size: 9, bold: true, color: goldText, align: 'center' })
       return
     }
-    const up = from + 1.2, down = to - 1.2
-    pdf.line(up, railY, up, raisedY)
-    pdf.line(up, raisedY, down, raisedY)
-    pdf.line(down, raisedY, down, railY)
-    arrowDown(down, railY - 5)
-    box(mid - 5, raisedY - 1.6, 10, 3.2, white, 0)
-    text(`DAY ${index + 1}`, mid, raisedY + 0.8, { size: 6, bold: true, color: gold, align: 'center' })
-    arrowAt(mid + 7.5, raisedY, 1)
+    box(mx - 6.5, my - 2.2, 13, 4.4, white, 0)
+    text(`DAY ${index + 1}`, mx, my + 1, { size: 9, bold: true, color: goldText, align: 'center' })
+    const [ax, ay] = curvePoint(x0, y0, x1, y1, lift, 0.8)
+    arrowAt(ax, ay, 1)
   })
-  box(nodeX(0) - 1.5, railY - 1.5, 3, 3, gold, 1.5)
-  text(data.arrivalLocation, nodeX(0), railY + 8, { size: 6.5, bold: true, color: forest, align: 'center' })
-  text('ARRIVAL', nodeX(0), railY + 14, { size: 6, bold: true, color: gold, align: 'center' })
+  box(nodeX(0) - 3.5, nodeY(0) - 3.5, 7, 7, gold, 3.5)
+  text(data.arrivalLocation, nodeX(0), nodeY(0) + 9, { size: 10, bold: true, color: forest, align: 'center' })
+  text('ARRIVAL', nodeX(0), nodeY(0) + 15.5, { size: 8, bold: true, color: goldText, align: 'center' })
   data.days.forEach((day, index) => {
-    const x = nodeX(index + 1)
+    const x = nodeX(index + 1), y = nodeY(index + 1)
     const end = endOf(index)
     if (day.destination !== end) {
-      text(day.destination, (nodeX(index) + x) / 2, raisedY - 3.5, { size: 6.5, bold: true, color: forest, align: 'center' })
+      const my = (nodeY(index) + y) / 2 - 14
+      text(day.destination, (nodeX(index) + x) / 2, my - 4.5, { size: 10, bold: true, color: forest, align: 'center' })
     }
     if (!day.overnight) {
-      text(end, x, railY + 8, { size: 6.5, bold: true, color: forest, align: 'center' })
-      text('DEPARTURE', x, railY + 14, { size: 7.5, bold: true, color: gold, align: 'center' })
+      text(end, x, y + 9, { size: 10, bold: true, color: forest, align: 'center' })
+      text('DEPARTURE', x, y + 15.5, { size: 8.5, bold: true, color: goldText, align: 'center' })
       return
     }
-    box(x - 3, railY - 3, 6, 6, forest, 1.5)
-    serviceIcon('hotel', x - 2.25, railY - 2.25, white, 4.5)
-    text(end, x, railY + 8, { size: labelSize, bold: true, color: forest, align: 'center' })
-    text(`NIGHT ${index + 1}`, x, railY + 14, { size: 7.5, bold: true, color: gold, align: 'center' })
+    box(x - 3.5, y - 3.5, 7, 7, forest, 3.5)
+    serviceIcon('hotel', x - 2.75, y - 2.75, white, 5.5)
+    text(end, x, y + 9, { size: labelSize, bold: true, color: forest, align: 'center' })
+    text(`NIGHT ${index + 1}`, x, y + 15.5, { size: 8.5, bold: true, color: goldText, align: 'center' })
   })
-  box(14, 209, 80, 23, forest, 1)
-  box(14, 209, 1.5, 23, gold)
-  image(avelofLogo, 19, 210.5, 7, 7)
-  text(business.name, 28, 215.5, { size: 12, bold: true, color: white })
-  text('Truth. Trust. Transparency.', 19, 224, { size: 10, bold: true, color: yellow })
-  text('Born in Kashmir, rooted in Kashmir.', 19, 229.5, { size: 8.5, bold: true, color: white })
-  box(98, 209, 98, 23, forest, 1)
-  box(98, 209, 1.5, 23, gold)
-  text('Your itinerary. Fully customizable.', 104, 216, { size: 13, serif: true, color: white })
-  text('Tell us how you would like to travel.', 104, 221, { size: 8, color: pale })
-  link('CLICK HERE TO CUSTOMIZE YOUR TRIP >', `${business.website}/#custom-trip`, 104, 228, 88, white, 10)
-  box(14, 235.5, 182, 12, goldPale, 1)
-  text('Exact hotel names are confirmed before booking.', 105, 243, { size: 11, bold: true, color: forest, width: 182, align: 'center' })
-  const category = tourPackages.find(trip => trip.id === data.tier)!.hotelStandard
-  const summaryCards: [string, string, string, number[]][] = [
-    [Object.keys(data.hotelTiers ?? {}).length ? 'DEFAULT HOTEL CATEGORY' : 'HOTEL CATEGORY', accommodationIncluded ? category : 'Accommodation not included', 'hotel', pale],
-    ['MEAL PLAN', mealPlan, 'meal', goldPale],
-    ['SELECTED VEHICLE', `${data.transport}${cabIncluded ? '' : ' (not included)'}`, 'vehicle', bluePale],
+  const packageName = tourPackages.find(trip => trip.id === data.tier)!.name
+  const tiles: [string, string, string][] = [
+    [Object.keys(data.hotelTiers ?? {}).length ? 'DEFAULT HOTEL CATEGORY' : 'HOTEL CATEGORY', accommodationIncluded ? `${packageName} hotels` : 'Accommodation not included', 'hotel'],
+    ['EXACT HOTEL NAMES', accommodationIncluded ? 'Confirmed before booking' : 'Not included', 'hotel'],
+    ['MEAL PLAN', mealPlan, 'meal'],
+    ['SELECTED VEHICLE', `${data.transport}${cabIncluded ? '' : ' (not included)'}`, 'vehicle'],
   ]
-  summaryCards.forEach(([label, value, icon, background], i) => {
-    const x = 14 + i * 62
-    box(x, 251, 55, 20, background, 1.2)
-    iconBeside(icon, x + 4, 257, 6.7, [201, 137, 16], 4.5)
-    text(label, x + 10.5, 257, { size: 6.7, bold: true, color: muted, width: 41 })
-    text(value, x + 10.5, 265.5, { size: 8.2, bold: true, color: forest, width: 41 })
+  const valueSize = Math.min(...tiles.map(([, value]) => {
+    let size = 9
+    while (size > 7 && lines(value, 36.5, size, true).length > 1) size -= 0.5
+    return size
+  }))
+  tiles.forEach(([label, value, icon], index) => {
+    const x = 14 + index * 46.5
+    box(x, 137, 42.5, 16, goldPale, 2)
+    pdf.setDrawColor(gold[0], gold[1], gold[2]); pdf.setLineWidth(0.35); pdf.roundedRect(x, 137, 42.5, 16, 2, 2, 'S')
+    iconBeside(icon, x + 3, 141.5, 7.2, forest, 5.5)
+    text(label, x + 10, 141.5, { size: 7.2, bold: true, color: forest, width: 30 })
+    text(value, x + 3, 148, { size: valueSize, bold: true, color: forest, width: 36.5 })
   })
+  const customizeLabel = 'Customise your trip >'
+  pdf.setFont('helvetica', 'bold'); pdf.setFontSize(9)
+  const customizeWidth = pdf.getTextWidth(customizeLabel)
+  const buttonWidth = customizeWidth + 10
+  text('Want a different plan? Customise your trip from the website.', 190, 256, { size: 8, bold: true, color: forest, align: 'right' })
+  box(190 - buttonWidth, 258.5, buttonWidth, 9, linkBlue, 2)
+  link(customizeLabel, `${business.website}/#custom-trip`, 190 - buttonWidth + 5, 264.5, customizeWidth, white, 9)
 
   page('AVELOF PROMISES', 'Why choose AVELOF?', 'Travel with clarity.')
   const promises: [string, string, string, boolean][] = [
@@ -517,7 +543,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     const bulletHeights = cardBullets.map(point => lines(`- ${point}`, 95, 8.5).length * 8.5 * 0.3528 * 1.3)
     const roomLabel = day.overnight && accommodationIncluded && data.roomsPerNight !== null ? `ROOMS / ${roomSummary}` : ''
     const overnightLabel = day.overnight ? `OVERNIGHT / ${day.overnight} / ${stayDisplayName(data, day.overnight, day.overnightType)}` : 'DEPARTURE / NO OVERNIGHT STAY'
-    const overnightRows = lines(overnightLabel, 95, 8.3, true).length
+    const overnightRows = lines(overnightLabel, 88, 8.3, true).length
     const roomRows = roomLabel ? lines(roomLabel, 88, 8, true).length : 0
     const overnightLineHeight = 8.3 * 0.3528 * 1.3
     const cardHeight = Math.max(55, 11 + titleHeight + 1 + routeHeight + detailHeight + 1 + bulletHeights.reduce((a, b) => a + b, 0) + (overnightRows + roomRows) * overnightLineHeight + 2)
@@ -548,11 +574,12 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     for (const point of cardBullets) cursor += text(`- ${point}`, textX, cursor, { size: 8.5, width: 95 })
     let bottomCursor = y + cardHeight - 3
     if (roomLabel) {
-      iconBeside('hotel', textX, bottomCursor, 8, forest, 4)
       text(roomLabel, textX + 7, bottomCursor, { size: 8, bold: true, color: forest, width: 88 })
       bottomCursor -= roomRows * overnightLineHeight
     }
-    text(overnightLabel, textX, bottomCursor - (overnightRows - 1) * overnightLineHeight, { size: 8.3, bold: true, color: forest, width: 95 })
+    const overnightBaseline = bottomCursor - (overnightRows - 1) * overnightLineHeight
+    iconBeside('hotel', textX, overnightBaseline, 8.3, forest, 4)
+    text(overnightLabel, textX + 7, overnightBaseline, { size: 8.3, bold: true, color: forest, width: 88 })
     y += cardHeight + 3; cardOnPage++
   }
   y = 300
@@ -923,7 +950,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   box(14, 177, 182, 46, forest, 2)
   image(avelofLogo, 20, 181, 8, 8)
   text(business.name, 31, 187.5, { size: 13, bold: true, color: yellow })
-  text('Truth. Trust. Transparency. Born in Kashmir, rooted in Kashmir.', 20, 196, { size: 7.5, color: white })
+  text('Truth Trust Transparency Born in Kashmir, rooted in Kashmir', 20, 196, { size: 7.5, color: white })
   const contacts = [
     { kind: 'phone', label: itineraryContact.phone, url: `tel:${business.phone.replace(/[^\d+]/g, '')}` },
     { kind: 'email', label: business.email, url: `mailto:${business.email}` },
@@ -953,12 +980,12 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       pdf.setGState(pdf.GState({ opacity }))
       pdf.setTextColor(color[0], color[1], color[2])
       pdf.setFont('helvetica', 'bold')
-      pdf.setFontSize(46)
-      pdf.text('www.avelof.in', 105, 148.5, { align: 'center', angle: 32 })
+      pdf.setFontSize(44)
+      pdf.text('www.avelof.in', 129, 201, { align: 'center', angle: 60 })
       pdf.restoreGraphicsState()
     }
+    watermark(forest, 0.16)
     if (n > 1 && n < pageCount) {
-      watermark(forest, 0.16)
       for (const region of lightWatermarkRegions.get(n) ?? []) {
         pdf.saveGraphicsState()
         pdf.rect(region.x, region.y, region.width, region.height, null); pdf.clip(); pdf.discardPath()
@@ -967,7 +994,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       }
     }
     if (n === paymentPageNumber) drawQr(upiUrl, 22, 88, 59)
-    const color = n === 1 || n === pageCount ? white : muted
+    const color = n === pageCount ? white : muted
     rule(14, 274, 182, n === pageCount ? gold : pale)
     if (n !== pageCount) text(itineraryContact.name, 22, 280, { size: 7, bold: true, color })
     contacts.forEach((contact, index) => {

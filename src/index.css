@@ -1689,6 +1689,7 @@ dialog.registration-success, dialog.registration-progress { position: fixed; ins
   .home-shortcut-grid { gap: 7px; }
   .home-shortcut-link { min-height: 76px; gap: 5px; padding: 7px 4px; font-size: 10px; }
   .home-shortcut-icon { width: 32px; height: 32px; border-radius: 10px; }
+  .home-shortcut-link > span:last-child { align-self: stretch; margin-inline: -4px; }
   .home-shortcut-icon svg { width: 18px; height: 18px; }
   .section { padding-block: 62px; }
   .section-heading { align-items: flex-start; flex-direction: column; gap: 16px; margin-bottom: 24px; }

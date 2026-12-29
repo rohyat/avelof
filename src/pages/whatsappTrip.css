@@ -160,6 +160,7 @@
   .wa-trip-section { padding-inline: 8px; }
   .wa-trip-progress { margin: 27px 0 33px; }
   .wa-trip-form { padding: 16px; }
+  .wa-trip-form:has(.wa-trip-name-input) .wa-trip-fields { grid-template-columns: minmax(0, 1fr); }
   .wa-trip-transfer-fields { gap: 4px; margin-top: 3px; padding-top: 3px; }
   .wa-trip-city-row { grid-template-columns: 62px minmax(0, 1fr); gap: 4px; }
   .wa-trip-city-options { gap: 4px; }

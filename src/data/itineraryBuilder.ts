@@ -364,15 +364,27 @@ export function updateDayPlan(draft: ItineraryDraft, index: number, patch: Parti
   const days = draft.days.map((day, i) => i === index ? { ...day, ...patch } : day)
   return synchronizeItinerary({ ...draft, days, ...(index === 0 ? { arrivalSightseeing: days[0].dayType === 'Travel' } : {}) }, draft)
 }
+/** Standard 6 days / 5 nights plan: Srinagar arrival, Sonamarg day trip, Gulmarg, Pahalgam, Srinagar, departure. */
+function sixDayKashmirDays(): BuilderDay[] {
+  return [
+    arrivalDay('Srinagar'),
+    { ...destinationDay('Sonamarg', 1), overnight: 'Srinagar' },
+    destinationDay('Gulmarg', 2),
+    destinationDay('Pahalgam', 3),
+    destinationDay('Srinagar', 4),
+    destinationDay('Srinagar', 5, true),
+  ]
+}
 export function createItineraryDraft(tier: ItineraryDraft['tier'] = 'premium'): ItineraryDraft {
-  return {
-    guestName: '', title: 'Your Kashmir journey', tier, travellers: 2, roomsPerNight: null, roomTypes: [], roomExtraBeds: [], pricePerPerson: 0, travelDate: '', travelEndDate: '', ticketsBooked: 'not-sure',
+  const base: ItineraryDraft = {
+    guestName: '', title: 'Complete Kashmir package', tier, travellers: 2, roomsPerNight: null, roomTypes: [], roomExtraBeds: [], pricePerPerson: 0, travelDate: '', travelEndDate: '', ticketsBooked: 'not-sure',
     arrivalLocation: 'Srinagar', arrivalSightseeing: false,
     advancePercent: 20, priceNote: 'Prices are negotiable. Not a final quote. Open to negotiation.',
-    transport: rentalCars[0].name, days: [arrivalDay('Srinagar'), destinationDay('Srinagar', 1, true)],
+    transport: rentalCars[0].name, days: sixDayKashmirDays(),
     hotelChoices: {}, hotelPhotos: {}, hotelNames: {}, packageItems: itineraryPackageItems.map(item => ({ ...item })),
     tips: itineraryTips.map(tip => ({ ...tip })),
   }
+  return synchronizeItinerary(base, { ...base, days: [] })
 }
 export function resizeItinerary(draft: ItineraryDraft, count: number): ItineraryDraft {
   if (!Number.isInteger(count) || count < 2 || count > 15) throw new RangeError('Choose between 2 and 15 days.')
