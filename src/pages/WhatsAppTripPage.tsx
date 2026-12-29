@@ -187,7 +187,7 @@ export default function WhatsAppTripPage() {
             {[...featuredPlaces, ...(showMorePlaces ? morePlaces : [])].map((place) => {
               const selected = trip.placeIds.includes(place.id)
               return <button key={place.id} type="button" className={`wa-trip-place-card ${selected ? 'selected' : ''}`} aria-pressed={selected} onClick={() => togglePlace(place.id)}>
-                <img src={tripPlacePhotoOverrides[place.id] ?? place.image} alt="" /><span className="wa-trip-place-card-name">{place.name}</span>
+                <img src={tripPlacePhotoOverrides[place.id] ?? place.image} alt="" loading="lazy" decoding="async" /><span className="wa-trip-place-card-name">{place.name}</span>
                 <span className="wa-trip-place-card-status">{selected ? <><Check size={19} aria-hidden="true" /> Added</> : <><Plus size={19} aria-hidden="true" /> Add</>}</span>
               </button>
             })}
@@ -208,7 +208,7 @@ export default function WhatsAppTripPage() {
               if (durationOptions.length) requestAnimationFrame(() => goToSection('trip-length'))
               else goToSection('trip-vehicles')
             }}>
-              <img src={style.image} alt="" /><span className="wa-trip-stay-body"><span className="wa-trip-stay-title"><StayIcon className="wa-trip-style-icon" size={18} aria-hidden="true" /><strong>{style.name}</strong></span><span>{style.description}</span>
+              <img src={style.image} alt="" loading="lazy" decoding="async" /><span className="wa-trip-stay-body"><span className="wa-trip-stay-title"><StayIcon className="wa-trip-style-icon" size={18} aria-hidden="true" /><strong>{style.name}</strong></span><span>{style.description}</span>
                 <span className="wa-trip-stars">{style.stars}</span>{style.id === 'premium' && <span className="wa-trip-badge">MOST SELLING</span>}
                 <span className="wa-trip-features">{style.features.map((feature) => <span key={feature}><Check size={14} aria-hidden="true" /><span>{feature}</span></span>)}</span>
               </span><span className="wa-trip-radio" aria-hidden="true">{trip.stay === style.id && <Check size={15} />}</span>
@@ -230,7 +230,7 @@ export default function WhatsAppTripPage() {
           <div className="wa-trip-vehicles">
             <button type="button" className={`wa-trip-simple-choice ${trip.vehicleId === 'help' ? 'selected' : ''}`} aria-pressed={trip.vehicleId === 'help'} onClick={() => { setTrip({ ...trip, vehicleId: 'help' }); goToSection(availableCabs.length ? 'trip-cabs' : 'trip-send') }}><CircleHelp size={18} aria-hidden="true" /> Help me choose</button>
             {availableVehicles.map((vehicle) => <button key={vehicle.id} type="button" className={`wa-trip-stay wa-trip-vehicle ${trip.vehicleId === vehicle.id ? 'selected' : ''}`} aria-pressed={trip.vehicleId === vehicle.id} onClick={() => { setTrip({ ...trip, vehicleId: vehicle.id }); goToSection(availableCabs.length ? 'trip-cabs' : 'trip-send') }}>
-              <img src={vehicle.image} alt="" /><span className="wa-trip-stay-body"><strong>{vehicle.name}</strong><span>{vehicle.category}</span><span>Up to {vehicle.seats} passengers</span></span>
+              <img src={vehicle.image} alt="" loading="lazy" decoding="async" /><span className="wa-trip-stay-body"><strong>{vehicle.name}</strong><span>{vehicle.category}</span><span>Up to {vehicle.seats} passengers</span></span>
               <span className="wa-trip-radio" aria-hidden="true">{trip.vehicleId === vehicle.id && <Check size={15} />}</span>
             </button>)}
             {!availableVehicles.length && <p className="wa-trip-empty">Your group may need multiple vehicles. Choose “Help me choose” and we'll discuss options with you.</p>}
