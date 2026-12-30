@@ -644,7 +644,7 @@ body.enquiry-open { overflow: hidden; }
 .is-under-development .button:disabled { color: #657270; background: #e4e9e7; border-color: #d1dad6; cursor: not-allowed; transform: none; }
 .price { margin: 0; color: var(--forest); font-size: 16px; font-weight: 700; }
 .original-price { display: block; margin-bottom: 4px; color: var(--muted); font-size: 12px; font-weight: 400; line-height: 1.4; }
-.discount-label { display: inline-block; margin-left: 8px; color: var(--forest-deep); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.discount-label { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #e3efeb; color: var(--forest-deep); font-size: 11px; font-weight: 700; line-height: 1.4; white-space: nowrap; }
 .regular-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; font-size: 12px; font-weight: 400; line-height: 1.5; }
 .regular-price s { color: var(--muted); }
 .offer-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 5px; font-size: 11px; line-height: 1.5; }

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2520" height="1484" viewBox="0 0 2520 1484">
+  <image href="avelof-visiting-card-front-source.png" x="0" y="0" width="2520" height="1484"/>
+  <rect x="140" y="190" width="1000" height="132" fill="#f8f5ef"/>
+  <rect x="290" y="518" width="660" height="104" fill="#f8f5ef"/>
+  <g font-family="Arial,Helvetica,sans-serif" font-weight="700" fill="#123e39">
+    <text x="150" y="285" font-size="105">Syed Aksa Andrabi</text>
+    <text x="297" y="605" font-size="80">+91-8899086418</text>
+  </g>
+</svg>

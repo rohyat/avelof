@@ -250,7 +250,7 @@ test('planner and ready-made packages download branded PDFs at the intended step
       if (packageName === 'Luxury') {
         assert.equal(await page.locator('.detail-aside > strong').innerText(), '₹42,500')
         assert.equal(await page.locator('.detail-aside .regular-price s').innerText(), '₹55,194.81')
-        assert.equal(await page.locator('.detail-aside .discount-label').innerText(), '23% off')
+        assert.equal(await page.locator('.detail-aside .discount-label').innerText(), 'New Year offer · 23% off')
       }
       if (packageName === 'Premium') {
         assert.equal(await page.locator('.detail-aside > strong').innerText(), '₹32,000')
