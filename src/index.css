@@ -1155,6 +1155,21 @@ body.enquiry-open { overflow: hidden; }
   .registration-room-rate { grid-template-columns: minmax(0, 1fr); gap: 16px; }
 }
 .partner-registration-page .review-consent { padding: 16px; border-radius: 8px; background: #f4f7f3; }
+.hotel-choice-group { display: grid; gap: 14px; min-width: 0; margin: 0; padding: 18px; border: 1px solid #e2e9e4; border-radius: 10px; background: #f9fbf8; }
+.hotel-choice-group > legend { padding-inline: 6px; color: var(--forest); font-size: 14px; font-weight: 700; }
+.hotel-choice-group > small { color: #66776e; font-size: 12px; }
+.choice-group h3 { margin: 0 0 10px; color: #4d6157; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.choice-chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.choice-chips > label { position: relative; display: inline-flex !important; align-items: center; gap: 8px; min-height: 42px; padding: 8px 14px 8px 12px; border: 1px solid #d3ded7; border-radius: 999px; background: #fff; color: var(--ink); font-size: 13px; font-weight: 500; cursor: pointer; transition: border-color .15s ease, background .15s ease, box-shadow .15s ease; }
+.choice-chips > label:hover { border-color: #9fbcae; }
+.choice-chips > label:has(input:checked) { border-color: var(--forest); background: #e7f1ec; color: var(--forest); font-weight: 700; box-shadow: inset 0 0 0 1px var(--forest); }
+.choice-chips > label:has(input:focus-visible) { outline: 2px solid var(--forest); outline-offset: 2px; }
+.choice-chips input { width: 16px !important; min-height: 16px !important; margin: 0; accent-color: var(--forest); }
+.partner-registration-page .property-type-choice { gap: 12px; margin: 0; padding: 0; border: 0; }
+.partner-registration-page .property-type-choice > legend { margin-bottom: 8px; font-size: 13px; font-weight: 600; }
+.partner-registration-page .property-type-choice > label { display: inline-flex; align-items: center; gap: 10px; min-width: 150px; padding: 12px 18px; border-radius: 10px; font-size: 14px; cursor: pointer; }
+.partner-registration-page .property-type-choice input { accent-color: var(--forest); }
+.partner-registration-page .hotel-partnership-note { padding: 16px 18px; border-left: 4px solid var(--gold, #b08045); border-radius: 10px; }
 .partner-registration-page .registration-section > .button { width: 100%; justify-content: center; min-height: 48px; }
 .registration-submit-note { grid-column: 1 / -1; margin: 0; color: #63756a; text-align: center; font-size: 11px; line-height: 1.7; }
 .partner-registration-page .review-submission-form input:focus-visible, .partner-registration-page .review-submission-form select:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; }

@@ -105,13 +105,19 @@ export const houseboatOnlyAmenities = ['Shikara pick-up & drop', 'Lake-view sund
 const hotelOnlyAmenities = ['Lift', 'Wheelchair access', 'Restaurant', 'On-site cafe'] as const
 export const premiumAmenities = ['Gym', 'Swimming pool', 'Jacuzzi'] as const
 export const hotelAmenities = ['Wi-Fi', 'Parking', 'Restaurant', 'Room service', 'Hot water', 'Power backup', 'Lift', 'Wheelchair access', 'Air conditioning', 'Private attached bathroom', 'Shower', 'Bathtub', 'Towels', 'Toiletries', 'Hair dryer', 'Electric kettle', 'Tea/coffee maker', 'Tea & coffee supplies', 'On-site cafe', ...premiumAmenities, ...houseboatOnlyAmenities] as const
-const basicAmenities = ['Private attached bathroom', 'Shower', 'Towels', 'Toiletries'] as const
+const basicAmenities = ['Private attached bathroom', 'Shower', 'Towels', 'Toiletries', 'Air conditioning'] as const
 export const amenitiesFor = (propertyType: PropertyType): readonly (typeof hotelAmenities)[number][] => hotelAmenities.filter((amenity) =>
   !basicAmenities.some((value) => value === amenity)
   && (propertyType === 'Houseboat'
     ? !hotelOnlyAmenities.some((value) => value === amenity)
     : !houseboatOnlyAmenities.some((value) => value === amenity)))
 export const heatingOptions = ['Centralised heating', 'Hot & cold AC', 'Room heaters', 'No heating'] as const
+export const amenityGroups: { title: string; items: readonly (typeof hotelAmenities)[number][] }[] = [
+  { title: 'In the rooms', items: ['Hot water', 'Electric kettle', 'Tea/coffee maker', 'Tea & coffee supplies', 'Hair dryer', 'Bathtub'] },
+  { title: 'Services & facilities', items: ['Wi-Fi', 'Parking', 'Power backup', 'Room service', 'Restaurant', 'On-site cafe', 'Lift', 'Wheelchair access'] },
+  { title: 'On the water', items: ['Shikara pick-up & drop', 'Lake-view sundeck', 'Whole-boat booking'] },
+  { title: 'Leisure & wellness', items: premiumAmenities },
+]
 export const hotelMealPlans = ['Room only', 'Breakfast included', 'Breakfast and dinner included', 'All meals included'] as const
 export const hotelTaxLabel = 'Rates exclude GST'
 export const hotelTaxOptions = [hotelTaxLabel, 'All taxes included', 'Taxes included', 'Taxes extra'] as const

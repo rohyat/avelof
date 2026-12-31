@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromium } from 'playwright'
-import { amenitiesFor, highlightOptionsFor } from '../src/data/hotelRegistration.ts'
+import { amenitiesFor, amenityGroups, highlightOptionsFor } from '../src/data/hotelRegistration.ts'
 import { hotelRoomTypeName } from '../src/data/hotelRegistration.ts'
 import { hotelSubmissionSchema, publicHotelSchema } from '../src/services/hotelSchema.ts'
 import { adminHotel, publicHotel } from '../functions/_lib/hotelRegistration.ts'
@@ -27,7 +27,12 @@ test('bathroom and coffee options validate for registration and public listings 
   assert.ok(amenitiesFor('Hotel').includes('On-site cafe'))
   assert.ok(!amenitiesFor('Houseboat').includes('On-site cafe'))
   assert.ok(!amenitiesFor('Hotel').includes('Shikara pick-up & drop'))
+  assert.ok(!amenitiesFor('Hotel').includes('Air conditioning'), 'Air conditioning is not offered at registration')
   assert.ok(hotelSubmissionSchema.safeParse({ ...details, contactName: 'Owner', phone: '9876543210', publicationConsent: true }).success)
+  const withoutContactName = hotelSubmissionSchema.safeParse({ ...details, phone: '9876543210', publicationConsent: true })
+  assert.ok(withoutContactName.success, 'contact name is optional')
+  assert.equal(withoutContactName.data.contactName, '')
+  for (const amenity of amenitiesFor('Hotel')) assert.ok(amenityGroups.some(group => group.items.includes(amenity)), `${amenity} belongs to a group`)
   assert.ok(publicHotelSchema.safeParse({ ...details, hotelId: 'AVELOF_HTL_10001SRG', photos: [`/api/hotel-images/${id}/0`] }).success)
 })
 

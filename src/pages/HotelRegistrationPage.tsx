@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowRight, Check, FileImage, Handshake, Heart, RefreshCw, S
 import SubmissionProgress from '../components/SubmissionFeedback'
 import PartnerPhotoEditor from '../components/PartnerPhotoEditor'
 import UploadedPhoto from '../components/UploadedPhoto'
-import { amenitiesFor, categoriesFor, highlightOptionsFor, hotelAreaOptions, hotelCategoryOptionLabel, hotelLocationLabel, propertyTypeOf, propertyTypes, roomTypesFor } from '../data/hotelRegistration'
+import { amenitiesFor, amenityGroups, categoriesFor, highlightOptionsFor, hotelAreaOptions, hotelCategoryOptionLabel, hotelLocationLabel, propertyTypeOf, propertyTypes } from '../data/hotelRegistration'
 import type { PropertyType } from '../data/hotelRegistration'
 import RegistrationReceipt from '../components/RegistrationReceipt'
 import RegistrationForm from '../components/RegistrationForm'
@@ -15,7 +15,7 @@ import HotelFeature from '../components/HotelFeature'
 import OwnerPushNotifications from '../components/OwnerPushNotifications'
 import AdminSectionNav from '../components/AdminSectionNav'
 import NumberStepper from '../components/NumberStepper'
-import { heatingOptions, hotelCategoryLabel, hotelMealPlans, hotelPhotoCount, hotelRoomRateBasis, hotelStatusLabels, roomDetailsOnRequest } from '../data/hotelRegistration'
+import { heatingOptions, hotelCategoryLabel, hotelPhotoCount, hotelRoomRateBasis, hotelStatusLabels, roomDetailsOnRequest } from '../data/hotelRegistration'
 import { hotelLocationsByRegion, listingRegion, regionBasePath, regions } from '../data/regions'
 import type { Region } from '../data/regions'
 import { hotelPriceSchema, hotelStatusSchema, hotelSubmissionSchema } from '../services/hotelSchema'
@@ -39,8 +39,8 @@ export default function HotelRegistrationPage({ editing, accessCode, onCancel }:
   const [photoNotice, setPhotoNotice] = useState('')
   const [receipt, setReceipt] = useState<HotelReceipt | null>(null)
   const [propertyType, setPropertyType] = useState<PropertyType>(editing ? propertyTypeOf(editing) : 'Hotel')
-  const [pricesOnRequest, setPricesOnRequest] = useState(editing?.pricesOnRequest ?? false)
-  const [availableRooms, setAvailableRooms] = useState<string[]>(() => editing?.roomRates?.map((room) => room.roomType) ?? [])
+  // Partners no longer enter prices; edits keep any rates AVELOF already reviewed.
+  const pricesOnRequest = editing ? editing.pricesOnRequest ?? false : true
   const houseboat = propertyType === 'Houseboat'
   const noun = houseboat ? 'houseboat' : 'hotel'
   const Noun = houseboat ? 'Houseboat' : 'Hotel'
@@ -59,8 +59,6 @@ export default function HotelRegistrationPage({ editing, accessCode, onCancel }:
   const inFlight = useRef(false)
   const photoVersion = useRef(0)
   const legacyRooms = Boolean(editing && !editing.roomRates)
-  const baseDalLakeRoomTypes = roomTypesFor(area === 'custom' ? customArea.trim() : area)
-  const roomTypes = editing?.roomRates?.some((room) => room.roomType === 'Standard') ? ['Standard', ...baseDalLakeRoomTypes] as const : baseDalLakeRoomTypes
   const highlights = [...new Set([...highlightOptionsFor(propertyType), ...(editing?.highlights ?? [])])]
 
   async function selectPhotos(files: File[]) {
@@ -81,28 +79,23 @@ export default function HotelRegistrationPage({ editing, accessCode, onCancel }:
     setError('')
     if ((!editing && !photos.length) || photoError) { setError(`Select at least one valid ${noun} photo before submitting.`); return }
     const fields = new FormData(event.currentTarget)
-    let roomRates: HotelRoomRate[] = legacyRooms ? [] : roomTypes.flatMap((roomType) => {
-      const rateText = String(fields.get(`roomPrice_${roomRateFieldId(roomType)}`) ?? '').trim()
-      const price = pricesOnRequest ? 0 : rateText ? Number(rateText) : 0
-      if (!availableRooms.includes(roomType)) return []
-      const count = editing?.roomRates?.find((room) => room.roomType === roomType)?.count
-      return [{ roomType, ...(count === undefined ? {} : { count }), price }]
-    })
-    if (!legacyRooms && (fields.get('roomDetailsOnRequest') === 'yes' || pricesOnRequest && !roomRates.length) && !roomRates.some((room) => room.roomType === roomDetailsOnRequest)) roomRates.push({ roomType: roomDetailsOnRequest, price: 0 })
-    if (!legacyRooms && !roomRates.length) { setError('Select a room type or choose Room types to be confirmed.'); return }
+    const keptPrice = (roomType: string) => pricesOnRequest ? 0 : editing?.roomRates?.find((room) => room.roomType === roomType)?.price ?? 0
+    // Room types are no longer collected; new stays use "to be confirmed" and edits keep their existing rooms.
+    const roomRates: HotelRoomRate[] = legacyRooms ? [] : (editing?.roomRates ?? []).map((room) => ({ ...room, price: keptPrice(room.roomType) }))
+    if (!legacyRooms && !roomRates.length) roomRates.push({ roomType: roomDetailsOnRequest, price: 0 })
     const pricedRoomRates = roomRates.filter(({ price }) => price > 0)
     const details = {
-      name: fields.get('name'), contactName: fields.get('contactName'), phone: fields.get('phone'),
+      name: fields.get('name'), contactName: editing?.contactName ?? '', phone: fields.get('phone'),
       propertyType, category: fields.get('category'), location: destination, region,
       exactLocation: area === 'custom' ? customArea.trim() : area || undefined,
       ...locationFields(coordinates),
       description: editing ? fields.get('description') : `${String(fields.get('category'))} ${houseboat ? `on ${area} in ` : 'accommodation in '}${destination}.`,
-      price: legacyRooms ? pricesOnRequest ? 0 : Number(fields.get('legacyPrice')) : pricedRoomRates.length ? Math.min(...pricedRoomRates.map(({ price }) => price)) : 0,
+      price: legacyRooms ? pricesOnRequest ? 0 : editing?.price ?? 0 : pricedRoomRates.length ? Math.min(...pricedRoomRates.map(({ price }) => price)) : 0,
       ...(pricesOnRequest ? { pricesOnRequest: true } : {}),
       ...(!legacyRooms ? { roomRates } : {}),
-      mealPlan: legacyRooms && editing?.breakfastPrice === undefined ? fields.get('mealPlan') : 'Room only',
-      ...(!editing || editing.breakfastPrice !== undefined ? { breakfastPrice: pricesOnRequest ? 0 : Number(fields.get('breakfastPrice')), dinnerPrice: pricesOnRequest ? 0 : Number(fields.get('dinnerPrice')) } : {}),
-      extraBedPrice: pricesOnRequest ? 0 : Number(fields.get('extraBedPrice')),
+      mealPlan: legacyRooms && editing?.breakfastPrice === undefined ? editing?.mealPlan : 'Room only',
+      ...(!editing || editing.breakfastPrice !== undefined ? { breakfastPrice: pricesOnRequest ? 0 : editing?.breakfastPrice ?? 0, dinnerPrice: pricesOnRequest ? 0 : editing?.dinnerPrice ?? 0 } : {}),
+      extraBedPrice: pricesOnRequest ? 0 : editing?.extraBedPrice ?? 0,
       heating: fields.get('heating'), hotColdAc: fields.get('hotColdAc') === 'yes', amenities: fields.getAll('amenities'),
       highlights: fields.getAll('highlights'),
       roomTypes: legacyRooms ? String(fields.get('legacyRoomTypes')).split('\n').map((room) => room.trim()).filter(Boolean) : roomRates.map(({ roomType, count }) => count === undefined ? roomType : `${roomType} (${count} ${count === 1 ? 'room' : 'rooms'})`),
@@ -135,56 +128,41 @@ export default function HotelRegistrationPage({ editing, accessCode, onCancel }:
     </RegistrationReceipt> : <RegistrationForm className="review-submission-form hotel-registration-form" onSubmit={submit} aria-busy={busy}>
       <fieldset disabled={busy} className="registration-fields">
         <section className="hotel-form-fields registration-section" aria-labelledby="hotel-property-title">
-        <div className="registration-section-heading"><span>01</span><div><h2 id="hotel-property-title">Property & contact</h2><p>A few essentials about your {noun} and how we can reach you.</p></div></div>
-        <fieldset className="hotel-amenities property-type-choice review-text-field"><legend>Property type</legend>{propertyTypes.map((type) => <label key={type}><input type="radio" name="propertyType" value={type} checked={propertyType === type} disabled={Boolean(editing)} onChange={() => choosePropertyType(type)} /><span>{type}</span></label>)}{houseboat && <small className="review-text-field">Houseboats are listed in Srinagar on Dal Lake, Nigeen Lake or the Jhelum River.</small>}</fieldset>
+        <div className="registration-section-heading"><span>01</span><div><h2 id="hotel-property-title">Your property</h2><p>A few essentials about your {noun} and how we can reach you.</p></div></div>
+        <fieldset className="property-type-choice review-text-field"><legend>Property type</legend>{propertyTypes.map((type) => <label key={type}><input type="radio" name="propertyType" value={type} checked={propertyType === type} disabled={Boolean(editing)} onChange={() => choosePropertyType(type)} /><span>{type}</span></label>)}{houseboat && <small className="review-text-field">Houseboats are listed in Srinagar on Dal Lake, Nigeen Lake or the Jhelum River.</small>}</fieldset>
         {editing && <p className="privacy-note review-text-field">Editing {editing.hotelId}. Saving hides this listing until AVELOF approves it again. If you change the hotel name or phone, keep the updated access code shown after saving.</p>}
         <label>{Noun} name<input name="name" maxLength={120} required defaultValue={editing?.name} /></label>
-        <label>Contact person's name (private)<input name="contactName" maxLength={80} autoComplete="name" required defaultValue={editing?.contactName} /></label>
-        <label>Phone number (private)<input name="phone" type="tel" autoComplete="tel" maxLength={30} required placeholder="10-digit Indian phone number" defaultValue={editing?.phone} /><small>One {noun} per phone number. You can use this number for private status lookup.</small></label>
+        <label>Phone number<input name="phone" type="tel" autoComplete="tel" maxLength={30} required placeholder="10-digit Indian phone number" defaultValue={editing?.phone} /><small>Will not be displayed publicly. One {noun} per phone number; you also use it to check your status.</small></label>
         <label>Region<select name="region" value={region} disabled={houseboat} onChange={(event) => { const selected = regions.find((value) => value === event.target.value); if (selected) { setRegion(selected); setDestination(''); setArea(''); setCustomArea('') } }}>{regions.map((value) => <option key={value}>{value}</option>)}</select></label>
         <label>Location<select name="location" required value={destination} disabled={houseboat} onChange={(event) => { setDestination(event.target.value); setArea(''); setCustomArea('') }}><option value="" disabled>Select location</option>{(houseboat ? ['Srinagar'] : hotelLocationsByRegion[region]).map((location) => <option key={location}>{location}</option>)}</select></label>
         <label>{houseboat ? 'Lake or river' : 'Exact area'}<select aria-label={houseboat ? 'Lake or river' : 'Exact area'} aria-describedby="hotel-area-help" name="areaChoice" required={!editing || Boolean(editing.exactLocation)} disabled={!destination} value={area} onChange={(event) => { setArea(event.target.value); setCustomArea('') }}><option value="" disabled>Select exact area</option>{hotelAreaOptions(destination, propertyType).map((value) => <option key={value}>{value}</option>)}{!houseboat && <option value="custom">Specify location</option>}</select><small id="hotel-area-help">Shown publicly to help guests understand where your {noun} is situated.</small></label>
         {area === 'custom' && <label>Specify exact location<input name="customArea" required maxLength={120} value={customArea} onChange={(event) => setCustomArea(event.target.value)} placeholder="Enter the area or nearby landmark" /></label>}
         <label>{houseboat ? 'Houseboat category' : 'AVELOF category'}<select key={propertyType} name="category" required defaultValue={editing?.category ?? ''}><option value="" disabled>{houseboat ? 'Select category' : 'Select category'}</option>{categoriesFor(propertyType, editing?.category).map((category) => <option key={category} value={category}>{hotelCategoryOptionLabel(category, editing?.category)}</option>)}</select><small>{houseboat ? 'Choose the category that best describes your houseboat. These are AVELOF categories, not official grades.' : 'Our accommodation categories are not official star certifications.'}</small></label>
         {editing && <label className="review-text-field">{Noun} description<textarea name="description" required minLength={20} maxLength={1600} defaultValue={editing.description} /></label>}
-        </section>
-        <section className="hotel-form-fields registration-section" aria-labelledby="hotel-rooms-title">
-        <div className="registration-section-heading"><span>02</span><div><h2 id="hotel-rooms-title">Rooms & rates</h2><p>Tell us what you offer. Meals are optional add-ons.</p></div></div>
-        <label className="room-rate-on-request review-text-field"><input type="checkbox" checked={pricesOnRequest} onChange={(event) => setPricesOnRequest(event.target.checked)} /><span>Ask for price for all rooms, extra beds and meal add-ons</span></label>
+        {legacyRooms && <><input type="hidden" name="legacyRoomTypes" value={editing?.roomTypes.join('\n')} /><input type="hidden" name="totalRooms" value={editing?.totalRooms ?? 0} /></>}
         <div className="privacy-note review-text-field hotel-partnership-note">
-          <strong>AVELOF</strong>
-          <p>Born in Kashmir, welcoming partners across Jammu, Kashmir and Ladakh</p>
           <strong>Let's grow together</strong>
           <ul>
-            <li><Heart size={16} aria-hidden="true" /><span>AVELOF is a new local Kashmiri brand, created to help local businesses reach more travellers.</span></li>
-            <li><Sparkles size={16} aria-hidden="true" /><span>Enter only your B2B rates offered to travel agents. These are the rates you expect to receive, subject to review and agreement. Guests will see different prices after AVELOF adds its commission and applies any guest discount.</span></li>
-            <li><Handshake size={16} aria-hidden="true" /><span>Together, we can grow our local brand and help your {noun} reach more guests as we prepare for our launch.</span></li>
+            <li><Heart size={16} aria-hidden="true" /><span>AVELOF is a local Kashmiri brand, created to help local {houseboat ? 'houseboats' : 'hotels'} reach more travellers.</span></li>
+            <li><Sparkles size={16} aria-hidden="true" /><span>No rates or room details are needed to register. Our team will call you to discuss them after reviewing your {noun}.</span></li>
+            <li><Handshake size={16} aria-hidden="true" /><span>Registration is free and your {noun} goes live only after approval.</span></li>
           </ul>
         </div>
-        {legacyRooms ? <><label className="review-text-field">Room types (one per line)<textarea name="legacyRoomTypes" required defaultValue={editing?.roomTypes.join('\n')} /></label><input type="hidden" name="totalRooms" value={editing?.totalRooms ?? 0} /><NumberStepper label="Nightly rate (INR)" name="legacyPrice" min={0} required={false} disabled={pricesOnRequest} defaultValue={editing?.price ?? ''} currency />{editing?.breakfastPrice === undefined && <label>Meal plan<select name="mealPlan" defaultValue={editing?.mealPlan}>{hotelMealPlans.map((plan) => <option key={plan}>{plan}</option>)}</select></label>}</> : <fieldset className="hotel-amenities hotel-room-types review-text-field"><legend>{houseboat ? 'Bedroom types & nightly rates' : 'Room types & nightly rates'}</legend><p className="review-text-field">Select the room types you offer. {pricesOnRequest ? 'Guests will be asked to enquire about all prices.' : 'Enter your B2B travel-agent rates where known.'}</p>{roomTypes.map((roomType) => {
-          const currentRate = editing?.roomRates?.find((room) => room.roomType === roomType)
-          return <div className="registration-room-rate" key={roomType}>
-            <label>{roomType} room<select aria-label={`${roomType} room availability`} value={availableRooms.includes(roomType) ? 'yes' : ''} onChange={(event) => setAvailableRooms((current) => event.target.value === 'yes' ? [...new Set([...current, roomType])] : current.filter((room) => room !== roomType))}><option value="">Not selected</option><option value="yes">Available</option></select></label>
-            <NumberStepper label={`${roomType} rate (INR)`} name={`roomPrice_${roomRateFieldId(roomType)}`} min={0} required={false} disabled={pricesOnRequest} defaultValue={currentRate?.price ? currentRate.price : ''} step={100} currency onChange={(value) => { if (value) setAvailableRooms((current) => [...new Set([...current, roomType])]) }} />
-          </div>
-        })}<label className="review-text-field">Other room details<select name="roomDetailsOnRequest" defaultValue={editing?.roomRates?.some((room) => room.roomType === roomDetailsOnRequest) ? 'yes' : ''}><option value="">Not included</option><option value="yes">Room types to be confirmed</option></select></label><small className="review-text-field">Unselected types are not listed. Guests can ask about rates and discuss available options; all prices and availability are confirmed before booking.</small></fieldset>}
-        {(!editing || editing.breakfastPrice !== undefined) && <><NumberStepper label="Breakfast add-on (INR)" name="breakfastPrice" disabled={pricesOnRequest} defaultValue={editing?.breakfastPrice ?? 0} step={50} currency />
-        <NumberStepper label="Dinner add-on (INR)" name="dinnerPrice" disabled={pricesOnRequest} defaultValue={editing?.dinnerPrice ?? 0} step={50} currency /></>}
-        <div className="registration-extra-bed"><NumberStepper label="Extra bed charge (INR)" name="extraBedPrice" disabled={pricesOnRequest} defaultValue={editing?.extraBedPrice ?? 0} step={100} currency /><small>Enter the charge without meals. If guests select breakfast or dinner, the extra guest's meals are added separately. Enter 0 if not offered.</small></div>
-        {pricesOnRequest && <p className="review-text-field">Room rates, extra beds, breakfast and dinner: Ask for price.</p>}
-        {!pricesOnRequest && <p className="privacy-note review-text-field">Rates are per room per night: Family rooms cover 4 people; other room types cover 2 people. Enter the base breakfast and dinner add-ons for 2 people. AVELOF may review these private rates before approval and quote customers separately.</p>}
         </section>
         <section className="hotel-form-fields registration-section" aria-labelledby="hotel-facilities-title">
-        <div className="registration-section-heading"><span>03</span><div><h2 id="hotel-facilities-title">The stay experience</h2><p>The comforts and little details guests can look forward to.</p></div></div>
+        <div className="registration-section-heading"><span>02</span><div><h2 id="hotel-facilities-title">The stay experience</h2><p>The comforts and little details guests can look forward to.</p></div></div>
         <label>Heating system<select name="heating" defaultValue={editing?.heating ?? ''} required><option value="" disabled>Select heating system</option>{heatingOptions.map((option) => <option key={option}>{option}</option>)}</select></label>
         <label>Hot &amp; cold AC<select aria-label="Hot & cold AC" name="hotColdAc" defaultValue={editing ? (editing.hotColdAc ?? editing.heating === 'Hot & cold AC') ? 'yes' : 'no' : ''} required><option value="" disabled>Select Yes or No</option><option value="yes">Yes</option><option value="no">No</option></select></label>
         <label>Check-in time<input name="checkIn" type="time" required defaultValue={editing?.checkIn ?? '14:00'} /></label>
         <label>Check-out time<input name="checkOut" type="time" required defaultValue={editing?.checkOut ?? '11:00'} /></label>
-        <fieldset className="hotel-amenities hotel-amenity-options review-text-field"><legend>Amenities available</legend>{editing?.amenities.filter((amenity) => !amenitiesFor(propertyType).includes(amenity)).map((amenity) => <input key={amenity} type="hidden" name="amenities" value={amenity} />)}{amenitiesFor(propertyType).map((amenity) => <label key={amenity}><input type="checkbox" name="amenities" value={amenity} defaultChecked={editing?.amenities.includes(amenity)} /><HotelFeature label={amenity} /></label>)}<small className="review-text-field">Select only facilities you provide. Confirm any room-type restrictions or extra charges with AVELOF before approval.</small></fieldset>
-        <fieldset className="hotel-amenities hotel-highlights review-text-field"><legend>Major highlights</legend>{highlights.map((highlight) => <label key={highlight}><input type="checkbox" name="highlights" value={highlight} defaultChecked={editing?.highlights.includes(highlight)} /><HotelFeature label={highlight} /></label>)}<small className="review-text-field">Select up to 8 points that apply. Selected highlights appear in your approved listing.</small></fieldset>
+        <fieldset className="hotel-choice-group review-text-field"><legend>Amenities available</legend>{editing?.amenities.filter((amenity) => !amenitiesFor(propertyType).includes(amenity)).map((amenity) => <input key={amenity} type="hidden" name="amenities" value={amenity} />)}{amenityGroups.map((group) => {
+          const items = group.items.filter((amenity) => amenitiesFor(propertyType).includes(amenity))
+          return items.length ? <div className="choice-group" key={group.title}><h3>{group.title}</h3><div className="choice-chips">{items.map((amenity) => <label key={amenity}><input type="checkbox" name="amenities" value={amenity} defaultChecked={editing?.amenities.includes(amenity)} /><HotelFeature label={amenity} /></label>)}</div></div> : null
+        })}<small>Select only what you provide.</small></fieldset>
+        <fieldset className="hotel-choice-group hotel-highlights review-text-field"><legend>Major highlights</legend><div className="choice-chips">{highlights.map((highlight) => <label key={highlight}><input type="checkbox" name="highlights" value={highlight} defaultChecked={editing?.highlights.includes(highlight)} /><HotelFeature label={highlight} /></label>)}</div><small>Choose 1 to 8 that best describe your {noun}. They appear in your approved listing.</small></fieldset>
         </section>
         <section className="hotel-form-fields registration-section" aria-labelledby="hotel-photos-title">
-        <div className="registration-section-heading"><span>04</span><div><h2 id="hotel-photos-title">Photos & final check</h2><p>Give travellers a feel for your property, then send it for review.</p></div></div>
+        <div className="registration-section-heading"><span>03</span><div><h2 id="hotel-photos-title">Photos & final check</h2><p>Give travellers a feel for your property, then send it for review.</p></div></div>
         {editing ? <PartnerPhotoEditor kind="hotel" id={editing.id} accessCode={accessCode ?? ''} version={editing.version} onChange={(next, retained, blocked) => { photoVersion.current++; setPhotos(next); setRetainedPhotos(retained); setProcessing(blocked) }} /> : <>
         <label className="review-text-field photo-upload-field"><span className="photo-upload-heading"><FileImage size={24} aria-hidden="true" /> {Noun} photos (1-5 required)</span><small>Choose photos to upload. If you select more than five, only the first five are used. Use the X on a preview to remove it.</small><input ref={photoInput} aria-label={`${Noun} photos (1-5 required)`} name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required={!photos.length} onChange={(event) => void selectPhotos(Array.from(event.target.files ?? []))} /><small>JPEG, PNG or WebP; original files up to 5 MB each. Photos retain up to 1920 px and are compressed to at most 1 MB each; original metadata is removed.</small></label>
         <p role="status" className="review-text-field">{photoNotice} {processing ? 'Preparing photos...' : photos.length ? `${photos.length} ${photos.length === 1 ? 'photo ready' : 'photos ready'} to upload.` : ''}</p>
@@ -197,7 +175,7 @@ export default function HotelRegistrationPage({ editing, accessCode, onCancel }:
         }} />)}</div>
         </>}
         <label className="enquiry-honeypot" aria-hidden="true">Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
-        <label className="review-consent"><input name="publicationConsent" type="checkbox" required /><span>I am authorised to register this property and publish these photos. I consent to publication of approved {noun} details and photos{coordinates ? ', as well as the existing map pin' : ''}. My contact name, phone and supplied rates stay private. I will not upload guest faces, identity documents or payment information.</span></label>
+        <label className="review-consent"><input name="publicationConsent" type="checkbox" required /><span>I am authorised to register this property and publish these photos. I consent to publication of approved {noun} details and photos{coordinates ? ', as well as the existing map pin' : ''}. My phone number will not be displayed publicly. I will not upload guest faces, identity documents or payment information.</span></label>
         {error && <p className="enquiry-error review-text-field" role="alert">{error}</p>}
         {busy && <p className="review-text-field" role="status">Uploading photos and saving your {noun} registration. Please keep this page open.</p>}
         <button className="button button-dark" disabled={processing || (!editing && !photos.length)} type="submit">{busy ? 'Saving registration...' : editing ? 'Save changes for approval' : `Submit ${noun} for approval`} <ArrowRight size={16} /></button>
@@ -276,7 +254,7 @@ function AdminHotelRecord({ hotel, disabled, onSave, onDelete }: { hotel: AdminH
     <div className="admin-review-heading"><h2>{hotel.name}</h2><span className="enquiry-status">{hotelStatusLabels[hotel.status]}</span></div>
     <p className="hotel-identifier">{hotel.hotelId}</p><p>{listingRegion(hotel)} · {hotelLocationLabel(hotel)} · {hotelCategoryLabel(hotel.category)}</p>
     <MapLocationLink location={hotel} />
-    <p>Private contact: {hotel.contactName} · {hotel.phone}</p><p>{hotel.description}</p>
+    <p>{hotel.contactName ? `Private contact: ${hotel.contactName} · ${hotel.phone}` : `Private phone: ${hotel.phone}`}</p><p>{hotel.description}</p>
     <div className="hotel-photo-grid">{hotel.photos.map((photo, index) => <a href={photo} key={photo} target="_blank" rel="noreferrer"><img src={photo} alt={`${hotel.name}, submitted photo ${index + 1}`} loading="lazy" /></a>)}</div>
     <p>Heating: {hotel.heating}. Hot &amp; cold AC: {hotel.hotColdAc ? 'Yes' : 'No'}. Amenities: {hotel.amenities.join(', ') || 'None selected'}.</p>
     <p>{hotel.totalRooms > 0 && `${hotel.totalRooms} rooms. `}Room types: {hotel.roomTypes.join(', ')}. Check-in: {hotel.checkIn}; check-out: {hotel.checkOut}.</p>

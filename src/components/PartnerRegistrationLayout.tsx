@@ -20,11 +20,11 @@ export default function PartnerRegistrationLayout({ kind, children, editing = fa
       <aside className="partner-registration-guide" aria-label="Registration guide">
         <p className="eyebrow">A simple start</p><h2>Your next chapter, with AVELOF.</h2>
         <ol>
-          <li><span><Icon size={19} aria-hidden="true" /></span><div><h3>Introduce {hotel ? 'your property' : 'yourself'}</h3><p>{hotel ? 'Share your hotel or houseboat details, rooms and rates.' : 'Add your contact, licence and vehicle details. No driver price is needed.'}</p></div></li>
+          <li><span><Icon size={19} aria-hidden="true" /></span><div><h3>Introduce {hotel ? 'your property' : 'yourself'}</h3><p>{hotel ? 'Share a few details about your hotel or houseboat. No prices needed.' : 'Add your contact, licence and vehicle details. No driver price is needed.'}</p></div></li>
           <li><span><FileImage size={19} aria-hidden="true" /></span><div><h3>Add {hotel ? 'your photos' : 'a portrait'}</h3><p>{hotel ? 'Choose up to five photos that show your property at its best.' : 'Upload one clear photo of yourself.'}</p></div></li>
           <li><span><ClipboardCheck size={19} aria-hidden="true" /></span><div><h3>Leave the review to us</h3><p>Save your registration ID and status code. Your listing goes live only after approval.</p></div></li>
         </ol>
-        <div className="partner-privacy-note"><ShieldCheck size={20} aria-hidden="true" /><p>{hotel ? 'Your contact name and phone number stay private.' : 'Your age and full contact details stay private. Phone and licence numbers are masked in approved listings.'}</p></div>
+        <div className="partner-privacy-note"><ShieldCheck size={20} aria-hidden="true" /><p>{hotel ? 'Your phone number will not be displayed publicly.' : 'Your age and full contact details stay private. Phone and licence numbers are masked in approved listings.'}</p></div>
       </aside>
       <div className="partner-registration-content">{children}</div>
     </div>

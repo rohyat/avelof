@@ -52,7 +52,7 @@ const categoryError = { message: 'Choose a category for this property type.', pa
 const houseboatLocationError = { message: 'Houseboats must be on Dal Lake, Nigeen Lake or the Jhelum River in Srinagar.', path: ['exactLocation'] }
 export const hotelDetailsSchema = hotelDetailsObject.refine(coordinatesPaired, coordinatePairError)
 export const hotelSubmissionSchema = hotelDetailsObject.omit({ gstPercent: true }).extend({
-  id: z.uuidv4().toLowerCase(), contactName: text(80),
+  id: z.uuidv4().toLowerCase(), contactName: z.string().trim().max(80).default(''),
   phone: text(30).transform(indianPhoneNumber).refine(Boolean, 'Enter a valid 10-digit Indian phone number.'),
   publicationConsent: z.literal(true), website: z.string().max(200).default(''),
 }).strict().refine((hotel) => hotel.price > 0 || Boolean(hotel.roomRates?.length) || hotel.pricesOnRequest === true, { message: 'Choose request pricing or enter a price.', path: ['price'] }).refine((hotel) => !hotel.pricesOnRequest || hotel.price === 0 && !hotel.roomRates?.some((room) => room.price !== 0) && (hotel.breakfastPrice ?? 0) === 0 && (hotel.dinnerPrice ?? 0) === 0 && (hotel.extraBedPrice ?? 0) === 0, { message: 'Request-only prices must not include rates.', path: ['pricesOnRequest'] }).refine(coordinatesPaired, coordinatePairError).refine(categoryMatchesProperty, categoryError).refine(houseboatLocationValid, houseboatLocationError).refine((hotel) => hotelLocationsByRegion[listingRegion(hotel)].some((place) => place === hotel.location), { message: 'Choose a location in the selected region.', path: ['location'] })
