@@ -1,7 +1,7 @@
 import { business, itineraryContact } from '../config.ts'
 import { kashmirPhotoGallery as gallery } from '../data/kashmirPhotoGallery.ts'
 import { itineraryTerms } from '../data/itineraryTerms.ts'
-import { itineraryPackageDetails, itineraryStays, selectedStayHotels, stayDisplayName, getPackagePricing, getActivityLabels, gondolaPhasePrices } from '../data/itineraryBuilder.ts'
+import { itineraryPackageDetails, itineraryStays, selectedStayHotels, stayDisplayName, getPackagePricing, getActivityLabels, gondolaPhasePrices, itineraryPackageItems } from '../data/itineraryBuilder.ts'
 import { synchronizeActivityGuests } from '../data/itineraryBuilder.ts'
 import { itineraryRouteLegs } from '../data/itineraryRoutes.ts'
 import { itineraryDraftSchema } from './itineraryBuilderSchema.ts'
@@ -28,7 +28,6 @@ const paymentAppLogos = ['/images/phonepe.png', '/images/google-pay.png', '/imag
 const imageCache = new Map<string, Uint8Array>()
 const fontCache = new Map<string, string>()
 const gondolaAvailabilityUrl = 'https://etickets.jammukashmircablecar.com/Ticket/Login.aspx'
-const optionalTransportNote = 'Unused union-cab and snow-chain charges will be refunded or not collected. Union cabs are optional; chains depend on snowfall and road conditions.'
 
 /** Builds the actual document used by both admin preview and download. */
 export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: Hotel[], signal?: AbortSignal, payment?: ItineraryPayment) {
@@ -45,6 +44,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   const { jsPDF } = await import('jspdf')
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true })
   const lightWatermarkRegions = new Map<number, { x: number; y: number; width: number; height: number }[]>()
+  const pricePages = new Set<number>()
   await Promise.all(['Regular', 'Bold'].map(async style => {
     const path = `/hind-Hind-${style}.ttf`
     let font = fontCache.get(path)
@@ -724,7 +724,6 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   const gondolaPhase2Selected = gondolaItem?.childOptions?.some(option => option.id === 'gondola-phase2' && option.selected) ?? false
   const gondolaTicketRate = gondolaPhase2Selected ? gondolaPhasePrices.phase2 : gondolaPhasePrices.phase1
   const gondolaTicketCount = distribution.total
-  const tileActivities = activities.filter(activity => !activity.startsWith('Gulmarg Gondola tickets'))
   const selectedItems = data.packageItems.filter(item => item.included)
   const unionAndChainIds = new Set(['pahalgam-union', 'zojila-union', 'chain-vehicle', 'sonamarg-chain'])
   const baseDraft = { ...data, packageItems: data.packageItems.map(item => unionAndChainIds.has(item.id) ? { ...item, included: false } : item) }
@@ -733,6 +732,21 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   const hasActivities = selectedItems.some(item => unionAndChainIds.has(item.id))
   const selectedUnionCab = selectedItems.some(item => ['pahalgam-union', 'zojila-union'].includes(item.id))
   const selectedChainVehicle = selectedItems.some(item => ['chain-vehicle', 'sonamarg-chain'].includes(item.id))
+  const compactTransportLabels: Record<string, string> = {
+    'pahalgam-union': 'Pahalgam union cabs: Aru, Betaab & Chandanwari',
+    'zojila-union': 'Sonamarg union cabs: Zojila Pass',
+    'chain-vehicle': 'Chain vehicles: Tangmarg → Gulmarg (snowfall)',
+    'sonamarg-chain': 'Chain vehicles: Sonamarg (snowfall)',
+  }
+  const transportExtras = synchronizeActivityGuests(data).packageItems
+    .filter(item => item.included && unionAndChainIds.has(item.id))
+    .map(item => {
+      const quantity = item.quantity ?? 1
+      const isDefaultLabel = itineraryPackageItems.some(value => value.id === item.id && value.label === item.label)
+      const label = isDefaultLabel ? compactTransportLabels[item.id] : item.label
+      return quantity > 1 ? `${label} (${quantity} vehicles)` : label
+    })
+  const transportTotal = pricing.totalWithActivities - basePricing.totalWithActivities
   const selected = (id: string, label: string) => selectedItems.some(item => item.id === id && item.label === label)
   const combinedMeals = selected('breakfast', 'Breakfast') && selected('dinner', 'Dinner')
   const combinedTransport = selected('private-cab', 'Private vehicle throughout the trip')
@@ -753,86 +767,180 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     return []
   })
 
-  const serviceWidth = 58
-  let serviceFontSize = 9
-  let serviceSpacing = 3.5
-  const serviceHeight = (service: string) => Math.max(5.5, lines(service, serviceWidth, serviceFontSize, true).length * serviceFontSize * 0.45864 + serviceSpacing)
-  const tileServices = (withActivities: boolean) => [...baseServices, ...(withActivities ? tileActivities : baseActivities.filter(activity => !activity.startsWith('Gulmarg Gondola tickets')))]
+  const serviceIconX = 20
+  const serviceX = 26
+  const serviceWidth = 88
+  const transportWidth = 91
+  let serviceFontSize = 11
+  let serviceSpacing = 3
+  const tileGap = 6
+  const priceBottom = 268
+  const arrowGap = 8
+  const oneLineWidth = (service: string, size: number) => {
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(size)
+    const parts = service.split(' → ')
+    return parts.reduce((width, part) => width + pdf.getTextWidth(ascii(part)), 0) + (parts.length - 1) * arrowGap
+  }
+  const transportSize = (service: string) => {
+    let size = serviceFontSize
+    while (size > 8 && oneLineWidth(service, size) > transportWidth) size -= 0.5
+    return size
+  }
+  const serviceHeight = (service: string, withActivities = false) => withActivities
+    ? Math.max(5.5, transportSize(service) * 0.45864 + serviceSpacing)
+    : Math.max(5.5, lines(service, serviceWidth, serviceFontSize, true).length * serviceFontSize * 0.45864 + serviceSpacing)
+  const tileServices = (withActivities: boolean) => withActivities ? transportExtras : [...baseServices, ...baseActivities.filter(activity => !activity.startsWith('Gulmarg Gondola tickets'))]
   const withExtrasHeading = [selectedUnionCab ? 'UNION CABS' : '', selectedChainVehicle ? 'CHAIN VEHICLES' : ''].filter(Boolean).join(' & ') || 'SELECTED ACTIVITIES'
-  const refundNoteFontSize = 8.5
-  const refundNoteHeight = Math.max(12, lines(optionalTransportNote, 162, refundNoteFontSize, true).length * refundNoteFontSize * 0.45864 + 7)
-  const tileServiceHeight = (withActivities: boolean) => tileServices(withActivities).reduce((height, service) => height + serviceHeight(service), 0)
+  const refundNoteHeight = 22
+  const tileServiceHeight = (withActivities: boolean) => tileServices(withActivities).reduce((height, service) => height + serviceHeight(service, withActivities), 0)
   const serviceListOffset = 17
-  const refundNoteOffset = (withActivities: boolean) => Math.max(36, serviceListOffset + tileServiceHeight(withActivities) + 3)
-  const tileBaseHeight = (withActivities: boolean) => Math.max(
-    38,
-    withActivities && (selectedUnionCab || selectedChainVehicle)
-      ? refundNoteOffset(withActivities) + refundNoteHeight + 4
-      : Math.max(46, serviceListOffset + tileServiceHeight(withActivities)),
-  )
-  const tileCount = hasActivities ? 2 : 1
+  const perPersonRows = (adult: number, child: number) => [
+    ...(distribution.numAdults ? [{ value: adult, label: distribution.numChildren ? 'per adult' : 'per person' }] : []),
+    ...(distribution.numChildren ? [{ value: child, label: 'per child' }] : []),
+  ]
+  const perPersonBoxHeight = 29
+  const transportBoxHeight = 35
+  // Price box is centred on the service list, which starts below the tile heading.
+  const tileLayout = (withActivities: boolean) => {
+    const boxHeight = withActivities ? transportBoxHeight : perPersonBoxHeight
+    const listTop = serviceListOffset - 3.5
+    const listBottom = serviceListOffset + tileServiceHeight(withActivities) - serviceSpacing + 1
+    const listCenter = (listTop + listBottom) / 2
+    const boxOffset = Math.max(10, listCenter - boxHeight / 2)
+    const listShift = Math.max(0, boxOffset + boxHeight / 2 - listCenter)
+    return { boxOffset, listShift, height: Math.max(boxOffset + boxHeight + 5, listBottom + listShift + 5) }
+  }
+  const tileBaseHeight = (withActivities: boolean) => tileLayout(withActivities).height
+  const summaryRowsEnd = 19 + (perPersonRows(0, 0).length - 1) * 9
+  const summaryHeight = summaryRowsEnd + 20
   const gondolaRowHeight = gondolaActivity ? 38 : 0
-  const priceAreaHeight = () => 9 + (hasActivities ? tileBaseHeight(true) + 4 : 0) + tileBaseHeight(false) + gondolaRowHeight + 4
-  while (serviceFontSize > 7 && priceAreaHeight() > 190) serviceFontSize -= 0.5
-  while (serviceSpacing > 1.5 && priceAreaHeight() > 190) serviceSpacing -= 0.5
-  const basePriceAreaHeight = priceAreaHeight()
-  const tileBottomPadding = Math.max(0, Math.min(20, (260 - 70 - basePriceAreaHeight) / tileCount))
-  const tileHeight = (withActivities: boolean) => tileBaseHeight(withActivities) + tileBottomPadding
-  page('YOUR PACKAGE PRICE', 'Your payment breakdown.', 'The base price excludes union cabs and chain vehicles; selected extras are itemized in the second tile.')
+  const priceAreaHeight = () => 9 + tileBaseHeight(false) + tileGap + (hasActivities ? tileBaseHeight(true) + tileGap + summaryHeight + tileGap + refundNoteHeight + tileGap : 0) + gondolaRowHeight
+  while (serviceFontSize > 9.5 && priceAreaHeight() > priceBottom - 70 + tileGap) serviceFontSize -= 0.5
+  while (serviceSpacing > 2 && priceAreaHeight() > priceBottom - 70 + tileGap) serviceSpacing -= 0.5
+  page('YOUR PACKAGE PRICE', 'Your payment breakdown.', 'The package price excludes union cabs and chain vehicles; their prices are shown separately below.')
+  pricePages.add(pdf.getNumberOfPages())
   y = 70
   text('YOUR PACKAGE PRICE', 14, y + 4, { size: 8, bold: true, color: forest })
   y += 9
-  function priceTile(withActivities: boolean) {
-    const total = withActivities ? pricing.totalWithActivities : basePricing.totalWithActivities
-    const adult = withActivities ? pricing.adultWithActivities : basePricing.adultWithActivities
-    const child = withActivities ? pricing.childWithActivities : basePricing.childWithActivities
-    const height = tileHeight(withActivities)
-    if (y + height > 260) {
-      page('YOUR PACKAGE PRICE', 'Your payment breakdown.', 'Package prices with and without selected activities.')
+  const ensureSpace = (height: number) => {
+    if (y + height > priceBottom) {
+      page('YOUR PACKAGE PRICE', 'Your payment breakdown.', 'Package prices with and without union cabs and chain vehicles.')
+      pricePages.add(pdf.getNumberOfPages())
       y = 70
     }
-    box(14, y, 182, height, deep, 2)
+  }
+  const darkPanel = (x: number, width: number, height: number) => {
+    box(x, y, width, height, deep, 2)
     const pageNumber = pdf.getNumberOfPages()
-    lightWatermarkRegions.set(pageNumber, [...(lightWatermarkRegions.get(pageNumber) ?? []), { x: 14, y, width: 182, height }])
-    box(14, y, 182, 1.5, gold)
-    text(withActivities ? `WITH ${withExtrasHeading}` : 'WITHOUT UNION CABS & CHAIN VEHICLES', 20, y + 7, { size: 7, bold: true, color: yellow, width: 102 })
-    const price = (value: number, position: number, size: number) => {
-      const label = money(Math.round(value))
-      while (size > 6 && lines(label, 38, size, true).length > 1) size -= 0.5
-      text(label, 20, position, { size, bold: true, color: white })
-    }
-    if (distribution.numAdults) {
-      price(adult, y + 16, 13)
-      text('per adult', 20, y + 21, { size: 7, color: white })
-    }
-    if (distribution.numChildren) {
-      const childY = distribution.numAdults ? y + 29 : y + 16
-      price(child, childY, 12)
-      text('per child', 20, childY + 5, { size: 7, color: white })
-    }
-    box(129, y + 5, 61, 28, yellow, 2)
-    text('PACKAGE TOTAL', 134, y + 11, { size: 6.5, bold: true, color: deep, width: 51 })
-    text(money(Math.round(total)), 134, y + 20, { size: 12, bold: true, color: deep })
-    text(`${data.advancePercent}% advance / ${100 - data.advancePercent}% after the trip`, 134, y + 27, { size: 6, color: deep, width: 51 })
-    let serviceY = y + serviceListOffset
+    lightWatermarkRegions.set(pageNumber, [...(lightWatermarkRegions.get(pageNumber) ?? []), { x, y, width, height }])
+    box(x, y, width, 1.5, gold)
+  }
+  const fittedMoney = (value: number, x: number, position: number, size: number, width: number, color: number[], suffix = '') => {
+    const label = `${money(Math.round(value))}${suffix}`
+    while (size > 6 && lines(label, width, size, true).length > 1) size -= 0.5
+    text(label, x, position, { size, bold: true, color })
+  }
+  function priceTile(withActivities: boolean) {
+    const { height, boxOffset, listShift } = tileLayout(withActivities)
+    ensureSpace(height)
+    darkPanel(14, 182, height)
+    text(withActivities ? `${withExtrasHeading} PRICE` : 'WITHOUT UNION CABS & CHAIN VEHICLES', 20, y + 7.5, { size: 9, bold: true, color: yellow, width: 100 })
+    let serviceY = y + serviceListOffset + listShift
     for (const service of tileServices(withActivities)) {
+      const size = withActivities ? transportSize(service) : serviceFontSize
       const iconCenter = /shikara|boat/i.test(service) ? 3.4 / 5 * 4.5 : 4.5 / 2
-      serviceIcon(service, 61, serviceY - serviceFontSize * 0.3528 * 0.72 / 2 - iconCenter, yellow, 4.5)
-      text(service, 67, serviceY, { size: serviceFontSize, bold: true, color: white, width: serviceWidth })
-      serviceY += serviceHeight(service)
+      serviceIcon(service, serviceIconX, serviceY - size * 0.3528 * 0.72 / 2 - iconCenter, yellow, 4.5)
+      if (withActivities) {
+        let x = serviceX
+        service.split(' → ').forEach((part, index, parts) => {
+          text(part, x, serviceY, { size, bold: true, color: white })
+          pdf.setFont('helvetica', 'bold'); pdf.setFontSize(size)
+          x += pdf.getTextWidth(ascii(part))
+          if (index < parts.length - 1) {
+            const arrowY = serviceY - size * 0.3528 * 0.36
+            pdf.setDrawColor(yellow[0], yellow[1], yellow[2]); pdf.setLineWidth(0.45)
+            pdf.line(x + 1.8, arrowY, x + arrowGap - 1.8, arrowY)
+            pdf.line(x + arrowGap - 3, arrowY - 1, x + arrowGap - 1.8, arrowY)
+            pdf.line(x + arrowGap - 3, arrowY + 1, x + arrowGap - 1.8, arrowY)
+            x += arrowGap
+          }
+        })
+      } else {
+        text(service, serviceX, serviceY, { size, bold: true, color: white, width: serviceWidth })
+      }
+      serviceY += serviceHeight(service, withActivities)
     }
-    if (withActivities && (selectedUnionCab || selectedChainVehicle)) {
-      const noteY = y + refundNoteOffset(withActivities)
-      box(20, noteY, 170, refundNoteHeight, yellow, 1)
-      text(optionalTransportNote, 24, noteY + 5, { size: refundNoteFontSize, bold: true, color: deep, width: 162 })
+    const boxY = y + boxOffset
+    if (withActivities) {
+      box(120, boxY, 70, transportBoxHeight, yellow, 2)
+      text('TOTAL PRICE', 126, boxY + 7.5, { size: 9, bold: true, color: deep, width: 58 })
+      fittedMoney(transportTotal, 126, boxY + 17.5, 19, 58, deep)
+      text('Price may vary depending on the vehicle chosen.', 126, boxY + 24, { size: 8, color: deep, width: 58 })
+    } else {
+      box(120, boxY, 70, perPersonBoxHeight, yellow, 2)
+      text('PRICE PER PERSON', 126, boxY + 7.5, { size: 9, bold: true, color: deep, width: 58 })
+      const rows = perPersonRows(basePricing.adultWithActivities, basePricing.childWithActivities)
+      const columnWidth = 58 / rows.length
+      rows.forEach((row, index) => {
+        const x = 126 + index * columnWidth
+        fittedMoney(row.value, x, boxY + 18, rows.length > 1 ? 15 : 19, columnWidth - 2, deep)
+        text(row.label, x, boxY + 24, { size: 8.5, color: deep })
+      })
     }
-    y += height + 4
+    y += height + tileGap
+  }
+  function summaryTiles() {
+    ensureSpace(summaryHeight)
+    const tiles = [
+      { x: 14, heading: 'WITHOUT UNION CABS & CHAIN VEHICLES', band: goldPale, bandText: forest, adult: basePricing.adultWithActivities, child: basePricing.childWithActivities, total: basePricing.totalWithActivities },
+      { x: 107, heading: `WITH ${withExtrasHeading}`, band: yellow, bandText: deep, adult: pricing.adultWithActivities, child: pricing.childWithActivities, total: pricing.totalWithActivities },
+    ]
+    for (const tile of tiles) {
+      darkPanel(tile.x, 89, summaryHeight)
+      box(tile.x, y, 89, 9.5, tile.band, 2)
+      box(tile.x, y + 6.5, 89, 3, tile.band)
+      text(tile.heading, tile.x + 44.5, y + 6.4, { size: 9, bold: true, color: tile.bandText, align: 'center' })
+      const rows = perPersonRows(tile.adult, tile.child)
+      rows.forEach((row, index) => fittedMoney(row.value, tile.x + 5, y + 19 + index * 9, rows.length > 1 ? 13 : 15, 79, white, ` ${row.label}`))
+      text('TOTAL PACKAGE PRICE', tile.x + 5, y + summaryRowsEnd + 7, { size: 8, bold: true, color: goldPale, width: 79 })
+      fittedMoney(tile.total, tile.x + 5, y + summaryRowsEnd + 15, 18, 79, yellow)
+    }
+    y += summaryHeight + tileGap
   }
   priceTile(false)
-  if (hasActivities) priceTile(true)
+  if (hasActivities) {
+    priceTile(true)
+    ensureSpace(refundNoteHeight)
+    box(14, y, 182, refundNoteHeight, yellow, 2)
+    // Pictogram for guests who may not read English: cab crossed out (not used), arrow, pay ₹0.
+    const midY = y + refundNoteHeight / 2
+    const noteLines = ['Unused union cabs or chain vehicles?', 'You don\'t pay.']
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(12)
+    const noteWidth = Math.max(...noteLines.map(line => pdf.getTextWidth(line)))
+    const pictogramWidth = 18 + 4 + 10 + 4 + 24
+    let px = 14 + (182 - (pictogramWidth + 7 + noteWidth)) / 2
+    const cx = px + 9
+    box(cx - 8.5, midY - 8.5, 17, 17, white, 8.5)
+    serviceIcon('vehicle', cx - 4.75, midY - 4.75, deep, 9.5)
+    pdf.setDrawColor(red[0], red[1], red[2]); pdf.setLineWidth(1.2)
+    pdf.circle(cx, midY, 8.5, 'S')
+    pdf.line(cx - 6, midY - 6, cx + 6, midY + 6)
+    px += 22
+    pdf.setDrawColor(deep[0], deep[1], deep[2]); pdf.setLineWidth(1.1)
+    pdf.line(px, midY, px + 9.5, midY); pdf.line(px + 6.5, midY - 2.8, px + 10, midY); pdf.line(px + 6.5, midY + 2.8, px + 10, midY)
+    px += 14
+    box(px, midY - 7.5, 24, 15, [31, 157, 85], 3)
+    text('₹ 0', px + 12, midY + 2.6, { size: 15, bold: true, color: white, align: 'center' })
+    px += 31
+    text(noteLines[0], px, midY - 1.2, { size: 12, bold: true, color: deep })
+    text(noteLines[1], px, midY + 5, { size: 12, bold: true, color: deep })
+    y += refundNoteHeight + tileGap
+    summaryTiles()
+  }
   if (gondolaActivity) {
-    if (y + gondolaRowHeight > 260) {
+    if (y + gondolaRowHeight > priceBottom) {
       page('YOUR PACKAGE PRICE', 'Your payment breakdown.', 'Gulmarg Gondola ticket details.')
+      pricePages.add(pdf.getNumberOfPages())
       y = 70
     }
     box(14, y, 182, gondolaRowHeight, deep, 2)
@@ -989,8 +1097,8 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
       pdf.text('www.avelof.in', 129, 201, { align: 'center', angle: 60 })
       pdf.restoreGraphicsState()
     }
-    watermark(forest, 0.16)
-    if (n > 1 && n < pageCount) {
+    if (!pricePages.has(n)) watermark(forest, 0.16)
+    if (n > 1 && n < pageCount && !pricePages.has(n)) {
       for (const region of lightWatermarkRegions.get(n) ?? []) {
         pdf.saveGraphicsState()
         pdf.rect(region.x, region.y, region.width, region.height, null); pdf.clip(); pdf.discardPath()

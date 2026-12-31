@@ -16,6 +16,9 @@
 .guest-name { min-width: 0; overflow-wrap: anywhere; }
 .guest-phone { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--forest); font-weight: 700; white-space: nowrap; }
 .guest-contact { display: grid; justify-items: start; min-width: 0; }
+.guest-contact-actions { display: inline-flex; align-items: center; gap: 10px; }
+.guest-whatsapp { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 999px; color: #fff; background: #1f9d55; }
+.guest-whatsapp:hover, .guest-whatsapp:focus-visible { background: #17803f; }
 .guest-last-called { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .guest-expand { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 4px 2px; border: 0; background: transparent; color: var(--forest); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .guest-expand[aria-expanded="true"] svg { transform: rotate(180deg); }

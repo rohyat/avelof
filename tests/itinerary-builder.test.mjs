@@ -162,7 +162,7 @@ test('hotel pages use exact stay names and one availability line', async () => {
   } finally { globalThis.fetch = nativeFetch }
 })
 
-test('pricing page lists activities without prices and shows accurate adult, child and package totals', async () => {
+test('pricing page shows the package price, then only union cab and chain vehicle prices with their own total', async () => {
   const nativeFetch = globalThis.fetch
   globalThis.fetch = async path => new Response(await readFile(new URL(`../public${path}`, import.meta.url)))
   const draft = {
@@ -185,32 +185,34 @@ test('pricing page lists activities without prices and shows accurate adult, chi
     const pricing = pages.find(page => page.includes('Your payment breakdown.'))
     assert.ok(pricing)
     const pricingText = textOnPage(pages.indexOf(pricing) + 1).replace(/\s+/g, ' ')
-    assert.ok(pricingText.indexOf('WITHOUT UNION CABS & CHAIN VEHICLES') < pricingText.indexOf('WITH UNION CABS'), 'base package appears before the selected union cab total')
-    for (const value of ['Pahalgam union cabs', 'WITH UNION CABS', 'WITHOUT UNION CABS & CHAIN VEHICLES',
-      '₹ 4,488', '₹ 2,433', '₹ 43,200', '₹ 4,000', '₹ 2,000', '₹ 38,000']) {
+    assert.ok(pricingText.indexOf('WITHOUT UNION CABS & CHAIN VEHICLES') < pricingText.indexOf('UNION CABS PRICE'), 'base package appears before the union cab price')
+    for (const value of ['Pahalgam union cabs', 'UNION CABS PRICE', 'TOTAL PRICE', 'PRICE PER PERSON', 'WITHOUT UNION CABS & CHAIN VEHICLES', 'WITH UNION CABS',
+      'Pahalgam union cabs: Aru, Betaab & Chandanwari (2 vehicles)', '₹ 5,200', '₹ 4,000 per adult', '₹ 2,000 per child', '₹ 38,000', '₹ 4,488 per adult', '₹ 2,433 per child', '₹ 43,200',
+      'Price may vary depending on the vehicle chosen.', 'TOTAL PACKAGE PRICE']) {
       assert.ok(pricingText.includes(value), value)
     }
     for (const value of ['Hotel stays', 'Breakfast & dinner', 'One-hour Shikara ride']) {
-      assert.equal(pricingText.split(value).length - 1, 2, `${value} appears in both tiles`)
+      assert.equal(pricingText.split(value).length - 1, 1, `${value} appears only in the package tile`)
     }
     assert.equal(pricingText.split('Above-mentioned activities').length - 1, 0)
     assert.equal(pricingText.split('Pahalgam union cabs').length - 1, 1)
-    assert.ok(pricingText.includes('Unused union-cab and snow-chain charges will be refunded or not collected.'))
+    assert.ok(pricingText.includes('Unused union cabs or chain vehicles? You don\'t pay.'))
+    assert.ok(!pricingText.includes('₹ 2,600'), 'individual union cab prices are not listed')
     assert.ok(!pricingText.includes('₹ 2,700'))
-    assert.ok(!pricingText.includes('₹ 5,000'))
+    assert.ok(!pricingText.includes('₹ 488'), 'union cab tile has no per-person split')
     assert.ok(!pricingText.includes('INR'))
     assert.ok(!pricingText.includes('per person'))
     const adultsOnly = await capturePdfText({ ...draft, travellers: 8, numChildren: 0 }, [])
     const adultPageNumber = adultsOnly.pdf.internal.pages.findIndex(page => page?.join('\n').includes('Your payment breakdown.'))
     const adultPage = adultsOnly.textOnPage(adultPageNumber)
     assert.ok(!adultPage.includes('per child'))
-    assert.ok(adultPage.includes('₹ 37,200'))
+    for (const value of ['₹ 32,000', '₹ 5,200', '₹ 4,000 per person', '₹ 4,650 per person', '₹ 37,200']) assert.ok(adultPage.includes(value), value)
     const noActivities = await buildEditableItineraryPdf({
       ...draft, packageItems: draft.packageItems.map(item => ({ ...item, included: item.pricePerUnit ? false : item.included })),
     }, [])
     const noActivityPage = noActivities.internal.pages.slice(1).find(page => page.join('\n').includes('Your payment breakdown.')).join('\n')
     assert.ok(noActivityPage.includes('WITHOUT UNION CABS & CHAIN VEHICLES'))
-    assert.ok(!noActivityPage.includes('WITH UNION CABS'))
+    assert.ok(!noActivityPage.includes('UNION CABS PRICE'))
     const changed = await buildEditableItineraryPdf({
       ...draft,
       packageItems: draft.packageItems.map(item =>
@@ -249,34 +251,34 @@ test('pricing tile services stay between individual prices and the total box', a
     const draft = { ...fresh(), pricePerAdult: 4000, packageItems: fresh().packageItems.map(item =>
       item.id === 'pahalgam-union' ? { ...item, included: true } : item) }
     const pdf = await buildEditableItineraryPdf(draft, [])
-    const page = pdf.internal.pages.findIndex(content => content?.join('\n').includes('WITH UNION CABS'))
+    const page = pdf.internal.pages.findIndex(content => content?.join('\n').includes('UNION CABS PRICE'))
     const texts = operations.filter(entry => entry.page === page && entry.method === 'text')
     const textLines = value => Array.isArray(value) ? value : [value]
     const service = texts.filter(entry => textLines(entry.args[0]).join(' ').includes('Hotel stays'))
-    assert.equal(service.length, 2)
+    assert.equal(service.length, 1)
     for (const entry of service) {
-      assert.equal(entry.args[1], 67)
-      assert.ok(texts.some(({ args }) => textLines(args[0]).some(line => line.startsWith('PACKAGE TOTAL')) && args[1] === 134 && Math.abs(args[2] - entry.args[2]) < 12))
+      assert.equal(entry.args[1], 26)
+      assert.ok(texts.some(({ args }) => textLines(args[0]).some(line => line.startsWith('PRICE PER PERSON')) && args[1] === 126 && Math.abs(args[2] - entry.args[2]) < 12))
     }
-    assert.ok(texts.some(({ args }) => textLines(args[0]).some(line => line.includes('Pahalgam union cabs')) && args[1] === 67))
-    assert.ok(texts.some(({ args }) => textLines(args[0]).some(line => line.includes('Unused union-cab and snow-chain charges will be refunded or not collected.')) && args[1] === 24))
-    const serviceRows = texts.filter(({ args }) => args[1] === 67)
+    assert.ok(texts.some(({ args }) => textLines(args[0]).some(line => line.includes('Pahalgam union cabs')) && args[1] === 26))
+    assert.ok(texts.some(({ args }) => textLines(args[0]).some(line => line.includes('Unused union cabs or chain vehicles?')) && args[1] > 60))
+    const serviceRows = texts.filter(({ args }) => args[1] === 26)
     for (let index = 1; index < serviceRows.length; index++) {
       const previous = serviceRows[index - 1]
-      assert.ok(serviceRows[index].args[2] - previous.args[2] >= textLines(previous.args[0]).length * 9 * 0.45864 + 3.49, 'service rows have extra spacing')
+      assert.ok(serviceRows[index].args[2] - previous.args[2] >= textLines(previous.args[0]).length * 11 * 0.45864 + 2.99, 'service rows have extra spacing')
     }
     for (const entry of serviceRows) {
       const index = operations.indexOf(entry)
       const previousText = operations.findLastIndex((operation, position) => position < index && operation.method === 'text')
       const icon = operations.slice(previousText + 1, index).filter(operation =>
-        operation.page === page && operation.method !== 'text' && operation.args[0] >= 60 && operation.args[0] < 66)
+        operation.page === page && operation.method !== 'text' && operation.args[0] >= 19 && operation.args[0] < 25)
       assert.ok(icon.length, `icon appears before ${textLines(entry.args[0]).join(' ')}`)
       assert.ok(icon.every(operation => operation.args[1] >= entry.args[2] - 4 && operation.args[1] <= entry.args[2] + 1), 'icon aligns with first text line')
       if (textLines(entry.args[0]).join(' ').includes('Shikara')) {
-        const hull = icon.find(operation => operation.method === 'line' && Math.abs(operation.args[0] - 61.36) < 0.01)
+        const hull = icon.find(operation => operation.method === 'line' && Math.abs(operation.args[0] - 20.36) < 0.01)
         assert.ok(hull, 'Shikara hull is drawn')
         const hullCenter = hull.args[1] + (3.4 - 2.8) * 4.5 / 5
-        assert.ok(Math.abs(hullCenter - (entry.args[2] - 9 * 0.3528 * 0.72 / 2)) < 0.01, 'Shikara hull aligns with the text center')
+        assert.ok(Math.abs(hullCenter - (entry.args[2] - 11 * 0.3528 * 0.72 / 2)) < 0.01, 'Shikara hull aligns with the text center')
       }
     }
     const paymentPage = pdf.internal.pages.findIndex(content => content?.join('\n').includes('A personal touch.'))
@@ -634,6 +636,9 @@ test('union cabs and snowfall chain vehicles use their current per-vehicle rates
   }
   assert.equal(updated.packageItems.find(item => item.id === 'chain-vehicle').label, 'Chain vehicles from Tangmarg to Gulmarg during snowfall')
   assert.equal(updated.packageItems.find(item => item.id === 'sonamarg-chain').label, 'Chain vehicles in Sonamarg during snowfall')
+  const edited = { ...draft, packageItems: draft.packageItems.map(item => item.id === 'zojila-union' ? { ...item, customPricePerUnit: 3500 } : item) }
+  assert.equal(synchronizeActivityGuests(edited).packageItems.find(item => item.id === 'zojila-union').pricePerUnit, 3500, 'edited rate is kept')
+  assert.equal(getPackagePricing(edited).activityTotal, 12200)
 })
 
 test('itinerary cover keeps long guest and package names inside their sections', async () => {
@@ -705,14 +710,14 @@ test('PDF retains chain vehicles, auto-counted Gondola tickets, payment highligh
     const pricingPages = pages.filter(page => page.includes('Your payment breakdown.'))
     assert.equal(pricingPages.length, 1, 'prices and Gondola ticket details share one page')
     const pricingText = pricingPages.join('\n').replace(/\\([()])/g, '$1').replace(/\s+/g, ' ')
-    for (const value of ['Pahalgam union cabs', 'Chain vehicles from Tangmarg']) assert.ok(pricingText.includes(value), value)
-    const secondTile = pricingText.indexOf('WITH UNION CABS')
+    for (const value of ['Pahalgam union cabs', 'Chain vehicles: Tangmarg']) assert.ok(pricingText.includes(value), value)
+    const secondTile = pricingText.indexOf('UNION CABS & CHAIN VEHICLES PRICE')
     const gondolaRow = pricingText.indexOf('Gulmarg Gondola tickets (subject to availability) (Phase 1, Qty 5)')
     assert.ok(secondTile >= 0 && gondolaRow > secondTile, `Gondola phase and quantity appear below the payment tiles (tile=${secondTile}, gondola=${gondolaRow}): ${pricingText.slice(-1200)}`)
     assert.equal(pricingText.split('Gulmarg Gondola tickets (subject to availability) (Phase 1, Qty 5)').length - 1, 1)
     assert.ok(pricingPages.some(page => textOnPage(pages.indexOf(page) + 1).includes('Phase 1: ₹ 800 per person / Phase 1 + Phase 2: ₹ 1,800 per person')))
     assert.ok(pricingPages.some(page => textOnPage(pages.indexOf(page) + 1).includes('Selected ticket total: 5 x ₹ 800 = ₹ 4,000. Separate from package price.')))
-    assert.ok(pricingPages.some(page => page.includes('Unused union-cab and snow-chain charges will be refunded or not collected.')))
+    assert.ok(pricingPages.some(page => page.includes('Unused union cabs or chain vehicles? You don\'t pay.')))
     const images = Object.values(pdf.internal.collections.addImage_images)
     assert.ok(images.some(image => image.alias === hotels[0].image))
     assert.ok(images.some(image => image.alias === rentalCars[0].image))
@@ -763,7 +768,7 @@ test('chain vehicles alone show the optional transport refund note', async () =>
     const { pdf, textOnPage } = await capturePdfText(draft, [])
     const pricePage = pdf.internal.pages.findIndex(page => page?.join('\n').includes('Your payment breakdown.'))
     const priceText = textOnPage(pricePage)
-    for (const phrase of ['Unused union-cab and snow-chain charges will be refunded or not collected.', 'Union cabs are optional', 'chains depend on snowfall and road conditions']) assert.ok(priceText.includes(phrase), phrase)
+    for (const phrase of ['Unused union cabs or chain vehicles? You don\'t pay.']) assert.ok(priceText.includes(phrase), phrase)
   } finally { globalThis.fetch = nativeFetch }
 })
 

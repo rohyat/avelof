@@ -70,8 +70,9 @@ export function synchronizeActivityGuests(draft: ItineraryDraft): ItineraryDraft
       const defaults = itineraryPackageItems.find(value => value.id === item.id)
       return {
         ...item,
-        ...(['pahalgam-union', 'zojila-union', 'chain-vehicle', 'sonamarg-chain', 'gondola'].includes(item.id) && defaults?.pricePerUnit !== undefined
-          ? { pricePerUnit: defaults.pricePerUnit }
+        ...(['pahalgam-union', 'zojila-union', 'chain-vehicle', 'sonamarg-chain'].includes(item.id) && defaults?.pricePerUnit !== undefined
+          ? { pricePerUnit: item.customPricePerUnit ?? defaults.pricePerUnit }
+          : item.id === 'gondola' && defaults?.pricePerUnit !== undefined ? { pricePerUnit: defaults.pricePerUnit }
           : defaults?.pricePerUnit !== undefined && item.pricePerUnit === undefined ? { pricePerUnit: defaults.pricePerUnit } : {}),
         ...(item.id === 'chain-vehicle' && ['Chain vehicles from Tangmarg to Gulmarg', 'Chain vehicle in Gulmarg during bad weather', 'Changed vehicles in Gulmarg during bad weather'].includes(item.label) ? { label: defaults!.label } : {}),
         ...(item.id === 'sonamarg-chain' && item.label === 'Chain vehicles in Sonamarg' ? { label: defaults!.label } : {}),

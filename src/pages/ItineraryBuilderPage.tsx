@@ -27,6 +27,7 @@ const vehicleItemIds = ['chain-vehicle', 'sonamarg-chain', 'pahalgam-union']
 export default function ItineraryBuilderPage() {
   const [draft, setDraft] = useState<ItineraryDraft>(() => synchronizeActivityGuests(createItineraryDraft()))
   const [quantityInputs, setQuantityInputs] = useState<Record<string, string>>({})
+  const [priceInputs, setPriceInputs] = useState<Record<string, string>>({})
   const [dayCountInput, setDayCountInput] = useState(() => String(draft.days.length))
   const [numberInputs, setNumberInputs] = useState(() => ({ travellers: String(draft.travellers), roomsPerNight: '', pricePerPerson: String(draft.pricePerPerson), advancePercent: String(draft.advancePercent) }))
   const [initialFingerprint, setInitialFingerprint] = useState(() => JSON.stringify(draft))
@@ -121,6 +122,17 @@ export default function ItineraryBuilderPage() {
     setQuantityInputs(current => ({ ...current, [id]: '1' }))
     edit({ ...draft, packageItems: draft.packageItems.map(item => item.id === id ? { ...item, quantity: 1 } : item) })
   }
+  function changeUnitPrice(id: string, value: string) {
+    setPriceInputs(current => ({ ...current, [id]: value }))
+    const price = Number(value)
+    if (value.trim() && Number.isInteger(price) && price >= 0 && price <= 1000000) {
+      edit({ ...draft, packageItems: draft.packageItems.map(item => item.id === id ? { ...item, customPricePerUnit: price } : item) })
+    }
+  }
+  function resetUnitPrice(id: string) {
+    setPriceInputs(current => { const next = { ...current }; delete next[id]; return next })
+    edit({ ...draft, packageItems: draft.packageItems.map(item => item.id === id ? { ...item, customPricePerUnit: undefined } : item) })
+  }
   function changeDay(index: number, patch: Partial<BuilderDay>) {
     edit(updateDayPlan(draft, index, patch))
   }
@@ -158,6 +170,7 @@ export default function ItineraryBuilderPage() {
     }
     next = synchronizeActivityGuests(next)
     setQuantityInputs({})
+    setPriceInputs({})
     setHotelCategoryFilters({})
     setGuestPhone(''); setGuestSaved(false); setGuestError('')
     guestPending.current = { fingerprint: '', id: crypto.randomUUID() }
@@ -356,7 +369,9 @@ export default function ItineraryBuilderPage() {
                 {item.included && (item.id === 'pahalgam-union' || item.id === 'zojila-union' || item.id === 'chain-vehicle' || item.id === 'sonamarg-chain') && <div className="itinerary-quantity-control">
                   <label htmlFor={`qty-${item.id}`}>Number of vehicles</label>
                   <input type="number" id={`qty-${item.id}`} min={1} max={100} value={quantityInputs[item.id] ?? String(item.quantity ?? 1)} onChange={event => changeQuantity(item.id, event.target.value)} onBlur={() => normalizeQuantity(item.id)} />
-                  <span>INR {item.pricePerUnit?.toLocaleString('en-IN')} per vehicle</span>
+                  <label htmlFor={`price-${item.id}`}>Price per vehicle (INR)</label>
+                  <input type="number" id={`price-${item.id}`} min={0} max={1000000} step={1} value={priceInputs[item.id] ?? String(item.pricePerUnit ?? 0)} onChange={event => changeUnitPrice(item.id, event.target.value)} onBlur={() => { if (!priceInputs[item.id]?.trim()) resetUnitPrice(item.id) }} />
+                  {item.customPricePerUnit !== undefined && <button type="button" className="button button-outline" onClick={() => resetUnitPrice(item.id)}>Use default (INR {itineraryPackageItems.find(value => value.id === item.id)?.pricePerUnit?.toLocaleString('en-IN')})</button>}
                 </div>}
                 {item.included && item.id === 'gondola' && item.childOptions && <div className="itinerary-gondola-options">
                   <label className="itinerary-checkbox">
