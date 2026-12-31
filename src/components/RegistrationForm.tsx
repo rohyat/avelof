@@ -32,6 +32,11 @@ export default function RegistrationForm({ children, className = '', onSubmit, .
       field = options[0]
       field.setCustomValidity(count < 1 ? 'Select at least one major highlight.' : count > 8 ? 'Choose no more than eight major highlights.' : '')
     }
+    if (field.name === 'heating' && field instanceof HTMLInputElement && field.type === 'checkbox' && field.form) {
+      const options = Array.from(field.form.querySelectorAll<HTMLInputElement>('input[name=heating]'))
+      field = options[0]
+      field.setCustomValidity(options.some((option) => option.checked) ? '' : 'Select at least one heating or cooling option.')
+    }
     if (field.name.startsWith('roomCount_') && field instanceof HTMLInputElement && field.form) {
       const counts = Array.from(field.form.querySelectorAll<HTMLInputElement>('input[name^=roomCount_]'))
       const total = counts.reduce((sum, input) => sum + Number(input.value), 0)
@@ -80,6 +85,6 @@ export default function RegistrationForm({ children, className = '', onSubmit, .
   return <form {...props} className={`${className} validated-registration`} onSubmit={submit} onBlur={blur} onChange={input} onInvalidCapture={(event) => validate(event.target)}>
     <p className="registration-required-note">Fields marked <span aria-hidden="true">*</span> are required.</p>
     <RegistrationValidationContext.Provider value={revalidateNumber}>{children}</RegistrationValidationContext.Provider>
-    {Object.entries(errors).filter(([, error]) => error.message && error.field.isConnected && !error.field.matches(':disabled')).map(([name, { message, field }]) => createPortal(<span className="enquiry-error registration-field-error" id={`${prefix}-${name}`} role="alert">{message}</span>, field.closest('label') ?? field.parentElement!, name))}
+    {Object.entries(errors).filter(([, error]) => error.message && error.field.isConnected && !error.field.matches(':disabled')).map(([name, { message, field }]) => createPortal(<span className="enquiry-error registration-field-error" id={`${prefix}-${name}`} role="alert">{message}</span>, field.closest('.choice-chips, .category-cards')?.parentElement ?? field.closest('label') ?? field.parentElement!, name))}
   </form>
 }

@@ -24,6 +24,6 @@ export default function HotelFeature({ label }: { label: string }) {
     : /gym/i.test(label) ? Dumbbell
     : /swimming pool/i.test(label) ? Waves2
     : /jacuzzi/i.test(label) ? Sparkles
-    : /room|bed|suite/i.test(label) ? BedDouble : Check
+    : /room|bed|suite|blanket/i.test(label) ? BedDouble : Check
   return <span className="hotel-feature"><Icon size={18} aria-hidden="true" /><span>{label}</span></span>
 }

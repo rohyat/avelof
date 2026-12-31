@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { heatingOptions, hotelAmenities, hotelIdPattern, houseboatAreas, houseboatCategories, houseboatLocations, propertyTypes, stayCategories, hotelMealPlans, hotelPhotoCount, hotelRoomTypes, hotelTaxOptions, registrationLocations } from '../data/hotelRegistration.ts'
+import { heatingOptions, heatingSystemOptions, hotelAmenities, hotelIdPattern, houseboatAreas, houseboatCategories, houseboatLocations, propertyTypes, stayCategories, hotelMealPlans, hotelPhotoCount, hotelRoomTypes, hotelTaxOptions, registrationLocations } from '../data/hotelRegistration.ts'
 import { indianPhoneNumber } from './phoneNumbers.ts'
 import { partnerStatusAccessCodePattern } from './partnerAccessCode.ts'
 import { coordinateFields, coordinatePairError, coordinatesPaired } from './locationSchema.ts'
@@ -33,6 +33,7 @@ const hotelDetailsObject = z.object({
   gstPercent: z.unknown().optional(), // Accept historical stored metadata without applying it.
   breakfastPrice: mealPriceSchema.optional(), dinnerPrice: mealPriceSchema.optional(), extraBedPrice: mealPriceSchema.optional(),
   heating: z.enum(heatingOptions),
+  heatingSystems: z.array(z.enum(heatingSystemOptions)).min(1).max(heatingSystemOptions.length).refine((items) => new Set(items).size === items.length).optional(),
   hotColdAc: z.boolean().optional(),
   amenities: z.array(z.enum(hotelAmenities)).max(hotelAmenities.length).refine((items) => new Set(items).size === items.length),
   highlights: z.array(text(160)).min(1).max(8),
@@ -55,7 +56,7 @@ export const hotelSubmissionSchema = hotelDetailsObject.omit({ gstPercent: true 
   id: z.uuidv4().toLowerCase(), contactName: z.string().trim().max(80).default(''),
   phone: text(30).transform(indianPhoneNumber).refine(Boolean, 'Enter a valid 10-digit Indian phone number.'),
   publicationConsent: z.literal(true), website: z.string().max(200).default(''),
-}).strict().refine((hotel) => hotel.price > 0 || Boolean(hotel.roomRates?.length) || hotel.pricesOnRequest === true, { message: 'Choose request pricing or enter a price.', path: ['price'] }).refine((hotel) => !hotel.pricesOnRequest || hotel.price === 0 && !hotel.roomRates?.some((room) => room.price !== 0) && (hotel.breakfastPrice ?? 0) === 0 && (hotel.dinnerPrice ?? 0) === 0 && (hotel.extraBedPrice ?? 0) === 0, { message: 'Request-only prices must not include rates.', path: ['pricesOnRequest'] }).refine(coordinatesPaired, coordinatePairError).refine(categoryMatchesProperty, categoryError).refine(houseboatLocationValid, houseboatLocationError).refine((hotel) => hotelLocationsByRegion[listingRegion(hotel)].some((place) => place === hotel.location), { message: 'Choose a location in the selected region.', path: ['location'] })
+}).strict().refine((hotel) => hotel.price > 0 || Boolean(hotel.roomRates?.length) || hotel.pricesOnRequest === true, { message: 'Choose request pricing or enter a price.', path: ['price'] }).refine((hotel) => !hotel.pricesOnRequest || hotel.price === 0 && !hotel.roomRates?.some((room) => room.price !== 0) && (hotel.breakfastPrice ?? 0) === 0 && (hotel.dinnerPrice ?? 0) === 0 && (hotel.extraBedPrice ?? 0) === 0, { message: 'Request-only prices must not include rates.', path: ['pricesOnRequest'] }).refine(coordinatesPaired, coordinatePairError).refine(categoryMatchesProperty, categoryError).refine(houseboatLocationValid, houseboatLocationError).refine((hotel) => !hotel.heatingSystems || hotel.heatingSystems.some((system) => system === hotel.heating), { message: 'Heating must be one of the selected options.', path: ['heating'] }).refine((hotel) => hotelLocationsByRegion[listingRegion(hotel)].some((place) => place === hotel.location), { message: 'Choose a location in the selected region.', path: ['location'] })
 const customerPriceSchema = z.number().min(0).max(1500000).refine((price) => Math.abs(price * 100 - Math.round(price * 100)) < 0.00001, 'Use at most two decimal places.')
 const customerRoomRateSchema = hotelRoomRateSchema.extend({ price: customerPriceSchema, originalPrice: customerPriceSchema.optional() })
 const customerRoomRatesSchema = z.array(customerRoomRateSchema).min(1).max(hotelRoomTypes.length)

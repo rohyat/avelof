@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { hotelDetailsSchema } from '../../src/services/hotelSchema.ts'
-import { hotelLocationCodes, hotelRoomTypeName, propertyTypeOf, stayIdPrefix, hotelPhotoCount, hotelPhotoDimension, hotelPhotoLimit } from '../../src/data/hotelRegistration.ts'
+import { heatingSystemsOf, hotelLocationCodes, hotelRoomTypeName, propertyTypeOf, stayIdPrefix, hotelPhotoCount, hotelPhotoDimension, hotelPhotoLimit } from '../../src/data/hotelRegistration.ts'
 import { partnerStatusAccessCode } from '../../src/services/partnerAccessCode.ts'
 import type { AccessEnv } from './enquiryAccess.ts'
 
@@ -31,7 +31,7 @@ export const photoKeys = (row: Pick<HotelRow, 'photo_keys_json'>) => z.array(z.s
 function hotelDetails(row: HotelRow) {
   const { latitude: _latitude, longitude: _longitude, gstPercent: _gstPercent, ...details } = hotelDetailsSchema.parse(JSON.parse(row.details_json))
   return {
-    ...details, hotColdAc: details.hotColdAc ?? details.heating === 'Hot & cold AC',
+    ...details, heatingSystems: heatingSystemsOf(details), hotColdAc: details.hotColdAc ?? heatingSystemsOf(details).includes('Hot & cold AC'),
     ...(row.latitude != null && row.longitude != null ? { latitude: row.latitude, longitude: row.longitude } : {}),
     id: row.id, hotelId: row.hotel_id, price: row.price,
     photos: photoKeys(row).map((_, index) => `/api/hotel-images/${row.id}/${index}`),

@@ -50,6 +50,11 @@ export const categoriesFor = (propertyType: PropertyType, currentCategory?: stri
   const legacyCategory = legacyHotelCategories.find((category) => category === currentCategory)
   return legacyCategory ? [...hotelCategories, legacyCategory] : hotelCategories
 }
+const categoryTaglines: Record<string, string> = {
+  Comfort: 'Simple & clean', Standard: 'Simple & clean', Classic: 'Good value', Deluxe: 'Good value',
+  Premium: 'Upgraded stay', Diamond: 'Upgraded stay', Luxury: 'Top-end luxury',
+}
+export const categoryTagline = (category: string) => categoryTaglines[category.split(/[\s-]/)[0]] ?? ''
 export const hotelPriceRanges = Array.from({ length: 9 }, (_, index) => {
   const minimum = 1500 + index * 1000
   const maximum = minimum + 1000
@@ -111,7 +116,14 @@ export const amenitiesFor = (propertyType: PropertyType): readonly (typeof hotel
   && (propertyType === 'Houseboat'
     ? !hotelOnlyAmenities.some((value) => value === amenity)
     : !houseboatOnlyAmenities.some((value) => value === amenity)))
-export const heatingOptions = ['Centralised heating', 'Hot & cold AC', 'Room heaters', 'No heating'] as const
+export const heatingSystemOptions = ['Centralised heating', 'Hot & cold AC', 'Room heaters', 'Electric blanket'] as const
+export type HeatingSystem = (typeof heatingSystemOptions)[number]
+// 'No heating' is kept only so older records still validate.
+export const heatingOptions = [...heatingSystemOptions, 'No heating'] as const
+export const heatingSystemsOf = (stay: { heating: string; heatingSystems?: readonly HeatingSystem[]; hotColdAc?: boolean }): HeatingSystem[] => stay.heatingSystems?.length
+  ? [...stay.heatingSystems]
+  : heatingSystemOptions.filter((option) => option === stay.heating || option === 'Hot & cold AC' && stay.hotColdAc === true)
+export const primaryHeating = (systems: readonly HeatingSystem[]) => systems.find((system) => system !== 'Hot & cold AC') ?? systems[0] ?? 'No heating'
 export const amenityGroups: { title: string; items: readonly (typeof hotelAmenities)[number][] }[] = [
   { title: 'In the rooms', items: ['Hot water', 'Electric kettle', 'Tea/coffee maker', 'Tea & coffee supplies', 'Hair dryer', 'Bathtub'] },
   { title: 'Services & facilities', items: ['Wi-Fi', 'Parking', 'Power backup', 'Room service', 'Restaurant', 'On-site cafe', 'Lift', 'Wheelchair access'] },

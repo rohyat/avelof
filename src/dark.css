@@ -107,7 +107,18 @@
 :root[data-theme="dark"] .hotel-choice-group { background: #182b28; border-color: #39544f; }
 :root[data-theme="dark"] .choice-group h3, :root[data-theme="dark"] .hotel-choice-group > small { color: #b9cdc6; }
 :root[data-theme="dark"] .choice-chips > label { background: #1c302c; border-color: #48665f; color: #e3efec; }
-:root[data-theme="dark"] .choice-chips > label:has(input:checked) { border-color: #a4d9c9; background: #234a42; color: #f2fbf8; box-shadow: inset 0 0 0 1px #a4d9c9; }
+:root[data-theme="dark"] .choice-chips > label:has(input:checked) { border-color: #a4d9c9; background: #a4d9c9; color: #10241f; box-shadow: none; }
+:root[data-theme="dark"] .choice-chips > label::before { border-color: #7fa397; background: transparent; }
+:root[data-theme="dark"] .choice-chips > label:has(input:checked)::before { border-color: #10241f; color: #10241f; }
+:root[data-theme="dark"] .property-type-choice > label { background: #1c302c; }
+:root[data-theme="dark"] .property-type-icon { background: #234a42; color: #a4d9c9; }
+:root[data-theme="dark"] .property-type-choice > label:has(input:checked) .property-type-icon, :root[data-theme="dark"] .property-type-choice > label:has(input:checked) .property-type-check { background: #a4d9c9; border-color: #a4d9c9; color: #10241f; }
+:root[data-theme="dark"] .property-type-text strong { color: #f2fbf8; }
+:root[data-theme="dark"] .property-type-text small { color: #a9bdb6; }
+:root[data-theme="dark"] .category-cards > label { background: #1c302c; border-color: #48665f; }
+:root[data-theme="dark"] .category-cards > label:has(input:checked) { border-color: #a4d9c9; background: #234a42; box-shadow: inset 0 0 0 1px #a4d9c9; }
+:root[data-theme="dark"] .category-card-tag { background: #3d3524; color: #e9c98a; }
+:root[data-theme="dark"] .category-card-name, :root[data-theme="dark"] .chip-field > legend { color: #e3efec; }
 :root[data-theme="dark"] .hotel-enquiry-form .hotel-rates { background: #182b28; border-color: #39544f; }
 :root[data-theme="dark"] .hotel-enquiry-form :is(.hotel-meal-options-compact label, .hotel-room-extra) { background: #1c302c; border-color: #48665f; }
 :root[data-theme="dark"] .hotel-enquiry-form .hotel-meal-options label:has(input:checked) { background: #25493d; border-color: #a4d9c9; }

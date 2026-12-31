@@ -1155,20 +1155,57 @@ body.enquiry-open { overflow: hidden; }
   .registration-room-rate { grid-template-columns: minmax(0, 1fr); gap: 16px; }
 }
 .partner-registration-page .review-consent { padding: 16px; border-radius: 8px; background: #f4f7f3; }
-.hotel-choice-group { display: grid; gap: 14px; min-width: 0; margin: 0; padding: 18px; border: 1px solid #e2e9e4; border-radius: 10px; background: #f9fbf8; }
-.hotel-choice-group > legend { padding-inline: 6px; color: var(--forest); font-size: 14px; font-weight: 700; }
+.hotel-choice-group { display: grid; gap: 14px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.hotel-choice-group > legend { margin-bottom: 10px; padding: 0; color: var(--ink); font-size: 13px; font-weight: 600; }
 .hotel-choice-group > small { color: #66776e; font-size: 12px; }
-.choice-group h3 { margin: 0 0 10px; color: #4d6157; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-.choice-chips { display: flex; flex-wrap: wrap; gap: 10px; }
-.choice-chips > label { position: relative; display: inline-flex !important; align-items: center; gap: 8px; min-height: 42px; padding: 8px 14px 8px 12px; border: 1px solid #d3ded7; border-radius: 999px; background: #fff; color: var(--ink); font-size: 13px; font-weight: 500; cursor: pointer; transition: border-color .15s ease, background .15s ease, box-shadow .15s ease; }
-.choice-chips > label:hover { border-color: #9fbcae; }
-.choice-chips > label:has(input:checked) { border-color: var(--forest); background: #e7f1ec; color: var(--forest); font-weight: 700; box-shadow: inset 0 0 0 1px var(--forest); }
+.choice-group h3 { margin: 0 0 8px; color: #4d6157; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.choice-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.choice-chips > label { position: relative; display: flex !important; align-items: center; gap: 10px; min-width: 0; min-height: 48px; padding: 10px 14px; border: 1.5px solid #b9cbc1; border-radius: 12px; background: #fff; color: var(--ink); font-size: 14px; font-weight: 500; line-height: 1.3; cursor: pointer; box-shadow: 0 1px 3px rgba(23, 61, 50, .08); transition: border-color .15s ease, background .15s ease, box-shadow .15s ease, transform .1s ease; }
+.choice-chips > label::before { content: "" / ""; display: grid; flex: none; place-items: center; box-sizing: border-box; width: 18px; height: 18px; border: 2px solid #8fa99c; border-radius: 50%; background: #fff; color: var(--forest); font-size: 11px; font-weight: 800; line-height: 1; }
+.choice-chips > label:has(input[type=checkbox])::before { border-radius: 5px; }
+.choice-chips > label:hover { border-color: var(--forest); background: #f3f8f5; box-shadow: 0 3px 8px rgba(23, 61, 50, .12); }
+.choice-chips > label:hover::before { border-color: var(--forest); }
+.choice-chips > label:active { transform: scale(.97); }
+.choice-chips > label:has(input:checked) { border-color: var(--forest); background: var(--forest); color: #fff; font-weight: 600; box-shadow: 0 4px 12px rgba(23, 61, 50, .18); }
+.choice-chips > label:has(input:checked) * { color: inherit; }
+.choice-chips > label:has(input:checked)::before { content: "✓" / ""; border-color: #fff; }
 .choice-chips > label:has(input:focus-visible) { outline: 2px solid var(--forest); outline-offset: 2px; }
-.choice-chips input { width: 16px !important; min-height: 16px !important; margin: 0; accent-color: var(--forest); }
-.partner-registration-page .property-type-choice { gap: 12px; margin: 0; padding: 0; border: 0; }
+.choice-chips > label > svg { flex: none; color: #7a9286; }
+.choice-chips .hotel-feature { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.chip-field { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.chip-field > legend { margin-bottom: 10px; padding: 0; color: var(--ink); font-size: 13px; font-weight: 600; }
+.chip-field > small { color: #66776e; font-size: 12px; }
+.chip-field-hint { margin: 0; color: #66776e; font-size: 13px; font-style: italic; }
+.choice-chips > label:has(input:disabled) { cursor: default; opacity: .75; }
+.category-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.category-cards > label { display: grid !important; grid-template-columns: auto 1fr; align-items: center; gap: 4px 12px; padding: 12px 14px; border: 1.5px solid #b9cbc1; border-radius: 12px; background: #fff; cursor: pointer; box-shadow: 0 1px 3px rgba(23, 61, 50, .08); transition: border-color .15s ease, background .15s ease; }
+.category-cards > label:hover { border-color: var(--forest); background: #f3f8f5; }
+.category-cards > label:has(input:checked) { border-color: var(--forest); background: #e7f1ec; box-shadow: inset 0 0 0 1px var(--forest); }
+.category-cards input { grid-row: span 2; width: 18px !important; min-height: 18px !important; margin: 0; accent-color: var(--forest); }
+.category-card-name { color: var(--forest); font-size: 14px; font-weight: 700; }
+.category-card-stars { display: flex; align-items: center; gap: 6px; color: #c08a2e; font-size: 14px; }
+.category-card-stars > [aria-hidden] { letter-spacing: 2px; }
+.category-card-tag { display: table; margin-top: 4px; padding: 1px 7px; border-radius: 999px; background: #f3ead8; color: #8a5a14; font-size: 11px; font-style: normal; font-weight: 600; }
+.category-card-rating { color: var(--muted); font-size: 13px; font-weight: 600; }
+.partner-registration-page .property-type-choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; border: 0; }
 .partner-registration-page .property-type-choice > legend { margin-bottom: 8px; font-size: 13px; font-weight: 600; }
-.partner-registration-page .property-type-choice > label { display: inline-flex; align-items: center; gap: 10px; min-width: 150px; padding: 12px 18px; border-radius: 10px; font-size: 14px; cursor: pointer; }
-.partner-registration-page .property-type-choice input { accent-color: var(--forest); }
+.partner-registration-page .property-type-choice > small { grid-column: 1 / -1; }
+.partner-registration-page .property-type-choice > label { position: relative; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1.5px solid #b9cbc1; border-radius: 12px; background: #fff; cursor: pointer; box-shadow: 0 1px 3px rgba(23, 61, 50, .08); transition: border-color .15s ease, background .15s ease, box-shadow .15s ease; }
+.partner-registration-page .property-type-choice > label:hover { border-color: var(--forest); box-shadow: 0 4px 14px rgba(23, 61, 50, .07); }
+.partner-registration-page .property-type-choice > label:has(input:checked) { border-color: var(--forest); background: #eef5f1; box-shadow: 0 6px 18px rgba(23, 61, 50, .1); }
+.partner-registration-page .property-type-choice > label:has(input:focus-visible) { outline: 2px solid var(--forest); outline-offset: 2px; }
+.partner-registration-page .property-type-choice > label:has(input:disabled) { cursor: default; }
+.partner-registration-page .property-type-choice input, .choice-chips input { position: absolute; width: 1px !important; height: 1px; min-height: 0 !important; margin: 0; opacity: 0; pointer-events: none; }
+.property-type-icon { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #eef3f0; color: var(--forest); }
+.property-type-choice > label:has(input:checked) .property-type-icon { background: var(--forest); color: #fff; }
+.property-type-text { display: grid; gap: 2px; min-width: 0; }
+.property-type-text strong { color: var(--ink); font-size: 15px; }
+.property-type-text small { color: #66776e; font-size: 12px; font-weight: 500; }
+.property-type-check { display: grid; place-items: center; width: 22px; height: 22px; margin-left: auto; border: 1.5px solid #c5d3cb; border-radius: 50%; color: transparent; }
+.property-type-choice > label:has(input:checked) .property-type-check { border-color: var(--forest); background: var(--forest); color: #fff; }
+@media (max-width: 560px) {
+  .partner-registration-page .property-type-choice, .choice-chips, .category-cards { grid-template-columns: minmax(0, 1fr); }
+}
 .partner-registration-page .hotel-partnership-note { padding: 16px 18px; border-left: 4px solid var(--gold, #b08045); border-radius: 10px; }
 .partner-registration-page .registration-section > .button { width: 100%; justify-content: center; min-height: 48px; }
 .registration-submit-note { grid-column: 1 / -1; margin: 0; color: #63756a; text-align: center; font-size: 11px; line-height: 1.7; }
@@ -2087,7 +2124,9 @@ dialog.registration-success, dialog.registration-progress { position: fixed; ins
 .validated-registration .review-consent:has(input[required]) { padding-right: 14px; }
 .registration-required-note { font-size: 12px; color: var(--muted); }
 .registration-required-note > span { color: #a13d32; }
-.validated-registration .hotel-highlights > legend::after, .validated-registration .hotel-room-types > legend::after { content: " *" / ""; color: #a13d32; }
+.validated-registration .hotel-highlights > legend::after, .validated-registration .hotel-heating > legend::after, .validated-registration .hotel-room-types > legend::after { content: " *" / ""; color: #a13d32; }
+.validated-registration :is(.choice-chips, .category-cards) > label::after { content: none !important; }
+.validated-registration .chip-field:has(input[required]) > legend::after { content: " *" / ""; color: #a13d32; }
 .registration-field-error { display: block; grid-column: 1 / -1; margin-top: 6px; font-size: 12px; line-height: 1.5; }
 .validated-registration [aria-invalid=true] { border-color: #a13d32; }
 .business-items-fields { min-width: 0; margin: 0; padding: 18px; border: 1px solid var(--line); border-radius: 12px; }

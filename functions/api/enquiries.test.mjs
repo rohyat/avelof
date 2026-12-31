@@ -850,6 +850,10 @@ test('hotel heating options persist through private editing and approved listing
     const publicHotel = (await (await hotelRequest(DB, bucket, 'GET')).json()).hotels[0]
     assert.equal(publicHotel.heating, 'Centralised heating')
     assert.equal(publicHotel.hotColdAc, false)
+    assert.deepEqual(publicHotel.heatingSystems, ['Centralised heating'])
+    const several = { ...input, heating: 'Room heaters', heatingSystems: ['Hot & cold AC', 'Room heaters', 'Electric blanket'], hotColdAc: true }
+    assert.equal((await hotelRequest(DB, bucket, 'POST', several, { handler: onHotelUpdateRequest, auth: { accessCode: receipt.accessCode, version: 4 }, photos: [] })).status, 200)
+    assert.deepEqual((await (await lookup()).json()).hotel.heatingSystems, ['Hot & cold AC', 'Room heaters', 'Electric blanket'])
     assert.equal(hotelSubmissionSchema.safeParse({ ...input, hotColdAc: 'yes' }).success, false)
     for (const heating of ['Centralised heating', 'Room heaters', 'No heating']) assert.equal(hotelSubmissionSchema.safeParse({ ...input, heating }).success, true)
   } finally { DB.sqlite.close() }

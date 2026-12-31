@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromium } from 'playwright'
-import { amenitiesFor, amenityGroups, highlightOptionsFor } from '../src/data/hotelRegistration.ts'
+import { amenitiesFor, amenityGroups, heatingSystemOptions, heatingSystemsOf, highlightOptionsFor, primaryHeating } from '../src/data/hotelRegistration.ts'
 import { hotelRoomTypeName } from '../src/data/hotelRegistration.ts'
 import { hotelSubmissionSchema, publicHotelSchema } from '../src/services/hotelSchema.ts'
 import { adminHotel, publicHotel } from '../functions/_lib/hotelRegistration.ts'
@@ -34,6 +34,20 @@ test('bathroom and coffee options validate for registration and public listings 
   assert.equal(withoutContactName.data.contactName, '')
   for (const amenity of amenitiesFor('Hotel')) assert.ok(amenityGroups.some(group => group.items.includes(amenity)), `${amenity} belongs to a group`)
   assert.ok(publicHotelSchema.safeParse({ ...details, hotelId: 'AVELOF_HTL_10001SRG', photos: [`/api/hotel-images/${id}/0`] }).success)
+})
+
+test('heating accepts several systems and older single-choice records still load', () => {
+  const submission = { ...details, phone: '9876543210', publicationConsent: true }
+  assert.deepEqual(heatingSystemOptions, ['Centralised heating', 'Hot & cold AC', 'Room heaters', 'Electric blanket'])
+  assert.ok(hotelSubmissionSchema.safeParse({ ...submission, heating: 'Centralised heating', heatingSystems: [...heatingSystemOptions], hotColdAc: true }).success)
+  assert.equal(hotelSubmissionSchema.safeParse({ ...submission, heatingSystems: [] }).success, false)
+  assert.equal(hotelSubmissionSchema.safeParse({ ...submission, heatingSystems: ['No heating'] }).success, false)
+  assert.equal(hotelSubmissionSchema.safeParse({ ...submission, heating: 'Room heaters', heatingSystems: ['Electric blanket'] }).success, false)
+  assert.ok(hotelSubmissionSchema.safeParse({ ...submission, heating: 'No heating' }).success, 'legacy records still validate')
+  assert.deepEqual(heatingSystemsOf({ heating: 'Room heaters', hotColdAc: true }), ['Hot & cold AC', 'Room heaters'])
+  assert.deepEqual(heatingSystemsOf({ heating: 'No heating' }), [])
+  assert.equal(primaryHeating(['Hot & cold AC', 'Electric blanket']), 'Electric blanket')
+  assert.equal(primaryHeating(['Hot & cold AC']), 'Hot & cold AC')
 })
 
 test('public hotel data hides saved room quantities while admin data keeps them', () => {

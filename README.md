@@ -154,17 +154,17 @@ return to the top of Home, including when Home is already open.
 Run `node --test tests/site-navigation.test.mjs` against the local Vite server
 on port 8792 to check navigation and scroll behaviour on desktop and mobile.
 
-Hotel registration and editing support Centralised heating, Hot & cold AC,
-Room heaters and No heating. The selected option is retained in private records
-and displayed with the approved hotel details.
-Hot & cold AC also has an independent required Yes/No selector on registration
-and private editing and can be reviewed by admin. It can coexist with centralised
-heating. Cards, details, enquiries and planner room prices show a tick before
+Hotel registration and editing let owners tick any of Centralised heating,
+Hot & cold AC, Room heaters and Electric blanket (at least one). The ticks are
+saved as `heatingSystems` inside `details_json`; `heating` keeps the main
+non-AC choice and `hotColdAc` is set when Hot & cold AC is ticked, so older
+readers keep working. Older records without `heatingSystems` (including the
+retired No heating choice) are read from `heating` and `hotColdAc`, so no
+migration is needed. Admin can still review Hot & cold AC separately.
+Cards, details, enquiries and planner room prices show a tick before
 Hot & cold AC when available, or a cross when unavailable, without Yes/No text.
 An accessible label also states availability. This indicator appears
-after the room/meal information. Older records derive Yes only from the legacy
-Hot & cold AC heating choice; all other existing records derive No. An explicit
-saved choice takes precedence. No migration or destructive record rewrite is needed.
+after the room/meal information.
 
 Hotel room, meal and extra-bed rates are no longer published to guests. Existing
 partner/admin rates remain stored without modification. Guests can submit a

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { useEffect, useState } from 'react'
 import { adminHotelSchema, hotelReceiptSchema, hotelStatusResultSchema, publicHotelSchema } from './hotelSchema'
-import { hotelPhotoCount, hotelPhotoDimension, hotelPhotoLimit, hotelRoomMealMultiplier, hotelRoomRateBasis } from '../data/hotelRegistration'
+import { heatingSystemsOf, hotelPhotoCount, hotelPhotoDimension, hotelPhotoLimit, hotelRoomMealMultiplier, hotelRoomRateBasis } from '../data/hotelRegistration'
 import type { HotelRoomRate, HotelSubmission, HotelStatus, PublicHotel } from './hotelSchema'
 import type { Hotel } from '../types'
 import type { MapCoordinates } from './mapLocation'
@@ -97,8 +97,8 @@ export function toCatalogHotel(hotel: PublicHotel): Hotel {
     defaultRoomType: hotel.defaultRoomType ?? selectedHotelRoom(hotel)?.roomType,
     mealOptionsAvailable: hotel.mealOptionsAvailable ?? (!hotel.pricesOnRequest && hotel.breakfastPrice !== undefined && hotel.dinnerPrice !== undefined),
     extraBedAvailable: hotel.extraBedAvailable ?? (!hotel.pricesOnRequest && (hotel.extraBedPrice ?? 0) > 0),
-    roomTypes: hotel.roomTypes, roomRates: hotel.roomRates?.map((room) => ({ roomType: room.roomType, price: 0 })), hotColdAc: hotel.hotColdAc ?? hotel.heating === 'Hot & cold AC',
-    facilities: [...new Set([...(hotel.heating === 'Hot & cold AC' ? [] : [hotel.heating]), ...((hotel.hotColdAc ?? hotel.heating === 'Hot & cold AC') ? ['Hot & cold AC'] : []), ...hotel.amenities])],
+    roomTypes: hotel.roomTypes, roomRates: hotel.roomRates?.map((room) => ({ roomType: room.roomType, price: 0 })), hotColdAc: hotel.hotColdAc ?? heatingSystemsOf(hotel).includes('Hot & cold AC'),
+    facilities: [...new Set([...heatingSystemsOf(hotel).filter((system) => system !== 'Hot & cold AC'), ...((hotel.hotColdAc ?? heatingSystemsOf(hotel).includes('Hot & cold AC')) ? ['Hot & cold AC'] : []), ...hotel.amenities])],
     checkIn: hotel.checkIn, checkOut: hotel.checkOut, highlights: hotel.highlights,
   }
 }
