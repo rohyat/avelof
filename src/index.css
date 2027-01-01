@@ -2174,6 +2174,14 @@ dialog.registration-success, dialog.registration-progress { position: fixed; ins
 .offer-backdrop { position: absolute; inset: -6%; z-index: -1; background: linear-gradient(110deg, rgba(14, 48, 42, .88) 0%, rgba(20, 78, 68, .45) 50%, rgba(14, 48, 42, .88) 100%), url('/images/destinations/kashmir-snowy-peaks.jpg') center 30% / cover no-repeat; animation: offer-backdrop-drift 30s ease-in-out infinite alternate; }
 @keyframes offer-backdrop-drift { from { transform: scale(1) translateX(-1.5%); } to { transform: scale(1.06) translateX(1.5%); } }
 @media (prefers-reduced-motion: reduce) { .offer-backdrop { animation: none; } }
+/* The photos are only 768px wide, so on wide screens show them at their own size beside solid green instead of stretching them. */
+@media (min-width: 900px) {
+  .home-offer-hero { background: linear-gradient(90deg, #123e39 0%, #123e39 calc(100% - min(760px, 58%)), rgba(18, 62, 57, .55) calc(100% - min(760px, 58%) + 220px), rgba(18, 62, 57, .45) 100%), url('/images/destinations/kashmir-valley-river.jpg') right 0 top 52% / min(760px, 58%) auto no-repeat, #123e39; }
+  .offer-backdrop { inset: 0; animation: none; background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 160' preserveAspectRatio='none'%3E%3Cpath d='M0 92 L120 48 L210 80 L330 22 L450 74 L560 40 L690 86 L820 30 L940 70 L1060 36 L1180 78 L1300 44 L1440 70 V160 H0Z' fill='%23ffffff' fill-opacity='.06'/%3E%3Cpath d='M320 22 L350 34 L372 30 L330 22Z M812 30 L842 42 L864 38 L820 30Z M1052 36 L1080 48 L1100 44 L1060 36Z' fill='%23ffffff' fill-opacity='.16'/%3E%3Cpath d='M0 118 L150 84 L280 110 L420 72 L560 104 L700 76 L860 112 L1000 80 L1150 108 L1300 82 L1440 100 V160 H0Z' fill='%23ffffff' fill-opacity='.07'/%3E%3Cpath d='M0 140 L180 120 L360 138 L540 116 L720 136 L900 118 L1080 138 L1260 120 L1440 134 V160 H0Z' fill='%23000000' fill-opacity='.12'/%3E%3C/svg%3E") right bottom / calc(100% - min(760px, 58%) + 200px) 100% no-repeat,
+    linear-gradient(90deg, rgba(14, 48, 42, .3) 0%, rgba(14, 48, 42, .55) calc(min(760px, 58%) - 240px), #14463e min(760px, 58%), #14463e 100%),
+    url('/images/destinations/kashmir-snowy-peaks.jpg') left 0 top 30% / min(760px, 58%) auto no-repeat, #14463e; }
+}
 .offer-tile { border-color: rgba(255, 255, 255, .6); border-radius: 14px; background: #fff; box-shadow: 0 10px 28px rgba(5, 30, 24, .28); }
 .offer-image-frame { border-radius: 10px; }
 .offer-explore { border-radius: 999px; padding-inline: 16px; }
