@@ -111,6 +111,8 @@
 :root[data-theme="dark"] .choice-chips > label::before { border-color: #7fa397; background: transparent; }
 :root[data-theme="dark"] .choice-chips > label:has(input:checked)::before { border-color: #10241f; color: #10241f; }
 :root[data-theme="dark"] .property-type-choice > label { background: #1c302c; }
+:root[data-theme="dark"] .partner-registration-page fieldset.form-step { border-color: #2f4842; background: #15241f; box-shadow: none; }
+:root[data-theme="dark"] .partner-registration-page fieldset.form-step > legend { border-color: #2f4842; color: #e3efec; }
 :root[data-theme="dark"] .property-type-icon { background: #234a42; color: #a4d9c9; }
 :root[data-theme="dark"] .property-type-choice > label:has(input:checked) .property-type-icon, :root[data-theme="dark"] .property-type-choice > label:has(input:checked) .property-type-check { background: #a4d9c9; border-color: #a4d9c9; color: #10241f; }
 :root[data-theme="dark"] .property-type-text strong { color: #f2fbf8; }

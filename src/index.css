@@ -1173,6 +1173,11 @@ body.enquiry-open { overflow: hidden; }
 .choice-chips > label > svg { flex: none; color: #7a9286; }
 .choice-chips .hotel-feature { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .chip-field { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.partner-registration-page fieldset.form-step { padding: 16px; border: 1px solid #d6e2db; border-radius: 14px; background: #f7faf8; box-shadow: 0 2px 10px rgba(23, 61, 50, .05); }
+.partner-registration-page fieldset.form-step > legend { float: left; grid-column: 1 / -1; width: 100%; margin: 0 0 4px; padding: 0 0 10px; border-bottom: 1px solid #e1e9e4; color: var(--forest); font-size: 14px; font-weight: 700; }
+.form-step, .form-stop { scroll-margin-top: 96px; }
+.partner-registration-page fieldset.form-text-card { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; min-width: 0; margin: 0; }
+@media (max-width: 640px) { .partner-registration-page fieldset.form-text-card { grid-template-columns: minmax(0, 1fr); } }
 .chip-field > legend { margin-bottom: 10px; padding: 0; color: var(--ink); font-size: 13px; font-weight: 600; }
 .chip-field > small { color: #66776e; font-size: 12px; }
 .chip-field-hint { margin: 0; color: #66776e; font-size: 13px; font-style: italic; }
@@ -1397,7 +1402,7 @@ body.enquiry-open { overflow: hidden; }
 .review-submission h2 { margin: 0 0 9px; color: var(--forest); font-size: 32px; }
 .review-submission > div:first-child p { max-width: 620px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
 .review-submission-form { max-width: 780px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 17px; }
-.review-submission-form > label, .hotel-form-fields > label { min-width: 0; display: grid; align-content: start; gap: 8px; color: var(--ink); font-size: 12px; font-weight: 600; }
+.review-submission-form > label, .hotel-form-fields > label, .form-text-card > label { min-width: 0; display: grid; align-content: start; gap: 8px; color: var(--ink); font-size: 12px; font-weight: 600; }
 .review-submission-form input:not([type="radio"]):not([type="checkbox"]), .review-submission-form select, .review-submission-form textarea { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid #b9cdd1; border-radius: 3px; color: var(--ink); background: #fff; font-size: 13px; }
 .review-submission-form textarea { resize: vertical; }
 .review-rating, .review-text-field, .review-consent, .review-submission-form > .button { grid-column: 1 / -1; }
