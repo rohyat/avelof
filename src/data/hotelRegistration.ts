@@ -11,7 +11,7 @@ export function hotelAreaOptions(destination: string, propertyType: PropertyType
   if (propertyType === 'Houseboat') return destination === 'Srinagar' ? [...houseboatAreas] : []
   if (destination === 'Gulmarg') return ['Main Gulmarg', 'Tangmarg']
   if (destination === 'Pahalgam') return ['Main Pahalgam', 'Rafting Point']
-  if (destination === 'Srinagar') return ['Dal Lake', 'Near Dal Lake', 'Near Airport', 'Main Srinagar']
+  if (destination === 'Srinagar') return ['Dal Lake', 'Near Dal Lake', 'Near Airport', 'Main Srinagar', 'Rajbagh']
   if (destination === 'Leh') return ['Main Leh', 'Changspa', 'Choglamsar']
   if (destination === 'Nubra Valley') return ['Hunder', 'Diskit', 'Sumur', 'Panamik']
   if (destination === 'Pangong') return ['Spangmik', 'Man', 'Merak']

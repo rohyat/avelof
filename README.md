@@ -373,9 +373,9 @@ to Diamond. Owners can edit and resubmit a listing when its tier needs changing.
 
 Hotel registration asks for an exact area below the destination: Gulmarg has
 Main Gulmarg/Tangmarg, Pahalgam has Main Pahalgam/Rafting Point, and Srinagar has
-Near Dal Lake/Near Airport/Main Srinagar. Other destinations offer their main
-area. Every destination also supports Specify location with a required free-text
-area (up to 120 characters). Changing destination clears the previous area.
+Dal Lake/Near Dal Lake/Near Airport/Main Srinagar/Rajbagh. Other destinations
+offer their main area. Every destination also supports Specify location with a
+required free-text area (up to 120 characters). Changing destination clears the previous area.
 Areas are public and remain separate from the destination used for filtering,
 trip routing and hotel IDs. Older records without an area remain supported;
 their owners can add one through private editing. Areas are stored in the
