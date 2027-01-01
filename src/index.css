@@ -253,6 +253,17 @@ img { display: block; max-width: 100%; }
   .offer-tile-copy > span { font-size: 12px; }
 }
 @media (max-width: 480px) { .offer-banner { gap: 2px; padding-block: 4px; } .offer-tile { grid-template-columns: 72px minmax(0, 1fr); gap: 2px 8px; padding: 4px; } .offer-image-frame { width: 72px; height: 76px; grid-row: 1 / span 2; } .offer-explore { grid-column: 2; justify-self: start; min-height: 28px; padding: 4px 8px; font-size: 11px; } .offer-controls button { height: 24px; } }
+/* Desktop: a framed strip within the page width showing three offer cards at a time. */
+@media (min-width: 1000px) {
+  .offer-banner { margin: 18px max(22px, calc((100% - 1200px) / 2)); padding: 22px 64px 18px; border-radius: 20px; box-shadow: 0 14px 34px rgba(16, 49, 43, .16); }
+  .offer-carousel { width: 100%; margin-bottom: 30px; }
+  .offer-rail { grid-auto-columns: calc((100% - 48px) / 3.45); column-gap: 16px; padding-inline: 0; scroll-snap-type: x mandatory; }
+  .offer-tile { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; min-height: 0; padding: 10px; scroll-snap-align: start; }
+  .offer-image-frame { width: 100%; height: 150px; border-radius: 10px; }
+  .offer-explore { justify-self: start; }
+  .offer-controls { left: -56px; right: -56px; }
+  .offer-dots { bottom: -30px; }
+}
 .site-header { position: sticky; z-index: 20; top: 0; height: 82px; display: flex; align-items: center; justify-content: space-between; gap: 34px; padding: 0 max(36px, calc((100% - 1200px) / 2)); background: rgba(255,255,255,.97); border-bottom: 1px solid var(--line); backdrop-filter: blur(14px); }
 .header-brand-group { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .page-back-inline { position: relative; display: inline-block; flex: 0 0 28px; width: 28px; height: 1em; vertical-align: middle; }

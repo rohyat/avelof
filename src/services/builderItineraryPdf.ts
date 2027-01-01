@@ -1,7 +1,7 @@
 import { business, itineraryContact } from '../config.ts'
 import { kashmirPhotoGallery as gallery } from '../data/kashmirPhotoGallery.ts'
 import { itineraryTerms } from '../data/itineraryTerms.ts'
-import { itineraryPackageDetails, itineraryStays, selectedStayHotels, stayDisplayName, getPackagePricing, getActivityLabels, gondolaPhasePrices, itineraryPackageItems } from '../data/itineraryBuilder.ts'
+import { itineraryMealChoice, itineraryPackageDetails, itineraryStays, selectedStayHotels, stayDisplayName, getPackagePricing, getActivityLabels, gondolaPhasePrices, itineraryPackageItems } from '../data/itineraryBuilder.ts'
 import { synchronizeActivityGuests } from '../data/itineraryBuilder.ts'
 import { itineraryRouteLegs } from '../data/itineraryRoutes.ts'
 import { itineraryDraftSchema } from './itineraryBuilderSchema.ts'
@@ -41,7 +41,7 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
   const { mealPlan } = packageDetails
   const accommodationIncluded = data.packageItems.some(item => item.id === 'accommodation' && item.included)
   const cabIncluded = data.packageItems.some(item => item.id === 'private-cab' && item.included)
-  const { jsPDF } = await import('jspdf')
+  const { jsPDF, GState } = await import('jspdf')
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true })
   const lightWatermarkRegions = new Map<number, { x: number; y: number; width: number; height: number }[]>()
   const pricePages = new Set<number>()
@@ -71,7 +71,8 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     ? 'Based on availability, one of these exact hotels will be confirmed for each stay.'
     : "Choose exact hotel names for each stay; we'll confirm availability before booking."
   const vehicle = rentalCars.find(item => item.name === data.transport)!
-  const paths = new Set([avelofLogo, hdfcLogo, upiLogo, desktopHomepageImage, ...paymentAppLogos, gallery.valleyRiver.image, vehicle.image, ...data.days.map(day => day.image),
+  const comfortRoomImage = '/images/destinations/kashmir-room-inspiration-01.jpg'
+  const paths = new Set([avelofLogo, hdfcLogo, upiLogo, desktopHomepageImage, ...paymentAppLogos, gallery.valleyRiver.image, vehicle.image, comfortRoomImage, ...data.days.map(day => day.image),
     ...hotelGroups.flatMap(group => group.hotels.map(hotel => data.hotelPhotos[hotel.id] ?? hotel.image))])
   await Promise.all([...paths].map(async path => {
     if (imageCache.has(path)) return
@@ -621,17 +622,100 @@ export async function buildEditableItineraryPdf(input: ItineraryDraft, hotels: H
     })
     y += height + 6
   }
+  if (accommodationIncluded && hotelGroups.length) {
+    const meals = itineraryMealChoice(data)
+    const comforts = [
+      ['heating', 'Centralised heating', 'Or hot & cold AC, for warm, cosy rooms'],
+      ...(meals === 'none' ? [] : [['meal', meals === 'both' ? 'Breakfast & dinner' : meals === 'breakfast' ? 'Daily breakfast' : 'Daily dinner', 'Included on every day of your stay']]),
+      ['water', '24/7 hot water', 'Round the clock, in your attached bathroom'],
+      ['kettle', 'Electric kettle', 'Make tea or coffee anytime in your room'],
+      ['clean', 'Clean, hygienic rooms', 'Cleaned and ready before you check in'],
+      ['linen', 'Fresh linen & towels', 'Crisp sheets and soft, fresh towels'],
+    ]
+    const comfortHeight = 98
+    if (y + comfortHeight > 266) {
+      page('STAY COMFORTS', 'Comfort at every stay.', 'What you can expect in your rooms.')
+      y = 74
+    }
+    image(comfortRoomImage, 14, y, 182, 48)
+    pdf.saveGraphicsState()
+    pdf.setGState(new GState({ opacity: 0.82 }))
+    box(14, y, 90, 48, deep)
+    for (let step = 0; step < 20; step++) {
+      pdf.setGState(new GState({ opacity: 0.82 * (1 - (step + 1) / 21) }))
+      box(104 + step * 3, y, 3.05, 48, deep)
+    }
+    pdf.restoreGraphicsState()
+    box(14, y, 2.5, 48, gold)
+    text('COMFORTS AT YOUR STAYS', 22, y + 12, { size: 8, bold: true, color: yellow })
+    text('Warm, clean and cosy.', 22, y + 24, { size: 21, serif: true, color: white })
+    text('Wherever you stay with AVELOF.', 22, y + 33, { size: 9.5, color: goldPale })
+    box(22, y + 38, 30, 0.7, gold)
+    const columnWidth = 182 / comforts.length
+    comforts.forEach(([kind, title, detail], index) => {
+      const centre = 14 + columnWidth * index + columnWidth / 2
+      const iconY = y + 55
+      box(centre - 8, iconY, 16, 16, goldPale, 8)
+      pdf.setDrawColor(gold[0], gold[1], gold[2]); pdf.setLineWidth(0.5); pdf.circle(centre, iconY + 8, 8, 'S')
+      comfortIcon(kind, centre - 2.75, iconY + 5.25, forest)
+      const titleHeight = text(title, centre, iconY + 22, { size: 8.5, bold: true, color: forest, width: columnWidth - 4, align: 'center' })
+      text(detail, centre, iconY + 22 + titleHeight + 0.8, { size: 7, color: ink, width: columnWidth - 5, align: 'center' })
+      if (index) box(14 + columnWidth * index, iconY + 2, 0.3, 36, pale)
+    })
+    y += comfortHeight
+  }
+  function comfortIcon(kind: string, x: number, y: number, color = forest) {
+    if (kind === 'meal') { serviceIcon('meal', x, y, color, 5.5); return }
+    pdf.saveGraphicsState()
+    pdf.setDrawColor(color[0], color[1], color[2]); pdf.setLineWidth(0.45)
+    if (kind === 'heating') {
+      pdf.roundedRect(x + 1.9, y, 1.7, 4.2, 0.85, 0.85)
+      pdf.circle(x + 2.75, y + 4.6, 1.2)
+      pdf.line(x + 4.4, y + 1, x + 5.4, y + 1); pdf.line(x + 4.4, y + 2.2, x + 5.4, y + 2.2); pdf.line(x + 4.4, y + 3.4, x + 5.4, y + 3.4)
+    } else if (kind === 'water') {
+      pdf.line(x + 2.75, y, x + 1, y + 3); pdf.line(x + 2.75, y, x + 4.5, y + 3)
+      pdf.circle(x + 2.75, y + 3.6, 1.8)
+    } else if (kind === 'kettle') {
+      pdf.roundedRect(x + 0.8, y + 1.6, 3.6, 3.6, 0.6, 0.6)
+      pdf.line(x + 1.6, y + 1.6, x + 3.6, y + 1.6); pdf.line(x + 2.6, y + 0.6, x + 2.6, y + 1.6)
+      pdf.line(x + 0.8, y + 2.4, x, y + 1.4)
+      pdf.ellipse(x + 4.9, y + 3.3, 0.7, 1.1)
+    } else if (kind === 'clean') {
+      pdf.line(x + 2.75, y, x + 2.75, y + 5.5); pdf.line(x, y + 2.75, x + 5.5, y + 2.75)
+      pdf.line(x + 1.5, y + 1.5, x + 4, y + 4); pdf.line(x + 4, y + 1.5, x + 1.5, y + 4)
+    } else {
+      pdf.line(x, y + 1, x, y + 5.2); pdf.line(x, y + 3.6, x + 5.5, y + 3.6); pdf.line(x + 5.5, y + 3.6, x + 5.5, y + 5.2)
+      pdf.rect(x + 0.8, y + 2.2, 1.6, 1.4); pdf.line(x + 2.6, y + 2.6, x + 5.5, y + 2.6)
+    }
+    pdf.restoreGraphicsState()
+  }
   const vehicleHeight = 73
   if (y + vehicleHeight > 266) {
-    page('YOUR VEHICLE', 'Travel with your selected cab.', 'Vehicle photograph shows a reference model, not the allocated vehicle.')
+    page('YOUR VEHICLE', 'Travel with your selected cab.', 'Comfortable road travel across Kashmir.')
     y = 74
   } else y += 8
   text(cabIncluded ? 'YOUR SELECTED VEHICLE' : 'OPTIONAL VEHICLE / NOT INCLUDED', 14, y, { size: 9, bold: true, color: gold })
-  box(14, y + 6, 182, 54, pale)
-  image(vehicle.image, 20, y + 12, 58, 36)
-  text(vehicle.name, 84, y + 19, { size: 15, serif: true, color: forest, width: 104 })
-  text(`${vehicle.seats} seats / ${vehicle.category}`, 84, y + 32, { size: 9, color: muted, width: 104 })
-  text('Reference model photo. Final vehicle and luggage capacity are confirmed by AVELOF.', 84, y + 41, { size: 8, color: muted, width: 104 })
+  box(14.8, y + 5.8, 182, 56, pale, 4)
+  box(14, y + 5, 182, 56, deep, 4)
+  box(14, y + 5, 88, 56, white, 4)
+  box(98, y + 5, 4, 56, white)
+  image(vehicle.image, 18, y + 9, 80, 48)
+  box(102, y + 5, 1.2, 56, gold)
+  text(cabIncluded ? 'YOUR RIDE' : 'OPTIONAL RIDE', 110, y + 15, { size: 7.5, bold: true, color: yellow })
+  text(vehicle.name, 110, y + 24, { size: 17, serif: true, color: white, width: 80 })
+  const chips = [`${vehicle.seats} seats`, vehicle.category, cabIncluded ? 'Included' : 'Optional']
+  let chipX = 110
+  for (const chip of chips) {
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(8)
+    const chipWidth = pdf.getTextWidth(ascii(chip)) + 7
+    box(chipX, y + 32, chipWidth, 7, chip === 'Included' ? gold : goldPale, 3.5)
+    text(chip, chipX + 3.5, y + 36.9, { size: 8, bold: true, color: deep })
+    chipX += chipWidth + 3
+  }
+  if (cabIncluded) {
+    check(110, y + 44.9, false, yellow)
+    text('With a local, experienced driver', 115, y + 47, { size: 8.5, bold: true, color: white })
+  }
   page('KNOW YOUR PACKAGE', 'Clearly included. Clearly extra.', `${data.title} / ${data.days.length} days, ${nights} nights`)
   y = 65
   const checklistHeadings = () => {
