@@ -94,6 +94,7 @@ export default function App() {
             <Route path="travel-guide" element={<TravelGuidePage />} />
             <Route path="my-enquiries" element={<EnquiriesPage />} />
             <Route path="admin/panel" element={<AdminEnquiriesPage />} />
+            <Route path="admin/panel/enquiries" element={<AdminEnquiriesPage />} />
             <Route path="admin/panel/itineraries" element={<ItineraryBuilderPage />} />
             <Route path="admin/panel/guests" element={<GuestManagementPage />} />
             <Route path="admin/panel/bookings" element={<OwnerBookingsPage />} />

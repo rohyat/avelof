@@ -71,6 +71,38 @@
 .itinerary-workspace .itinerary-builder-preview iframe { border-radius: 12px; height: 65vh; transition: opacity 0.2s; }
 .itinerary-workspace .itinerary-builder-preview iframe.is-updating { opacity: 0.55; }
 @media (max-width: 480px) { .itinerary-workspace .itinerary-editor-section { padding: 16px; } .itinerary-workspace .itinerary-day-editor { padding: 12px; } .itinerary-workspace .itinerary-builder-preview { padding: 14px; } }
+.itinerary-guest-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.itinerary-workspace .itinerary-field-hint { margin-top: -8px; font-size: 12px; line-height: 1.5; }
+.itinerary-guest-save { justify-self: start; }
+.itinerary-fields { align-items: start; }
+.itinerary-fields > p, .itinerary-fields > .itinerary-guest-distribution { grid-column: 1 / -1; }
+.itinerary-fields > p { margin-top: -8px; font-size: 12px; }
+.itinerary-workspace .itinerary-guest-distribution { margin: 0; padding: 14px; border-radius: 12px; }
+.month-picker { position: relative; display: grid; gap: 6px; min-width: 0; }
+.month-picker-label { font-size: 13px; font-weight: 600; }
+.month-picker-field { display: flex; align-items: center; gap: 10px; }
+.month-picker-toggle { display: flex; flex: 1; align-items: center; gap: 8px; min-height: 46px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.month-picker-toggle:hover { border-color: var(--forest); }
+.month-picker-toggle:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; }
+.month-picker-panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 5; width: min(300px, 100%); min-width: 240px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--ivory); box-shadow: 0 14px 30px rgb(16 49 43 / 14%); }
+.month-picker-year { display: flex; align-items: center; justify-content: space-between; }
+.month-picker-year button, .month-picker-grid button { border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.month-picker-year button { display: grid; place-items: center; width: 36px; height: 36px; }
+.month-picker-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.month-picker-grid button { min-height: 38px; }
+.month-picker-grid button:hover { border-color: var(--forest); }
+.month-picker-grid button[aria-pressed=true] { border-color: var(--forest); background: var(--forest); color: #fff; font-weight: 700; }
+.itinerary-hotel-picker > summary { cursor: pointer; min-height: 44px; padding-block: 12px; color: var(--forest); font-weight: 700; }
+.itinerary-hotel-picker[open] { display: grid; gap: 12px; }
+.itinerary-hotel-search { position: sticky; top: 76px; z-index: 2; display: flex !important; align-items: center; gap: 8px !important; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--ivory); color: var(--muted); }
+.itinerary-workspace .itinerary-hotel-search input { min-height: 44px; padding: 0; border: 0; background: transparent; }
+.itinerary-workspace .itinerary-hotel-search input:focus-visible { outline: none; }
+.itinerary-hotel-search:focus-within { border-color: var(--forest); box-shadow: 0 0 0 2px rgb(24 89 78 / 15%); }
+.itinerary-hotel-group { display: grid; gap: 4px; }
+.itinerary-hotel-group h4 { margin: 6px 0 2px; padding: 6px 10px; border-radius: 8px; background: var(--glacier); color: var(--forest); font-size: 13px; }
+.itinerary-hotel-group h4 span { color: #8a5a14; font-weight: 600; }
+.itinerary-hotel-group .itinerary-hotel-option { padding: 0 10px 8px; }
+@media (max-width: 600px) { .itinerary-guest-fields { grid-template-columns: minmax(0, 1fr); } }
 .receipt-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
 .receipt-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .receipt-summary > div { padding: 18px; border-radius: 12px; display: grid; gap: 8px; border: 1px solid currentColor; }

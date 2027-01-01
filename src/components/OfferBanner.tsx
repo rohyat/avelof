@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
-import { ArrowRight, BedDouble, ChevronLeft, ChevronRight, Snowflake } from 'lucide-react'
+import { ArrowRight, BedDouble, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { rentalCars } from '../data/catalog'
 import { diwaliReferencePrice } from '../data/offers'
@@ -110,17 +109,7 @@ export default function OfferBanner() {
 
   if (pricing.loading || pricing.error || !pricing.settings) return <section className="offer-banner" aria-label="Travel offers"><PricingNotice /></section>
   return <section className="offer-banner" aria-label="Travel offers">
-    <div className="offer-snow" aria-hidden="true">{Array.from({ length: 36 }, (_, index) => <span key={index} style={{
-      left: `${(index * 37) % 100}%`,
-      '--snow-size': `${6 + (index * 7 % 8) * .75}px`,
-      '--snow-opacity': .85 + (index % 4) * .05,
-      '--snow-blur': '0px',
-      '--snow-drift': `${(index % 2 ? -1 : 1) * (12 + index * 7 % 32)}px`,
-      '--snow-duration': `${4 + (index * 5 % 7) * .5}s`,
-      '--snow-rotation': `${index * 47 % 360}deg`,
-      '--snow-turn': `${index % 2 ? -90 : 90}deg`,
-      '--snow-delay': `${-index * 2.7}s`,
-    } as CSSProperties}><Snowflake size={12} strokeWidth={1.5} /></span>)}</div>
+    <div className="offer-backdrop" aria-hidden="true" />
     <div className="offer-carousel" role="region" aria-roledescription="carousel" aria-label="Packages, cabs and hotels offers">
       <div className="offer-rail" ref={railRef}
         onScroll={(event) => setActiveIndex(nearestTileIndex(event.currentTarget))}

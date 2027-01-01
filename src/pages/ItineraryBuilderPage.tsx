@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDown, ArrowUp, Download, Plus, RefreshCw, Save, Share2, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Download, Plus, RefreshCw, Save, Search, Share2, Trash2 } from 'lucide-react'
 import { z } from 'zod'
 import { rentalCars } from '../data/catalog'
 import { getGuestDistribution, gondolaPhasePrices, itineraryBuilderDestinations, itineraryPackageItems, shikaraDurationLabel, synchronizeActivityGuests } from '../data/itineraryBuilder'
 import { itineraryTierNames, stayHotelTier } from '../data/itineraryBuilder'
 import { itineraryTerms } from '../data/itineraryTerms'
+import { hotelCategories, hotelCategoryLabel, houseboatCategories, legacyHotelCategories } from '../data/hotelRegistration'
 import { changeArrivalPlan, changeItineraryMeals, createItineraryDraft, dayStart, destinationImages, groupedStayHotels, itineraryMealChoice, itineraryPackageDetails, itineraryPdfFilename, itineraryStays, overnightOptions, resizeItinerary, selectedStayHotels, stayDisplayName, suggestedOvernightForDestination, synchronizeItinerary, updateDayPlan, getPackagePricing, getActivitiesSummary } from '../data/itineraryBuilder'
 import { formatItineraryRouteLeg, itineraryRouteLegs } from '../data/itineraryRoutes'
 import { itineraryDraftSchema, itineraryRoomTypes } from '../services/itineraryBuilderSchema'
@@ -23,6 +24,22 @@ import './itineraryBuilder.css'
 
 const textLines = (value: string) => value.split('\n').map(line => line.trim()).filter(Boolean)
 const vehicleItemIds = ['chain-vehicle', 'sonamarg-chain', 'pahalgam-union']
+const categoryOrder: readonly string[] = [...hotelCategories, ...legacyHotelCategories, ...houseboatCategories]
+const categoryRank = (category: string) => { const index = categoryOrder.indexOf(category); return index < 0 ? categoryOrder.length : index }
+
+// Package-matching categories first, then every other category from lowest to highest; names A–Z inside each.
+function stayCategoryGroups(groups: { matching: Hotel[]; above: Hotel[]; below: Hotel[] }, search: string) {
+  const matchingIds = new Set(groups.matching.map(hotel => hotel.id))
+  const byCategory = new Map<string, Hotel[]>()
+  for (const hotel of [...groups.matching, ...groups.below, ...groups.above]) {
+    if (search && !hotel.name.toLowerCase().includes(search)) continue
+    byCategory.set(hotel.category, [...(byCategory.get(hotel.category) ?? []), hotel])
+  }
+  return [...byCategory].map(([category, list]) => ({
+    category, matching: list.some(hotel => matchingIds.has(hotel.id)),
+    hotels: list.sort((first, second) => first.name.localeCompare(second.name)),
+  })).sort((first, second) => Number(second.matching) - Number(first.matching) || categoryRank(first.category) - categoryRank(second.category))
+}
 
 export default function ItineraryBuilderPage() {
   const [draft, setDraft] = useState<ItineraryDraft>(() => synchronizeActivityGuests(createItineraryDraft()))
@@ -46,7 +63,7 @@ export default function ItineraryBuilderPage() {
   const [guestSaving, setGuestSaving] = useState(false)
   const [guestSaved, setGuestSaved] = useState(false)
   const [guestError, setGuestError] = useState('')
-  const [hotelCategoryFilters, setHotelCategoryFilters] = useState<Record<string, { above: boolean; below: boolean }>>({})
+  const [hotelSearch, setHotelSearch] = useState<Record<string, string>>({})
   const guestPending = useRef({ fingerprint: '', id: crypto.randomUUID() })
   const guestInFlight = useRef(false)
   const fingerprint = JSON.stringify(draft)
@@ -171,7 +188,7 @@ export default function ItineraryBuilderPage() {
     next = synchronizeActivityGuests(next)
     setQuantityInputs({})
     setPriceInputs({})
-    setHotelCategoryFilters({})
+    setHotelSearch({})
     setGuestPhone(''); setGuestSaved(false); setGuestError('')
     guestPending.current = { fingerprint: '', id: crypto.randomUUID() }
     setDraft(next); setDayCountInput(String(next.days.length)); setDownloadedFingerprint('')
@@ -225,18 +242,20 @@ export default function ItineraryBuilderPage() {
       <div className="itinerary-builder-layout">
         <fieldset className="itinerary-builder-editor" disabled={guestSaving}>
           <legend className="sr-only">Edit itinerary</legend>
+          <section className="itinerary-editor-section" id="itinerary-guest">
+            <h2>Guest details</h2>
+            <div className="itinerary-guest-fields">
+              <label>Guest name<input autoComplete="off" maxLength={60} value={draft.guestName} onChange={event => edit({ ...draft, guestName: event.target.value })} placeholder="e.g. Rahul Sharma" /></label>
+              <label>Phone number (private)<input type="tel" autoComplete="off" maxLength={30} value={guestPhone} onChange={event => setGuestPhone(event.target.value)} placeholder="98765 43210" aria-describedby="itinerary-guest-phone-help" /></label>
+            </div>
+            <p id="itinerary-guest-phone-help" className="itinerary-field-hint">10 digits, with or without +91. The phone number never appears on the PDF or in templates. Saving stores the base price per adult.</p>
+            {guestError && <p className="enquiry-error" role="alert">{guestError}</p>}
+            {guestSaved ? <p role="status">Guest saved. Edit the record in <Link to="/admin/panel/guests">Guest management</Link>, or start fresh for another guest.</p> : <button type="button" className="button button-dark itinerary-guest-save" disabled={guestSaving} onClick={() => void saveGuest()}><Save size={16} /> {guestSaving ? 'Saving guest...' : 'Save shared package'}</button>}
+          </section>
           <ItineraryTemplates draft={draft} inputError={Number(dayCountInput) !== draft.days.length ? 'Enter a whole number of days between 2 and 15.' : [numberInputs.travellers, numberInputs.pricePerPerson, numberInputs.advancePercent].some(value => !value.trim()) ? 'Enter the number of guests, price per person and advance payment before saving a template.' : ''} onOpen={next => {
             if (dirty && !window.confirm('Open this template? Unsaved itinerary changes will be lost.')) return
             openDraft(next)
           }} />
-          <section className="itinerary-editor-section" id="itinerary-guest">
-            <h2>Guest details</h2>
-            <label>Guest name<input autoComplete="off" maxLength={60} value={draft.guestName} onChange={event => edit({ ...draft, guestName: event.target.value })} placeholder="Enter guest name first" /></label>
-            <label>Phone number (private)<input type="tel" autoComplete="off" maxLength={30} value={guestPhone} onChange={event => setGuestPhone(event.target.value)} placeholder="+91 98765 43210 or 98765 43210" /></label>
-            <p>Enter 10 digits, with or without +91. Spaces are allowed. The phone number is not included in the itinerary or local templates. The saved price is the base price per adult.</p>
-            {guestError && <p className="enquiry-error" role="alert">{guestError}</p>}
-            {guestSaved ? <p role="status">Guest saved. Edit the record in <Link to="/admin/panel/guests">Guest management</Link>, or start fresh for another guest.</p> : <button type="button" className="button button-outline" disabled={guestSaving} onClick={() => void saveGuest()}><Save size={16} /> {guestSaving ? 'Saving guest...' : 'Save shared package'}</button>}
-          </section>
           <section className="itinerary-editor-section" id="itinerary-overview">
             <h2>Trip overview</h2>
             <div className="itinerary-fields">
@@ -246,16 +265,16 @@ export default function ItineraryBuilderPage() {
               }}><option value="deluxe">Comfort</option><option value="classic">Classic</option><option value="premium">Premium</option><option value="luxury">Luxury</option></select></label>
               <label>Package title<input maxLength={80} value={draft.title} onChange={event => edit({ ...draft, title: event.target.value })} /></label>
               <label>Number of days<input type="number" min={2} max={15} value={dayCountInput} onBlur={() => { if (dayCountInput.trim() && Number.isFinite(Number(dayCountInput))) setDayCountInput(String(Number(dayCountInput))) }} onChange={event => { setDayCountInput(event.target.value); const count = Number(event.target.value); if (Number.isInteger(count) && count >= 2 && count <= 15) edit(resizeItinerary(draft, count)) }} /></label>
+              <MonthPicker label="Trip month (optional)" value={draft.travelDate} onChange={date => edit({ ...draft, travelDate: date })} />
               <label>Number of guests<input type="number" min={1} max={100} value={numberInputs.travellers} onBlur={() => normalizeNumber('travellers')} onChange={event => changeNumber('travellers', event.target.value)} /></label>
               <div className="itinerary-guest-distribution">
-                <label>Number of adults<input type="number" min={0} max={100} value={draft.numAdults ?? ''} onChange={event => edit({ ...draft, numAdults: event.target.value ? Number(event.target.value) : undefined })} placeholder="Leave empty for all guests as adults" /></label>
-                <label>Number of children (7-15 years)<input type="number" min={0} max={100} value={draft.numChildren ?? ''} onChange={event => edit({ ...draft, numChildren: event.target.value ? Number(event.target.value) : undefined })} placeholder="Optional: 0-15" /></label>
+                <label>Number of adults<input type="number" min={0} max={100} value={draft.numAdults ?? ''} onChange={event => edit({ ...draft, numAdults: event.target.value ? Number(event.target.value) : undefined })} placeholder="All guests" /></label>
+                <label>Number of children (7-15 years)<input type="number" min={0} max={100} value={draft.numChildren ?? ''} onChange={event => edit({ ...draft, numChildren: event.target.value ? Number(event.target.value) : undefined })} placeholder="0" /></label>
               </div>
               <label>Price per adult (INR)<input type="number" min={0} max={10000000} step="0.01" value={draft.pricePerAdult ?? ''} onChange={event => edit({ ...draft, pricePerAdult: event.target.value ? Number(event.target.value) : undefined })} placeholder="Enter price for adults" /></label>
               {(draft.numChildren ?? 0) > 0 && <label>Price per child 7-15 (INR)<input type="number" min={0} max={10000000} step="0.01" value={draft.pricePerChild ?? ''} onChange={event => edit({ ...draft, pricePerChild: event.target.value ? Number(event.target.value) : undefined })} placeholder="Leave empty for 50% of adult price" /></label>}
               <label>Rooms per night<input type="number" min={1} max={100} step={1} value={numberInputs.roomsPerNight} onBlur={() => normalizeNumber('roomsPerNight')} onChange={event => changeNumber('roomsPerNight', event.target.value)} /></label>
               <p>One room count applies to every overnight stay. Required when accommodation is included.</p>
-              <MonthPicker label="Trip month (optional)" value={draft.travelDate} onChange={date => edit({ ...draft, travelDate: date })} />
               <label>Tickets booked<select value={draft.ticketsBooked} onChange={event => edit({ ...draft, ticketsBooked: event.target.value === 'yes' ? 'yes' : 'not-sure' })}><option value="yes">Yes</option><option value="not-sure">Not sure</option></select></label>
               <label>Advance payment (%)<input type="number" min={0} max={100} value={numberInputs.advancePercent} onBlur={() => normalizeNumber('advancePercent')} onChange={event => changeNumber('advancePercent', event.target.value)} /></label>
               <label>Transport<select value={draft.transport} onChange={event => edit({ ...draft, transport: event.target.value })}>{rentalCars.map(vehicle => <option key={vehicle.id} value={vehicle.name}>{vehicle.category === 'Sedan' ? `Sedan (${vehicle.name})` : vehicle.name}</option>)}</select></label>
@@ -312,16 +331,18 @@ export default function ItineraryBuilderPage() {
               </div>
             </fieldset>)}
           </section>
-          <section className="itinerary-editor-section" id="itinerary-hotels"><h2>Hotel stays</h2><p>Hotel and houseboat fields follow each night's stay type above. Enter a property name or choose up to three website properties from the package category or other categories. Named stays remain subject to availability; category changes do not automatically change the quoted price.</p>
+          <section className="itinerary-editor-section" id="itinerary-hotels"><h2>Hotel stays</h2><p>Hotel and houseboat fields follow each night's stay type above. Choose up to three website properties for each stay; a name box appears only where no website property is listed. Named stays remain subject to availability; category changes do not automatically change the quoted price.</p>
             {!loaded && <p role="status">Loading website hotels...</p>}
             {itineraryStays(draft).map(stay => {
               const groups = groupedStayHotels(draft, hotels, stay.location, stay.propertyType)
-              const filters = hotelCategoryFilters[stay.key] ?? { above: false, below: false }
-              const eligible = [...groups.matching, ...(filters.above ? groups.above : []), ...(filters.below ? groups.below : [])]
+              const search = (hotelSearch[stay.key] ?? '').trim().toLowerCase()
+              const categoryGroups = stayCategoryGroups(groups, search)
+              const listed = groups.matching.length + groups.above.length + groups.below.length
               const selected = selectedStayHotels(draft, hotels, stay.location, stay.propertyType)
               const naming = draft.hotelNames[stay.key] ?? { useCategory: true, name: '' }
               const overrideTier = draft.hotelTiers?.[stay.key]
               const categoryName = itineraryTierNames[stayHotelTier(draft, stay.location, stay.propertyType)]
+              const noun = stay.propertyType === 'Houseboat' ? 'houseboats' : 'hotels'
               return <fieldset key={stay.key} className="itinerary-day-editor"><legend>{stay.key} · {stay.nights} {stay.nights === 1 ? 'night' : 'nights'}</legend>
                 <label className="itinerary-checkbox"><input type="checkbox" checked={naming.useCategory && !overrideTier} onChange={event => {
                   const hotelTiers = { ...draft.hotelTiers }
@@ -329,21 +350,22 @@ export default function ItineraryBuilderPage() {
                   edit({ ...draft, hotelTiers, hotelNames: { ...draft.hotelNames, [stay.key]: { ...naming, useCategory: event.target.checked } } })
                 }} />{stay.key}: use package category by default</label>
                 <strong>{stayDisplayName(draft, stay.location, stay.propertyType)}</strong>
-                <label>{stay.location} {stay.propertyType.toLowerCase()} name (optional)<input maxLength={120} value={naming.name} onChange={event => edit({ ...draft, hotelNames: { ...draft.hotelNames, [stay.key]: { useCategory: !event.target.value.trim(), name: event.target.value } } })} placeholder={stayDisplayName({ ...draft, hotelNames: {} }, stay.location, stay.propertyType)} /></label>
-                <p>{naming.useCategory ? `The PDF shows the ${categoryName} category for this stay. Choose website hotels below to include their photographs as examples.` : naming.name.trim() ? 'The PDF shows this name instead of unrelated website hotel photos.' : `Selected website hotel photographs appear in the PDF; overnight stays show the ${categoryName} category.`}</p>
-                {selected.length > 0 && <p>{selected.length} website {selected.length === 1 ? 'hotel photograph' : 'hotel photographs'} included in the PDF: {selected.map(hotel => `${hotel.name} (${hotel.category})`).join(', ')}.</p>}
-                <details><summary>Choose from website {stay.propertyType === 'Houseboat' ? 'houseboats' : 'hotels'}</summary>
-                <p>Itinerary stay category: {categoryName}. Use the two filters below to widen the choices without showing room rates here.</p>
-                <label className="itinerary-checkbox"><input type="checkbox" checked={filters.above} onChange={event => { const checked = event.target.checked; setHotelCategoryFilters(current => ({ ...current, [stay.key]: { above: checked, below: current[stay.key]?.below ?? false } })) }} />Show above category {stay.propertyType === 'Houseboat' ? 'houseboats' : 'hotels'}</label>
-                <label className="itinerary-checkbox"><input type="checkbox" checked={filters.below} onChange={event => { const checked = event.target.checked; setHotelCategoryFilters(current => ({ ...current, [stay.key]: { above: current[stay.key]?.above ?? false, below: checked } })) }} />Show below category {stay.propertyType === 'Houseboat' ? 'houseboats' : 'hotels'}</label>
-                {!eligible.length && <p>No matching website stays in {stay.location} for the selected categories.</p>}
-                {eligible.map(hotel => {
+                {(loaded && listed === 0 || naming.name.trim()) && <label>{stay.location} {stay.propertyType.toLowerCase()} name (optional)<input maxLength={120} value={naming.name} onChange={event => edit({ ...draft, hotelNames: { ...draft.hotelNames, [stay.key]: { useCategory: !event.target.value.trim(), name: event.target.value } } })} placeholder={stayDisplayName({ ...draft, hotelNames: {} }, stay.location, stay.propertyType)} /></label>}
+                <p>{naming.useCategory ? `The PDF shows the ${categoryName} category for this stay. Choose website ${noun} below to include their photographs as examples.` : naming.name.trim() ? 'The PDF shows this name instead of unrelated website hotel photos.' : `Selected website hotel photographs appear in the PDF; overnight stays show the ${categoryName} category.`}</p>
+                {selected.length > 0 && <p>{selected.length} website {selected.length === 1 ? 'hotel photograph' : 'hotel photographs'} included in the PDF: {selected.map(hotel => `${hotel.name} (${hotelCategoryLabel(hotel.category)})`).join(', ')}.</p>}
+                {listed > 0 && <details className="itinerary-hotel-picker"><summary>Choose from website {noun} ({listed})</summary>
+                <label className="itinerary-hotel-search"><Search size={16} aria-hidden="true" /><span className="sr-only">Search {stay.location} {noun}</span><input type="search" value={hotelSearch[stay.key] ?? ''} onChange={event => setHotelSearch(current => ({ ...current, [stay.key]: event.target.value }))} placeholder={`Search ${stay.location} ${noun} by name`} /></label>
+                <p>{categoryName} package {noun} are listed first, then every other category. Choose up to three.</p>
+                {!categoryGroups.length && <p>No {noun} match “{hotelSearch[stay.key]}”.</p>}
+                {categoryGroups.map(group => <div key={group.category} className="itinerary-hotel-group">
+                  <h4>{hotelCategoryLabel(group.category)}{group.matching && <span> · matches package</span>}</h4>
+                  {group.hotels.map(hotel => {
                   const checked = selected.some(value => value.id === hotel.id)
                   return <div key={hotel.id} className="itinerary-hotel-option">
-                    <label className="itinerary-checkbox"><input type="checkbox" checked={checked} disabled={!checked && selected.length >= 3} onChange={() => edit({ ...draft, hotelNames: { ...draft.hotelNames, [stay.key]: { useCategory: false, name: '' } }, hotelChoices: { ...draft.hotelChoices, [stay.key]: checked ? selected.filter(value => value.id !== hotel.id).map(value => value.id) : [...selected.map(value => value.id), hotel.id] } })} />{hotel.name} · {hotel.category}</label>
+                    <label className="itinerary-checkbox"><input type="checkbox" checked={checked} disabled={!checked && selected.length >= 3} onChange={() => edit({ ...draft, hotelNames: { ...draft.hotelNames, [stay.key]: { useCategory: false, name: '' } }, hotelChoices: { ...draft.hotelChoices, [stay.key]: checked ? selected.filter(value => value.id !== hotel.id).map(value => value.id) : [...selected.map(value => value.id), hotel.id] } })} />{hotel.name}</label>
                     {checked && <><img className="itinerary-photo-thumb" src={draft.hotelPhotos[hotel.id] ?? hotel.image} alt={`${hotel.name} selected photograph`} /><label>{hotel.name} photograph<select value={draft.hotelPhotos[hotel.id] ?? hotel.image} onChange={event => edit({ ...draft, hotelPhotos: { ...draft.hotelPhotos, [hotel.id]: event.target.value } })}>{hotel.gallery.map((photo, i) => <option key={photo} value={photo}>Photo {i + 1}</option>)}</select></label></>}
                   </div>
-                })}</details>
+                })}</div>)}</details>}
               </fieldset>
             })}
             <button type="button" className="button button-outline" onClick={() => { setLoaded(false); setRevision(value => value + 1) }}><RefreshCw size={16} /> Refresh website hotels</button>

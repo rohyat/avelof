@@ -2164,3 +2164,20 @@ dialog.registration-success, dialog.registration-progress { position: fixed; ins
   .place-travel-facts { flex-direction: column; }
   .place-entry h2 { font-size: 28px; }
 }
+
+/* Home polish: softer, rounder, app-like details on the existing layout. */
+.home-offer-hero { background: linear-gradient(90deg, rgba(12, 40, 34, .82) 0%, rgba(12, 40, 34, .45) 50%, rgba(12, 40, 34, .7) 100%), url('/images/destinations/kashmir-valley-river.jpg') center 52% / cover no-repeat; }
+@media (min-width: 700px) { .home-offer-hero .hero-content .eyebrow { font-size: 13px; letter-spacing: .08em; } .home-offer-hero .hero-side-line { font-size: 16px; } }
+.home-destinations { padding-block: 14px; }
+.home-destination-card { border-radius: 14px; box-shadow: 0 2px 8px rgba(26, 61, 45, .06); transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease, background .2s ease; }
+.home-destination-card:not([aria-disabled="true"]):hover { transform: translateY(-2px); box-shadow: 0 10px 20px rgba(26, 61, 45, .12); }
+.offer-backdrop { position: absolute; inset: -6%; z-index: -1; background: linear-gradient(110deg, rgba(14, 48, 42, .88) 0%, rgba(20, 78, 68, .45) 50%, rgba(14, 48, 42, .88) 100%), url('/images/destinations/kashmir-snowy-peaks.jpg') center 30% / cover no-repeat; animation: offer-backdrop-drift 30s ease-in-out infinite alternate; }
+@keyframes offer-backdrop-drift { from { transform: scale(1) translateX(-1.5%); } to { transform: scale(1.06) translateX(1.5%); } }
+@media (prefers-reduced-motion: reduce) { .offer-backdrop { animation: none; } }
+.offer-tile { border-color: rgba(255, 255, 255, .6); border-radius: 14px; background: #fff; box-shadow: 0 10px 28px rgba(5, 30, 24, .28); }
+.offer-image-frame { border-radius: 10px; }
+.offer-explore { border-radius: 999px; padding-inline: 16px; }
+.reasons-band { padding-block: 14px 10px; }
+.reasons-label { font-size: 20px; text-align: center; }
+.reason-grid article { padding: 12px 18px; border-radius: 14px; box-shadow: 0 4px 14px rgba(26, 61, 45, .07); }
+.home-shortcuts { padding-top: 8px; }

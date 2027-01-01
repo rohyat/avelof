@@ -179,42 +179,16 @@ test('winter offers show discounted prices with bounded snowfall on desktop/mobi
     assert.equal(await hotelSlide.locator('.discount-label').innerText(), '23% off')
     assert.equal(await hotelSlide.locator('img').getAttribute('src'), `/api/hotel-images/${id}/0`)
     await page.waitForFunction(() => document.querySelector('.offer-tile:nth-child(3) img')?.naturalWidth > 0)
-    assert.equal(await banner.locator('.offer-snow > span').count(), 36)
-    const snow = banner.locator('.offer-snow')
-    assert.equal(await snow.locator('span > svg.lucide-snowflake').count(), 36)
-    assert.equal(await snow.locator('span').evaluateAll((flakes) => flakes.every((flake) => {
-      const style = getComputedStyle(flake)
-      const duration = parseFloat(style.animationDuration)
-      const size = parseFloat(style.width)
-      return duration >= 4 && duration <= 7 && size >= 6 && size <= 12 && style.backgroundColor === 'rgba(0, 0, 0, 0)' && style.color === 'rgb(255, 255, 255)' && Number(style.opacity) >= .85 && style.filter === 'blur(0px)'
-    })), true)
-    assert.equal(await snow.getAttribute('aria-hidden'), 'true')
-    assert.equal(await snow.evaluate((element) => getComputedStyle(element).pointerEvents), 'none')
+    const backdrop = banner.locator('.offer-backdrop')
+    assert.equal(await banner.locator('.offer-snow').count(), 0)
+    assert.equal(await backdrop.getAttribute('aria-hidden'), 'true')
+    assert.match(await backdrop.evaluate((element) => getComputedStyle(element).backgroundImage), /kashmir-snowy-peaks\.jpg/)
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 })
       assert.equal(await banner.evaluate((element) => element.scrollWidth > element.clientWidth), false)
-      assert.equal(await snow.evaluate((element) => {
-        const banner = element.closest('.offer-banner').getBoundingClientRect()
-        const bounds = element.getBoundingClientRect()
-        return bounds.top >= banner.top && bounds.bottom <= banner.bottom
-      }), true)
-      const flake = snow.locator('span').first()
-      assert.equal(await flake.evaluate((element) => getComputedStyle(element).animationName), 'offer-snowfall')
-      const positions = await flake.evaluate(async (element) => {
-        const [animation] = element.getAnimations()
-        await animation.ready
-        animation.pause()
-        animation.currentTime = 100
-        const before = getComputedStyle(element).transform
-        animation.currentTime = 1000
-        const after = getComputedStyle(element).transform
-        animation.play()
-        return { before, after }
-      })
-      assert.notEqual(positions.after, positions.before)
     }
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    assert.equal(await snow.isVisible(), false)
+    assert.equal(await backdrop.evaluate((element) => getComputedStyle(element).animationName), 'none')
     await banner.getByRole('button', { name: 'Show Hotels · Srinagar offer', exact: true }).click()
     await page.waitForFunction(() => document.querySelector('.offer-dot[title="Hotels · Srinagar"]')?.getAttribute('aria-current') === 'true')
     await banner.getByRole('link', { name: 'Explore Hotels · Srinagar', exact: true }).click()

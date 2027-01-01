@@ -2,7 +2,7 @@ import BackButton from '../components/BackButton'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, LockKeyhole, LogOut, RefreshCw, Save, Search, Trash2 } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { deleteAdminEnquiry, EnquiryAccessError, loadAdminEnquiries, lookupBookingSummaries, signInAdmin, signOutAdmin, updateBookingStatus } from '../services/enquiryAccessService'
 import { indianPhoneNumber } from '../services/phoneNumbers'
 import { requestedBooking } from '../services/bookingDetails'
@@ -181,6 +181,9 @@ function BookingStatusEditor({ enquiry, onSaved }: { enquiry: EnquirySummary; on
 }
 
 export function AdminEnquiriesPage() {
+  const navigate = useNavigate()
+  // The bare /admin/panel URL is the sign-in page; once signed in, owners start on Itineraries.
+  const signInRoute = useLocation().pathname.replace(/\/$/, '') === '/admin/panel'
   const [signedIn, setSignedIn] = useState<boolean | null>(null)
   const [username, setUsername] = useState('')
   const [code, setCode] = useState('')
@@ -198,6 +201,7 @@ export function AdminEnquiriesPage() {
   useEffect(() => {
     const controller = new AbortController()
     loadAdminEnquiries(filters, controller.signal).then((listing) => {
+      if (signInRoute) { navigate('/admin/panel/itineraries', { replace: true }); return }
       setSignedIn(true)
       setRecords(listing.enquiries)
       setTotal(listing.total)
@@ -209,7 +213,7 @@ export function AdminEnquiriesPage() {
       else { setSignedIn(false); setError(errorText(failure)) }
     }).finally(() => { if (!controller.signal.aborted) setBusy(false) })
     return () => controller.abort()
-  }, [filters])
+  }, [filters, navigate, signInRoute])
 
   function reload(nextFilters: typeof filters) {
     setBusy(true)
