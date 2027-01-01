@@ -15,7 +15,7 @@ import HotelFeature from '../components/HotelFeature'
 import OwnerPushNotifications from '../components/OwnerPushNotifications'
 import AdminSectionNav from '../components/AdminSectionNav'
 import NumberStepper from '../components/NumberStepper'
-import { heatingSystemOptions, heatingSystemsOf, hotelCategoryLabel, hotelPhotoCount, hotelRoomRateBasis, hotelStatusLabels, primaryHeating, roomDetailsOnRequest } from '../data/hotelRegistration'
+import { heatingSystemOptions, heatingSystemsOf, hotelCategoryLabel, hotelPhotoCount, hotelRoomRateBasis, hotelStatusLabels, primaryHeating, roomDetailsOnRequest, roomTypesFor } from '../data/hotelRegistration'
 import type { HeatingSystem } from '../data/hotelRegistration'
 import { hotelLocationsByRegion, listingRegion, regionBasePath, regions } from '../data/regions'
 import type { Region } from '../data/regions'
@@ -91,7 +91,7 @@ export default function HotelRegistrationPage({ editing, accessCode, onCancel }:
     const fields = new FormData(event.currentTarget)
     const keptPrice = (roomType: string) => pricesOnRequest ? 0 : editing?.roomRates?.find((room) => room.roomType === roomType)?.price ?? 0
     // Room types are no longer collected; new stays use "to be confirmed" and edits keep their existing rooms.
-    const roomRates: HotelRoomRate[] = legacyRooms ? [] : (editing?.roomRates ?? []).map((room) => ({ ...room, price: keptPrice(room.roomType) }))
+    const roomRates: HotelRoomRate[] = legacyRooms ? [] : (fields.getAll('roomTypeChoice') as string[]).map((roomType) => ({ ...editing?.roomRates?.find((room) => room.roomType === roomType), roomType: roomType as HotelRoomRate['roomType'], price: keptPrice(roomType) }))
     if (!legacyRooms && !roomRates.length) roomRates.push({ roomType: roomDetailsOnRequest, price: 0 })
     const pricedRoomRates = roomRates.filter(({ price }) => price > 0)
     const details = {
@@ -167,6 +167,7 @@ export default function HotelRegistrationPage({ editing, accessCode, onCancel }:
         </section>
         <section className="hotel-form-fields registration-section" aria-labelledby="hotel-facilities-title">
         <div className="registration-section-heading"><span>02</span><div><h2 id="hotel-facilities-title">The stay experience</h2><p>The comforts and little details guests can look forward to.</p></div></div>
+        {!legacyRooms && <fieldset className="chip-field form-step review-text-field"><legend>Room types available</legend><div className="choice-chips">{roomTypesFor(area).map((roomType) => <label key={roomType}><input type="checkbox" name="roomTypeChoice" value={roomType} defaultChecked={editing?.roomRates?.some((room) => room.roomType === roomType)} /><HotelFeature label={`${roomType} room`} /></label>)}</div><small>Select every room type you offer. No prices needed.</small></fieldset>}
         <fieldset className="chip-field hotel-heating form-step review-text-field"><legend>Heating &amp; cooling</legend><div className="choice-chips">{heatingSystemOptions.map((option) => <label key={option}><input type="checkbox" name="heating" value={option} defaultChecked={editing ? heatingSystemsOf(editing).includes(option) : false} /><HotelFeature label={option} /></label>)}</div><small>Select every option your {noun} offers.</small></fieldset>
         <fieldset className="form-step form-text-card review-text-field"><legend>Check-in &amp; check-out</legend>
         <label>Check-in time<input name="checkIn" type="time" required defaultValue={editing?.checkIn ?? '14:00'} /></label>
